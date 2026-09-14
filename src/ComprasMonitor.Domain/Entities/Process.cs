@@ -1,0 +1,59 @@
+namespace ComprasMonitor.Domain.Entities;
+
+public enum ProcessOrigin
+{
+    Manual,
+    Pncp,
+    Agente
+}
+
+public enum MonitoringStatus
+{
+    Interesse,
+    Participando,
+    Disputa,
+    Julgamento,
+    Recurso,
+    Encerrado
+}
+
+/// <summary>
+/// Um certame monitorado. Identificador derivado por <see cref="ComprasGovIdentifier"/>
+/// ou informado manualmente (a instrução exige aceitar ambos, sem validação bloqueante).
+/// </summary>
+public sealed class Process
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company? Company { get; set; }
+
+    public int Uasg { get; set; }
+    public int ModalidadeCodigo { get; set; }
+    public int Numero { get; set; }
+    public int Ano { get; set; }
+
+    /// <summary>17 dígitos: UASG(6) + modalidade(2) + numero(5) + ano(4).</summary>
+    public required string ComprasGovId { get; set; }
+
+    public string? Title { get; set; }
+    public string? Object { get; set; }
+    public string? OrgaoNome { get; set; }
+
+    /// <summary>Código bruto do modo de disputa observado no portal. Nunca enum.</summary>
+    public string? ModoDisputa { get; set; }
+
+    /// <summary>Código bruto do critério de julgamento observado no portal. Nunca enum.</summary>
+    public string? CriterioJulgamento { get; set; }
+
+    public ProcessOrigin Origin { get; set; } = ProcessOrigin.Manual;
+    public MonitoringStatus MonitoringStatus { get; set; } = MonitoringStatus.Interesse;
+    public bool MonitoringEnabled { get; set; } = true;
+
+    public DateTimeOffset? LastSyncAt { get; set; }
+    public DateTimeOffset? LastMessageAt { get; set; }
+
+    public ICollection<ProcessItem> Items { get; set; } = new List<ProcessItem>();
+    public ICollection<Participant> Participants { get; set; } = new List<Participant>();
+    public ICollection<Message> Messages { get; set; } = new List<Message>();
+    public ICollection<Informativo> Informativos { get; set; } = new List<Informativo>();
+}

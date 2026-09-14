@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: comprasmonitor-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: comprasmonitor
+      POSTGRES_USER: comprasmonitor
+      POSTGRES_PASSWORD: comprasmonitor-dev-only
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - comprasmonitor_pgdata:/var/lib/postgresql/data
+
+volumes:
+  comprasmonitor_pgdata:

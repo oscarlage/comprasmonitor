@@ -1,0 +1,138 @@
+using ComprasMonitor.Domain;
+using ComprasMonitor.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.Persistence;
+
+/// <summary>
+/// Todo DbSet que carrega dado de empresa é protegido por um global query filter
+/// amarrado a <see cref="ICurrentCompanyAccessor"/> — nunca a um parâmetro de
+/// requisição. Isso é a rede de segurança da camada de aplicação; em produção
+/// (PostgreSQL) as tabelas também têm row-level security (ver migração
+/// AddRowLevelSecurity), como defesa em profundidade.
+/// </summary>
+public sealed class ComprasMonitorDbContext(
+    DbContextOptions<ComprasMonitorDbContext> options,
+    ICurrentCompanyAccessor currentCompany)
+    : DbContext(options)
+{
+    private readonly ICurrentCompanyAccessor _currentCompany = currentCompany;
+
+    public DbSet<Company> Companies => Set<Company>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Process> Processes => Set<Process>();
+    public DbSet<ProcessItem> ProcessItems => Set<ProcessItem>();
+    public DbSet<Participant> Participants => Set<Participant>();
+    public DbSet<Proposal> Proposals => Set<Proposal>();
+    public DbSet<ProposalHistory> ProposalHistories => Set<ProposalHistory>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<Informativo> Informativos => Set<Informativo>();
+    public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
+    public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
+    public DbSet<DomainValue> DomainValues => Set<DomainValue>();
+    public DbSet<EndpointDefinition> EndpointDefinitions => Set<EndpointDefinition>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Company>(b =>
+        {
+            b.HasIndex(x => x.Document).IsUnique();
+        });
+
+        modelBuilder.Entity<User>(b =>
+        {
+            b.HasIndex(x => x.Email).IsUnique();
+            b.HasOne(x => x.Company).WithMany(x => x.Users).HasForeignKey(x => x.CompanyId);
+            // O login precisa localizar o usuário pelo e-mail antes de saber a empresa —
+            // esse é o único caminho autorizado a usar IgnoreQueryFilters() nesta entidade,
+            // e mesmo assim retorna no máximo um usuário (e-mail é globalmente único).
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Process>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.ComprasGovId }).IsUnique();
+            b.HasOne(x => x.Company).WithMany(x => x.Processes).HasForeignKey(x => x.CompanyId);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ProcessItem>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.Numero }).IsUnique();
+            b.HasOne(x => x.Process).WithMany(x => x.Items).HasForeignKey(x => x.ProcessId);
+            b.HasOne(x => x.ParentItem).WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+
+            b.Property(x => x.ValorEstimado).HasPrecision(18, 4);
+            b.Property(x => x.ValorEstimadoUnitario).HasPrecision(18, 4);
+            b.Property(x => x.ValorEstimadoTotal).HasPrecision(18, 4);
+            b.Property(x => x.VariacaoMinimaEntreLances).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<Participant>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.Identificacao }).IsUnique();
+            b.HasOne(x => x.Process).WithMany(x => x.Participants).HasForeignKey(x => x.ProcessId);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Proposal>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessItemId, x.ParticipantId }).IsUnique();
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ProcessItem).WithMany(x => x.Proposals).HasForeignKey(x => x.ProcessItemId);
+            b.HasOne(x => x.Participant).WithMany(x => x.Proposals).HasForeignKey(x => x.ParticipantId);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+
+            b.Property(x => x.ValorInicialInformado).HasPrecision(18, 4);
+            b.Property(x => x.ValorInicialUnitario).HasPrecision(18, 4);
+            b.Property(x => x.ValorInicialTotal).HasPrecision(18, 4);
+            b.Property(x => x.ValorFinalInformado).HasPrecision(18, 4);
+            b.Property(x => x.ValorFinalUnitario).HasPrecision(18, 4);
+            b.Property(x => x.ValorFinalTotal).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<ProposalHistory>(b =>
+        {
+            b.HasOne(x => x.Proposal).WithMany(x => x.History).HasForeignKey(x => x.ProposalId);
+            b.HasQueryFilter(x => x.Proposal!.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Message>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.ChaveMensagemOrigem }).IsUnique();
+            b.HasOne(x => x.Process).WithMany(x => x.Messages).HasForeignKey(x => x.ProcessId);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Informativo>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.ContentHash }).IsUnique();
+            b.HasOne(x => x.Process).WithMany(x => x.Informativos).HasForeignKey(x => x.ProcessId);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ApiRequest>(b =>
+        {
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<SyncRun>(b =>
+        {
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<DomainValue>(b =>
+        {
+            b.HasIndex(x => new { x.Provider, x.FieldName, x.Code }).IsUnique();
+        });
+
+        modelBuilder.Entity<EndpointDefinition>(b =>
+        {
+            b.HasIndex(x => new { x.Provider, x.Name }).IsUnique();
+        });
+    }
+}
