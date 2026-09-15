@@ -67,6 +67,9 @@ public class SignupModel(ComprasMonitorDbContext db) : PageModel
             PasswordHash = string.Empty,
             Role = UserRole.Admin,
             Active = true,
+            // Quem cria a empresa começa como gerente comercial — pode ser
+            // reatribuído depois pela tela de usuários (ainda não construída).
+            GerenteComercial = true,
         };
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, Input.Password);
 

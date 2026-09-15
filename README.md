@@ -93,6 +93,13 @@ no código:
   cadastrado no sistema com e-mail e ao menos um telefone (`User.Telefones`)
   — checagem feita na tela de atribuição (ainda não construída), não no
   banco.
+- `User.GerenteComercial`: designação de negócio, **independente** do
+  `UserRole` (Admin/Member, que é permissão de sistema). O gerente comercial
+  é responsável por todos os vendedores da empresa — recebe todo alerta
+  crítico/alto e é quem recebe o alerta de um processo sem responsável
+  atribuído. Mais de um usuário pode ser gerente comercial. Quem cria a
+  empresa (signup) começa marcado como gerente comercial por padrão; pode
+  ser reatribuído depois pela tela de usuários (ainda não construída).
 - `NotificationChannel`: canais de notificação por usuário (Telegram/e-mail/
   WhatsApp), com janela de silêncio opcional.
 - `AlertRule`: catálogo de eventos por empresa (`DefaultAlertRules.Catalog`
@@ -104,10 +111,7 @@ no código:
 **Ainda não implementado:** motor de eventos (avaliação do delta após cada
 sincronização), entrega efetiva pelos canais, endpoint de reconhecimento
 (`GET /ack/{token}`), escalonamento, extrator de prazo, interface de
-atribuição de responsável/canais/regras. "Gerente" (destinatário padrão de
-alertas críticos quando o processo não tem vendedor atribuído) está mapeado
-para `UserRole.Admin` — não existe um papel de "gerente" separado no sistema
-hoje; revisar essa decisão se o modelo de permissões mudar.
+atribuição de responsável/canais/regras/usuários.
 
 ## Problemas conhecidos
 

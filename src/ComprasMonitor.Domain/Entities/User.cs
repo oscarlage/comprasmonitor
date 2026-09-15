@@ -25,4 +25,13 @@ public sealed class User
     /// um processo — ver ProcessAssignment.
     /// </summary>
     public string[] Telefones { get; set; } = [];
+
+    /// <summary>
+    /// Gerente comercial: responsável por todos os vendedores da empresa, recebe todo
+    /// alerta crítico/alto e é quem recebe o alerta de um processo sem responsável
+    /// atribuído (ver módulo de alertas). Independente de <see cref="Role"/> — não é
+    /// uma permissão de sistema, é uma designação de negócio; mais de um usuário pode
+    /// ser gerente comercial.
+    /// </summary>
+    public bool GerenteComercial { get; set; }
 }
