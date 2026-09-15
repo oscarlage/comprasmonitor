@@ -29,6 +29,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Informativo> Informativos => Set<Informativo>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<ItemOficial> ItensOficiais => Set<ItemOficial>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<DomainValue> DomainValues => Set<DomainValue>();
     public DbSet<EndpointDefinition> EndpointDefinitions => Set<EndpointDefinition>();
@@ -135,6 +136,20 @@ public sealed class ComprasMonitorDbContext(
             b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ItemOficial>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.IdCompraItem }).IsUnique();
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+
+            b.Property(x => x.Quantidade).HasPrecision(18, 4);
+            b.Property(x => x.ValorUnitarioEstimado).HasPrecision(18, 4);
+            b.Property(x => x.ValorTotalEstimado).HasPrecision(18, 4);
+            b.Property(x => x.QuantidadeResultado).HasPrecision(18, 4);
+            b.Property(x => x.ValorUnitarioResultado).HasPrecision(18, 4);
+            b.Property(x => x.ValorTotalResultado).HasPrecision(18, 4);
         });
 
         modelBuilder.Entity<SyncRun>(b =>

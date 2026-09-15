@@ -199,6 +199,53 @@ else
     </table>
 }
 
+<h3>Itens e resultado oficial (Compras.gov.br)</h3>
+<p class="text-muted">
+    Coletado automaticamente da API pública de dados abertos (sem captcha, sem navegação) —
+    cobre itens e resultado final (fornecedor vencedor), atualizado a cada 6h para processos
+    monitorados com Compras.gov vinculado. Não inclui propostas de todos os participantes
+    durante a disputa nem mensagens — isso continua vindo só da extensão de navegador.
+</p>
+@if (Model.ItensOficiais.Count == 0)
+{
+    <p>Nenhum item oficial sincronizado ainda.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Descrição</th>
+                <th>Situação</th>
+                <th>Valor estimado</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.ItensOficiais)
+            {
+                <tr>
+                    <td>@(item.NumeroGrupo is { } g ? $"Grupo {g} / " : "")@item.NumeroItemCompra</td>
+                    <td>@item.DescricaoResumida</td>
+                    <td>@item.SituacaoCompraItemNome</td>
+                    <td>@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
+                    <td>
+                        @if (item.TemResultado)
+                        {
+                            <text>@item.FornecedorNome — @DetailsModel.Moeda(item.ValorTotalResultado)</text>
+                        }
+                        else
+                        {
+                            <text>Sem resultado ainda</text>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
 <h3>Histórico de sincronizações</h3>
 @if (Model.SyncRuns.Count == 0)
 {

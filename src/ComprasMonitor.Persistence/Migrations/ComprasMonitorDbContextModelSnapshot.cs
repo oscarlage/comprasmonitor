@@ -449,6 +449,90 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("Informativos");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ItemOficial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ConsultadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DataAtualizacaoPncp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DataResultado")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DescricaoDetalhada")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DescricaoResumida")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FornecedorCodigo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FornecedorNome")
+                        .HasColumnType("text");
+
+                    b.Property<string>("IdCompraItem")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("NumeroGrupo")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NumeroItemCompra")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NumeroItemPncp")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Quantidade")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("QuantidadeResultado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("SituacaoCompraItem")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SituacaoCompraItemNome")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("TemResultado")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("ValorTotalEstimado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("ValorTotalResultado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("ValorUnitarioEstimado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("ValorUnitarioResultado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessId", "IdCompraItem")
+                        .IsUnique();
+
+                    b.ToTable("ItensOficiais");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Message", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1128,6 +1212,17 @@ namespace ComprasMonitor.Persistence.Migrations
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
                         .WithMany("Informativos")
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Process");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ItemOficial", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithMany()
                         .HasForeignKey("ProcessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

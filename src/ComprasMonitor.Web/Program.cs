@@ -32,6 +32,11 @@ builder.Services.AddDbContext<ComprasMonitorDbContext>(options =>
 builder.Services.AddScoped(_ =>
     new ComprasGovSyncService(builder.Configuration.GetConnectionString("ComprasMonitor")!));
 
+// Rotina automática (segura: API pública oficial, sem captcha) de itens+resultado — ver
+// ComprasApiSyncBackgroundService. Propostas em disputa e mensagens continuam exclusivas
+// da extensão de navegador.
+builder.Services.AddHostedService<ComprasApiSyncBackgroundService>();
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
