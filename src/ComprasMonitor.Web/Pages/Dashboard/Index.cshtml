@@ -1,0 +1,131 @@
+@page
+@model ComprasMonitor.Web.Pages.Dashboard.IndexModel
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Domain.Connectors
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle">Visão geral dos processos monitorados.</p>
+    </div>
+</div>
+
+<div class="cm-summary-strip">
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Processos monitorados</div>
+        <div class="cm-summary-value">@Model.TotalMonitorados</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Em disputa / julgamento</div>
+        <div class="cm-summary-value">@Model.EmAcaoImediata</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Sem sincronização há 3+ dias</div>
+        <div class="cm-summary-value">@Model.SemSincronizacaoRecente</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Mensagens nas últimas 24h</div>
+        <div class="cm-summary-value">@Model.MensagensUltimas24h</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Alertas nos últimos 7 dias</div>
+        <div class="cm-summary-value">@Model.AlertasUltimos7Dias</div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-6">
+        <div class="cm-card h-100">
+            <div class="cm-card-header">
+                <h2 class="cm-card-title">Por portal</h2>
+            </div>
+            <div class="d-flex gap-4">
+                <div>
+                    <div class="cm-field-label">Compras.gov</div>
+                    <div class="cm-summary-value">@Model.ComprasGovCount</div>
+                </div>
+                <div>
+                    <div class="cm-field-label">PNCP</div>
+                    <div class="cm-summary-value">@Model.PncpCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="cm-card h-100">
+            <div class="cm-card-header">
+                <h2 class="cm-card-title">Por status</h2>
+            </div>
+            <div class="d-flex gap-3 flex-wrap">
+                @foreach (var status in Enum.GetValues<MonitoringStatus>())
+                {
+                    <div>
+                        <partial name="_StatusBadge" model="@status" />
+                        <span class="cm-meta ms-1">@Model.PorStatus.GetValueOrDefault(status)</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="cm-card p-0">
+    <div class="cm-card-header px-4 pt-4">
+        <h2 class="cm-card-title">Últimas atualizações</h2>
+    </div>
+    @if (Model.UltimasAtualizacoes.Count == 0)
+    {
+        <div class="p-4">
+            <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+                Icon: "clock-history",
+                Title: "Nenhuma atualização ainda",
+                Description: "As sincronizações e mensagens dos processos aparecerão aqui.",
+                ActionText: null,
+                ActionPage: null))" />
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table cm-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Portal</th>
+                        <th>Processo</th>
+                        <th>Órgão</th>
+                        <th>Evento</th>
+                        <th>Quando</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.UltimasAtualizacoes)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    @if (item.ComprasGovId is not null)
+                                    {
+                                        <partial name="_PortalBadge" model="@(new ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel(PortalIds.ComprasGov, null))" />
+                                    }
+                                    @if (item.PncpId is not null)
+                                    {
+                                        <partial name="_PortalBadge" model="@(new ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel(PortalIds.Pncp, null))" />
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <a asp-page="/Processos/Details" asp-route-id="@item.ProcessId" class="cm-row-link">@item.Titulo</a>
+                            </td>
+                            <td>@(item.OrgaoNome ?? "—")</td>
+                            <td>@item.Evento</td>
+                            <td class="cm-meta">@ComprasMonitor.Web.Pages.Dashboard.IndexModel.HoraBrasilia(item.Quando.UtcDateTime)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

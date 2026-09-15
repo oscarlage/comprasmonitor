@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
 {
+    options.Conventions.AuthorizeFolder("/Dashboard");
     options.Conventions.AuthorizeFolder("/Processos");
     options.Conventions.AuthorizeFolder("/Oportunidades");
     options.Conventions.AuthorizeFolder("/Empresa");

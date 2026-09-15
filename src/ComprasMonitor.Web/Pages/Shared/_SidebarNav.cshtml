@@ -2,6 +2,10 @@
     var currentPath = Context.Request.Path.Value ?? "";
     bool IsActive(string prefix) => currentPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 }
+<a class="cm-nav-link @(IsActive("/Dashboard") ? "active" : "")" asp-page="/Dashboard/Index">
+    <i class="bi bi-speedometer2" aria-hidden="true"></i>
+    <span>Dashboard</span>
+</a>
 <a class="cm-nav-link @(IsActive("/Processos") ? "active" : "")" asp-page="/Processos/Index">
     <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
     <span>Processos</span>
