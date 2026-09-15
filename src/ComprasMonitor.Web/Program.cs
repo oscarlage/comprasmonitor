@@ -17,6 +17,7 @@ builder.Services.AddRazorPages(options =>
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<PncpClient>(http =>
 {
     http.Timeout = TimeSpan.FromSeconds(25);
@@ -70,24 +71,27 @@ app.MapGet("/health/db", async (ComprasMonitorDbContext db) =>
 app.MapPost("/api/ingest/comprasgov", async (
     HttpRequest request, IngestRequest payload, IConfiguration config, CancellationToken cancellationToken) =>
 {
-    var apiKey = request.Headers["X-Api-Key"].FirstOrDefault();
-    if (string.IsNullOrEmpty(apiKey) || !apiKey.StartsWith("cme_", StringComparison.Ordinal))
-        return Results.Unauthorized();
-
     var connectionString = config.GetConnectionString("ComprasMonitor")!;
-    var keyHash = ComprasGovIngestion.HashApiKey(apiKey);
-
-    await using var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty);
-    var key = await lookupDb.ApiKeys.IgnoreQueryFilters()
-        .FirstOrDefaultAsync(k => k.KeyHash == keyHash && k.RevokedAt == null, cancellationToken);
-    if (key is null)
+    var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
+    if (companyId is null)
         return Results.Unauthorized();
 
-    key.LastUsedAt = DateTimeOffset.UtcNow;
-    await lookupDb.SaveChangesAsync(cancellationToken);
+    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
+    return await ComprasGovIngestEndpoint.HandleAsync(db, companyId.Value, payload, cancellationToken);
+});
 
-    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, key.CompanyId);
-    return await ComprasGovIngestEndpoint.HandleAsync(db, key.CompanyId, payload, cancellationToken);
+// Fila de certames cadastrados para o painel da extensão — o usuário escolhe, com um clique
+// real, qual abrir em seguida. Nunca dispara navegação automática (ver ADENDO 3).
+app.MapGet("/api/ingest/comprasgov/fila", async (
+    HttpRequest request, IConfiguration config, CancellationToken cancellationToken) =>
+{
+    var connectionString = config.GetConnectionString("ComprasMonitor")!;
+    var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
+    if (companyId is null)
+        return Results.Unauthorized();
+
+    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
+    return await ComprasGovIngestEndpoint.HandleFilaAsync(db, cancellationToken);
 });
 
 app.Run();

@@ -86,3 +86,37 @@ chrome.runtime.onMessage.addListener((message) => {
   clearTimeout(buffer.timer);
   buffer.timer = setTimeout(() => flush(comprasGovId), DEBOUNCE_MS);
 });
+
+// Badge com a contagem de certames desatualizados (>2 dias sem captura, ou nunca
+// capturados) — só consulta o backend do ComprasMonitor, nunca o portal. chrome.alarms é
+// usado em vez de setInterval porque sobrevive à suspensão do service worker.
+const STALE_DAYS = 2;
+const ALARM_NAME = "atualizar-badge";
+
+async function atualizarBadge() {
+  const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
+  if (!baseUrl || !apiKey) return;
+
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov/fila`, {
+      headers: { "X-Api-Key": apiKey },
+    });
+    if (!response.ok) return;
+
+    const fila = await response.json();
+    const limiar = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+    const desatualizados = fila.filter((item) => !item.lastSyncAt || new Date(item.lastSyncAt).getTime() < limiar).length;
+
+    await chrome.action.setBadgeText({ text: desatualizados > 0 ? String(desatualizados) : "" });
+    await chrome.action.setBadgeBackgroundColor({ color: "#c0392b" });
+  } catch (err) {
+    console.debug("[ComprasMonitor] falha ao atualizar badge:", err);
+  }
+}
+
+chrome.alarms.create(ALARM_NAME, { periodInMinutes: 30 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM_NAME) atualizarBadge();
+});
+chrome.runtime.onStartup.addListener(atualizarBadge);
+chrome.runtime.onInstalled.addListener(atualizarBadge);

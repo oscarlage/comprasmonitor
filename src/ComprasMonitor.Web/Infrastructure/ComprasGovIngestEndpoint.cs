@@ -17,6 +17,9 @@ public sealed record IngestResultado(string Url, string ClassificadoComo, bool P
 
 public sealed record IngestResponse(Guid? ProcessId, List<IngestResultado> Resultados);
 
+/// <summary>Item da fila de certames cadastrados, do mais para o menos desatualizado.</summary>
+public sealed record FilaItem(string ComprasGovId, string? Title, string? OrgaoNome, DateTimeOffset? LastSyncAt);
+
 /// <summary>
 /// Lógica do POST /api/ingest/comprasgov — alimentado pela extensão de navegador (captura
 /// passiva no navegador comum do usuário, ver COMPRASGOV_API_MAPEADA.md ADENDO 3 e
@@ -28,6 +31,47 @@ public sealed record IngestResponse(Guid? ProcessId, List<IngestResultado> Resul
 /// </summary>
 public static class ComprasGovIngestEndpoint
 {
+    /// <summary>
+    /// Resolve a chave de API do header X-Api-Key para uma CompanyId. Usado por todos os
+    /// endpoints alimentados pela extensão — nunca aceita CompanyId de outro lugar.
+    /// </summary>
+    public static async Task<Guid?> ResolveCompanyIdAsync(HttpRequest request, string connectionString, CancellationToken cancellationToken)
+    {
+        var apiKey = request.Headers["X-Api-Key"].FirstOrDefault();
+        if (string.IsNullOrEmpty(apiKey) || !apiKey.StartsWith("cme_", StringComparison.Ordinal))
+            return null;
+
+        var keyHash = ComprasGovIngestion.HashApiKey(apiKey);
+
+        await using var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty);
+        var key = await lookupDb.ApiKeys.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(k => k.KeyHash == keyHash && k.RevokedAt == null, cancellationToken);
+        if (key is null)
+            return null;
+
+        key.LastUsedAt = DateTimeOffset.UtcNow;
+        await lookupDb.SaveChangesAsync(cancellationToken);
+
+        return key.CompanyId;
+    }
+
+    /// <summary>
+    /// Certames cadastrados e monitorados, do mais para o menos desatualizado (nunca
+    /// sincronizado primeiro). Usado pelo painel da extensão para o usuário escolher, com um
+    /// clique real, qual certame abrir em seguida — nunca para navegação automática (ver
+    /// ADENDO 3: automação dispara o hCaptcha mesmo sem CDP, por sinais comportamentais).
+    /// </summary>
+    public static async Task<IResult> HandleFilaAsync(ComprasMonitorDbContext db, CancellationToken cancellationToken)
+    {
+        var fila = await db.Processes
+            .Where(p => p.ComprasGovId != null && p.MonitoringEnabled)
+            .OrderBy(p => p.LastSyncAt == null ? 0 : 1).ThenBy(p => p.LastSyncAt)
+            .Select(p => new FilaItem(p.ComprasGovId!, p.Title, p.OrgaoNome, p.LastSyncAt))
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(fila);
+    }
+
     public static async Task<IResult> HandleAsync(
         ComprasMonitorDbContext db, Guid companyId, IngestRequest payload, CancellationToken cancellationToken)
     {

@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ComprasMonitor.Collector;
 
@@ -88,9 +89,20 @@ public sealed class PncpPage
     public int TotalRegistros { get; set; }
 }
 
-public sealed class PncpClient(HttpClient http)
+public sealed class PncpClient(HttpClient http, IMemoryCache cache)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Vida do cache de busca — reduz o volume de chamadas ao PNCP para não reativar o
+    /// rate limit/WAF observado em 15/09/2026 (uma chamada passa, chamadas seguintes em
+    /// sequência levam "Connection reset by peer"). Buscas idênticas dentro dessa janela
+    /// não tocam a rede de novo.
+    /// </summary>
+    private static readonly TimeSpan SearchCacheTtl = TimeSpan.FromMinutes(10);
+
+    private const int MaxAttempts = 3;
+    private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
     public static (string Cnpj, int Ano, int Sequencial) Identity(string id)
     {
         var match = Regex.Match(id ?? "", @"\A([0-9]{14})-1-([0-9]{1,6})/([0-9]{4})\z");
@@ -102,7 +114,18 @@ public sealed class PncpClient(HttpClient http)
 
     public async Task<PncpPage> SearchAsync(PncpSearch filter, CancellationToken ct = default)
     {
-        var page = await GetAsync<PncpPage>("https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?" + filter.Query(), ct)
+        var query = filter.Query();
+        if (cache.TryGetValue<PncpPage>($"pncp-search:{query}", out var cached) && cached is not null)
+            return cached;
+
+        var result = await SearchUncachedAsync(filter, query, ct);
+        cache.Set($"pncp-search:{query}", result, SearchCacheTtl);
+        return result;
+    }
+
+    private async Task<PncpPage> SearchUncachedAsync(PncpSearch filter, string query, CancellationToken ct)
+    {
+        var page = await GetAsync<PncpPage>("https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?" + query, ct)
             ?? new PncpPage();
         if (page.Data is null) throw new JsonException("PNCP retornou uma lista inválida.");
         foreach (var item in page.Data) Validate(item);
@@ -138,14 +161,38 @@ public sealed class PncpClient(HttpClient http)
         return item;
     }
 
+    /// <summary>
+    /// Reset de conexão / timeout / 429 / 5xx costumam ser transitórios (rate limit do PNCP,
+    /// ver nota em <see cref="SearchCacheTtl"/>) — algumas tentativas com espera curta
+    /// resolvem sem intervenção. Erros de validação/4xx que não sejam 429 não são retentados.
+    /// </summary>
     private async Task<T?> GetAsync<T>(string url, CancellationToken ct) where T : class
     {
-        using var response = await http.GetAsync(url, ct);
-        if (response.StatusCode == HttpStatusCode.NoContent) return null;
-        response.EnsureSuccessStatusCode();
-        return JsonSerializer.Deserialize<T>(await response.Content.ReadAsStringAsync(ct), JsonOptions)
-            ?? throw new JsonException("Resposta vazia do PNCP.");
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var response = await http.GetAsync(url, ct);
+                if (response.StatusCode == HttpStatusCode.NoContent) return null;
+                if (IsTransient(response.StatusCode) && attempt < MaxAttempts)
+                {
+                    await Task.Delay(RetryDelays[attempt - 1], ct);
+                    continue;
+                }
+                response.EnsureSuccessStatusCode();
+                return JsonSerializer.Deserialize<T>(await response.Content.ReadAsStringAsync(ct), JsonOptions)
+                    ?? throw new JsonException("Resposta vazia do PNCP.");
+            }
+            catch (Exception ex) when (attempt < MaxAttempts && ex is HttpRequestException or IOException
+                || (ex is TaskCanceledException && !ct.IsCancellationRequested && attempt < MaxAttempts))
+            {
+                await Task.Delay(RetryDelays[attempt - 1], ct);
+            }
+        }
     }
+
+    private static bool IsTransient(HttpStatusCode status) =>
+        status == (HttpStatusCode)429 || (int)status >= 500;
 
     private static void Validate(PncpCompra item)
     {

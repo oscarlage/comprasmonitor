@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>ComprasMonitor</title>
+    <style>
+      body { font-family: system-ui, sans-serif; width: 340px; margin: 0; padding: 0.75rem 1rem; }
+      h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+      p.hint { color: #555; font-size: 0.8rem; margin: 0 0 0.75rem; }
+      ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+      li { border-bottom: 1px solid #eee; padding: 0.5rem 0; }
+      li:last-child { border-bottom: none; }
+      .titulo { font-weight: 600; font-size: 0.85rem; }
+      .meta { color: #777; font-size: 0.75rem; margin-top: 0.15rem; }
+      button.abrir { margin-top: 0.35rem; font-size: 0.78rem; padding: 0.25rem 0.6rem; cursor: pointer; }
+      #status { font-size: 0.8rem; color: #777; margin-top: 0.5rem; }
+      a.opcoes { font-size: 0.78rem; }
+    </style>
+  </head>
+  <body>
+    <h2>Certames a revisar</h2>
+    <p class="hint">Clique para abrir — a extensão só captura o que você já vê navegando, nunca abre nada sozinha.</p>
+    <ul id="lista"></ul>
+    <div id="status"></div>
+    <p><a class="opcoes" href="#" id="abrir-opcoes">Configurar chave de API</a></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

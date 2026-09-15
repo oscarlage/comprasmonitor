@@ -4,11 +4,14 @@ using System.Text;
 using ComprasMonitor.Collector;
 using ComprasMonitor.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ComprasMonitor.UnitTests;
 
 public class PncpTests
 {
+    private static PncpClient NewClient(HttpClient http) => new(http, new MemoryCache(new MemoryCacheOptions()));
+
     private const string Id = "00394460000141-1-000123/2026";
     private const string Compra = """
         {"numeroControlePNCP":"00394460000141-1-000123/2026","objetoCompra":"Aquisição de computadores",
@@ -37,7 +40,7 @@ public class PncpTests
             Assert.DoesNotContain("Termo", request.RequestUri.Query);
             return Json("{\"data\":[" + Compra + "],\"totalPaginas\":3,\"totalRegistros\":101}");
         }));
-        var page = await new PncpClient(http).SearchAsync(new PncpSearch
+        var page = await NewClient(http).SearchAsync(new PncpSearch
         { DataInicial = "2026-09-01", DataFinal = "2026-09-30", Uf = "ES", Cnpj = "00394460000141", Unidade = "001234", Pagina = 2, Termo = "aquisicao ministerio" });
         Assert.Single(page.Data);
         Assert.Equal(101, page.TotalRegistros);
@@ -71,7 +74,7 @@ public class PncpTests
             Assert.DoesNotContain("dataInicial=", request.RequestUri.Query);
             return Json("{\"data\":[" + fixture + "],\"totalPaginas\":2,\"totalRegistros\":51}");
         }));
-        var result = await new PncpClient(http).SearchAsync(new PncpSearch
+        var result = await NewClient(http).SearchAsync(new PncpSearch
         { DataInicial = "2026-09-30", DataFinal = "2026-09-30", Unidade = "001234" });
         Assert.Equal(expected ? 1 : 0, result.Data.Count);
         Assert.Equal(2, result.TotalPaginas);
@@ -82,11 +85,11 @@ public class PncpTests
     public async Task EmptyAndUnavailable_AreDistinct()
     {
         using var empty = new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.NoContent)));
-        Assert.Empty((await new PncpClient(empty).SearchAsync(new PncpSearch())).Data);
+        Assert.Empty((await NewClient(empty).SearchAsync(new PncpSearch())).Data);
         using var failed = new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
-        await Assert.ThrowsAsync<HttpRequestException>(() => new PncpClient(failed).SearchAsync(new PncpSearch()));
+        await Assert.ThrowsAsync<HttpRequestException>(() => NewClient(failed).SearchAsync(new PncpSearch()));
         using var html = new HttpClient(new Handler(_ => Json("<html>indisponível</html>")));
-        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => new PncpClient(html).SearchAsync(new PncpSearch()));
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => NewClient(html).SearchAsync(new PncpSearch()));
     }
 
     [Theory]
@@ -96,14 +99,14 @@ public class PncpTests
     public async Task InvalidIdentity_IsRejectedBeforeNetwork(string id)
     {
         using var http = new HttpClient(new Handler(_ => throw new Exception("Não deveria acessar a rede")));
-        await Assert.ThrowsAsync<ValidationException>(() => new PncpClient(http).GetCompraAsync(id));
+        await Assert.ThrowsAsync<ValidationException>(() => NewClient(http).GetCompraAsync(id));
     }
 
     [Fact]
     public async Task Detail_MustMatchRequestedIdentity()
     {
         using var http = new HttpClient(new Handler(_ => Json(Compra)));
-        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => new PncpClient(http).GetCompraAsync(Id.Replace("000123", "000124")));
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => NewClient(http).GetCompraAsync(Id.Replace("000123", "000124")));
     }
 
     [Fact]
@@ -118,7 +121,7 @@ public class PncpTests
             Assert.Equal("/api/pncp/v1/orgaos/00394460000141/compras/2026/123", request.RequestUri!.AbsolutePath);
             return Json(Compra);
         }));
-        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), new PncpClient(http));
+        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));
         var first = await service.ImportAsync(Id);
         Assert.Equal(first, await service.ImportAsync(Id));
         var process = await factory.Db.Processes.SingleAsync();
@@ -144,7 +147,7 @@ public class PncpTests
         factory.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = other, PncpId = Id });
         await factory.Db.SaveChangesAsync();
         using var http = new HttpClient(new Handler(_ => Json(Compra)));
-        await new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), new PncpClient(http)).ImportAsync(Id);
+        await new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http)).ImportAsync(Id);
         Assert.Single(await factory.Db.Processes.ToListAsync());
         Assert.Equal(2, await factory.Db.Processes.IgnoreQueryFilters().CountAsync());
         factory.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = company, PncpId = Id });
