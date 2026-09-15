@@ -1,29 +1,54 @@
 // Service worker — único lugar da extensão que fala com o backend do ComprasMonitor.
-// Bufferiza as capturas por comprasGovId (debounce curto) para mandar um lote por
-// carregamento de página, em vez de uma requisição por captura.
+// Persiste as capturas pendentes em chrome.storage.local (nunca em memória) e agenda o
+// envio via chrome.alarms (nunca setTimeout): um service worker MV3 pode ser suspenso pelo
+// Chrome a qualquer momento — inclusive com um setTimeout pendente ainda não disparado —
+// e isso perdia capturas silenciosamente sempre que o usuário fechava a página logo após
+// abri-la (confirmado em produção: page-hook.js e bridge.js repassavam a captura de
+// "responsavel-operacao-compra" certinho, mas ela nunca chegava ao backend). chrome.alarms
+// é agendado pelo navegador, fora do processo do service worker, e sobrevive à suspensão;
+// e como o worker pode reiniciar do zero antes do alarme disparar, os dados da captura em
+// si também precisam estar em storage, nunca só numa variável em memória.
 
-const DEBOUNCE_MS = 2000;
+const FLUSH_DELAY_MINUTES = 0.5; // mínimo prático para alarms de curto prazo no MV3
+const FLUSH_ALARM_PREFIX = "flush:";
 
-// Limitação conhecida do MV3: o service worker pode ser suspenso em inatividade mesmo
-// com um setTimeout pendente. Para o escopo desta v1 (MVP, sem fila de retry) isso só
-// significa que uma captura isolada pode ocasionalmente não ser enviada — aceitável,
-// já que o objetivo é ganho incremental sobre "zero coleta automatizada", não paridade
-// com o coletor. Se isso se mostrar um problema real, trocar por chrome.alarms.
-
-/** @type {Map<string, { capturas: Array<object>, timer: number }>} */
-const buffers = new Map();
+function pendingKey(comprasGovId) {
+  return `pending:${comprasGovId}`;
+}
 
 function extractComprasGovId(url) {
   const match = url.match(/\/compras\/([0-9]{10,17})(?:[/?]|$)/) || url.match(/\/chat\/([0-9]{10,17})(?:[/?]|$)/);
   return match ? match[1] : null;
 }
 
-async function flush(comprasGovId) {
-  const buffer = buffers.get(comprasGovId);
-  if (!buffer || buffer.capturas.length === 0) return;
+// Serializa as escritas em chrome.storage.local dentro desta instância do service worker
+// — sem isso, duas capturas chegando quase juntas (comum: itens + detalhamento +
+// informativos no carregamento de uma página) fariam um "get" ler o mesmo estado antes do
+// outro "set" gravar, e uma sobrescreveria a outra.
+let writeChain = Promise.resolve();
 
-  buffers.delete(comprasGovId);
-  console.debug("[ComprasMonitor] enviando lote:", comprasGovId, buffer.capturas.length, "captura(s)");
+function enqueue(comprasGovId, captura) {
+  writeChain = writeChain
+    .then(async () => {
+      const key = pendingKey(comprasGovId);
+      const stored = await chrome.storage.local.get(key);
+      const capturas = stored[key] || [];
+      capturas.push(captura);
+      await chrome.storage.local.set({ [key]: capturas });
+      await chrome.alarms.create(FLUSH_ALARM_PREFIX + comprasGovId, { delayInMinutes: FLUSH_DELAY_MINUTES });
+    })
+    .catch((err) => console.debug("[ComprasMonitor] falha ao enfileirar captura:", err));
+  return writeChain;
+}
+
+async function flush(comprasGovId) {
+  const key = pendingKey(comprasGovId);
+  const stored = await chrome.storage.local.get(key);
+  const capturas = stored[key];
+  if (!capturas || capturas.length === 0) return;
+  await chrome.storage.local.remove(key);
+
+  console.debug("[ComprasMonitor] enviando lote:", comprasGovId, capturas.length, "captura(s)");
 
   const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
   if (!baseUrl || !apiKey) {
@@ -38,7 +63,7 @@ async function flush(comprasGovId) {
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
-      body: JSON.stringify({ comprasGovId, capturas: buffer.capturas }),
+      body: JSON.stringify({ comprasGovId, capturas }),
     });
 
     const responseBody = await response.text();
@@ -70,28 +95,19 @@ chrome.runtime.onMessage.addListener((message) => {
   }
   console.debug("[ComprasMonitor] captura recebida para certame", comprasGovId, ":", message.url);
 
-  let buffer = buffers.get(comprasGovId);
-  if (!buffer) {
-    buffer = { capturas: [], timer: 0 };
-    buffers.set(comprasGovId, buffer);
-  }
-
-  buffer.capturas.push({
+  enqueue(comprasGovId, {
     url: message.url,
     httpStatus: message.httpStatus,
     body: message.body,
     capturedAt: message.capturedAt,
   });
-
-  clearTimeout(buffer.timer);
-  buffer.timer = setTimeout(() => flush(comprasGovId), DEBOUNCE_MS);
 });
 
 // Badge com a contagem de certames desatualizados (>2 dias sem captura, ou nunca
 // capturados) — só consulta o backend do ComprasMonitor, nunca o portal. chrome.alarms é
 // usado em vez de setInterval porque sobrevive à suspensão do service worker.
 const STALE_DAYS = 2;
-const ALARM_NAME = "atualizar-badge";
+const BADGE_ALARM_NAME = "atualizar-badge";
 
 async function atualizarBadge() {
   const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
@@ -114,9 +130,15 @@ async function atualizarBadge() {
   }
 }
 
-chrome.alarms.create(ALARM_NAME, { periodInMinutes: 30 });
+chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 30 });
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === ALARM_NAME) atualizarBadge();
+  if (alarm.name === BADGE_ALARM_NAME) {
+    atualizarBadge();
+    return;
+  }
+  if (alarm.name.startsWith(FLUSH_ALARM_PREFIX)) {
+    flush(alarm.name.slice(FLUSH_ALARM_PREFIX.length));
+  }
 });
 chrome.runtime.onStartup.addListener(atualizarBadge);
 chrome.runtime.onInstalled.addListener(atualizarBadge);
