@@ -16,12 +16,14 @@
       "matches": ["https://cnetmobile.estaleiro.serpro.gov.br/*"],
       "js": ["page-hook.js"],
       "world": "MAIN",
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true
     },
     {
       "matches": ["https://cnetmobile.estaleiro.serpro.gov.br/*"],
       "js": ["bridge.js"],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
   "permissions": ["storage"],
