@@ -32,6 +32,12 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<DomainValue> DomainValues => Set<DomainValue>();
     public DbSet<EndpointDefinition> EndpointDefinitions => Set<EndpointDefinition>();
 
+    public DbSet<ProcessAssignment> ProcessAssignments => Set<ProcessAssignment>();
+    public DbSet<NotificationChannel> NotificationChannels => Set<NotificationChannel>();
+    public DbSet<AlertRule> AlertRules => Set<AlertRule>();
+    public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Company>(b =>
@@ -133,6 +139,59 @@ public sealed class ComprasMonitorDbContext(
         modelBuilder.Entity<EndpointDefinition>(b =>
         {
             b.HasIndex(x => new { x.Provider, x.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<ProcessAssignment>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.UserId }).IsUnique();
+            // Um único vendedor principal por processo (ver seção 1 do módulo de alertas).
+            b.HasIndex(x => x.ProcessId)
+                .IsUnique()
+                .HasFilter("\"Papel\" = 'Vendedor' AND \"Principal\" = TRUE");
+            b.HasIndex(x => x.UserId);
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Papel).HasConversion<string>();
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<NotificationChannel>(b =>
+        {
+            b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Tipo).HasConversion<string>();
+            b.HasQueryFilter(x => x.User!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<AlertRule>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.Evento }).IsUnique();
+            b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Severidade).HasConversion<string>();
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Alert>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.DedupKey }).IsUnique();
+            b.HasIndex(x => new { x.CompanyId, x.CreatedAt });
+            b.HasIndex(x => new { x.ProcessId, x.Evento });
+            b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ProcessItem).WithMany().HasForeignKey(x => x.ProcessItemId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Severidade).HasConversion<string>();
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<AlertDelivery>(b =>
+        {
+            b.HasIndex(x => x.TokenReconhecimento).IsUnique();
+            b.HasIndex(x => new { x.Status, x.EnviadoEm });
+            b.HasOne(x => x.Alert).WithMany(x => x.Deliveries).HasForeignKey(x => x.AlertId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.Channel).WithMany().HasForeignKey(x => x.ChannelId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.TipoCanal).HasConversion<string>();
+            b.Property(x => x.Status).HasConversion<string>();
+            b.HasQueryFilter(x => x.Alert!.CompanyId == _currentCompany.CompanyId);
         });
     }
 }

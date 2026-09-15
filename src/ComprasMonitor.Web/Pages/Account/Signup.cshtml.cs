@@ -72,6 +72,22 @@ public class SignupModel(ComprasMonitorDbContext db) : PageModel
 
         db.Companies.Add(company);
         db.Users.Add(user);
+
+        foreach (var rule in DefaultAlertRules.Catalog)
+        {
+            db.AlertRules.Add(new AlertRule
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = company.Id,
+                Evento = rule.Evento,
+                Severidade = rule.Severidade,
+                NotificarVendedor = rule.NotificarVendedor,
+                NotificarGerente = rule.NotificarGerente,
+                Canais = rule.Canais,
+                IgnoraSilencio = rule.IgnoraSilencio,
+            });
+        }
+
         await db.SaveChangesAsync();
 
         await SignInAsync(user);

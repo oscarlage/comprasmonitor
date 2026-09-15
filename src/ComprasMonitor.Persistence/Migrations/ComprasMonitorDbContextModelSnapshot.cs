@@ -22,6 +22,177 @@ namespace ComprasMonitor.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.Alert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Corpo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DedupKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Evento")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OrigemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OrigemTipo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("PrazoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProcessItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Severidade")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TrechoOriginal")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessItemId");
+
+                    b.HasIndex("CompanyId", "CreatedAt");
+
+                    b.HasIndex("CompanyId", "DedupKey")
+                        .IsUnique();
+
+                    b.HasIndex("ProcessId", "Evento");
+
+                    b.ToTable("Alerts");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AlertDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AlertId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EnderecoMascarado")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("EntregueEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EscaladoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReconhecidoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TipoCanal")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TokenReconhecimento")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UltimoErro")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlertId");
+
+                    b.HasIndex("ChannelId");
+
+                    b.HasIndex("TokenReconhecimento")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "EnviadoEm");
+
+                    b.ToTable("AlertDeliveries");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AlertRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<string[]>("Canais")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Evento")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IgnoraSilencio")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotificarGerente")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotificarVendedor")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Severidade")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Evento")
+                        .IsUnique();
+
+                    b.ToTable("AlertRules");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ApiRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -277,6 +448,45 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("Messages");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.NotificationChannel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Endereco")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly?>("SilencioFim")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly?>("SilencioInicio")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Verificado")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("NotificationChannels");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Participant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -369,6 +579,42 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Processes");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Papel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Principal")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessId")
+                        .IsUnique()
+                        .HasFilter("\"Papel\" = 'Vendedor' AND \"Principal\" = TRUE");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ProcessId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("ProcessAssignments");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessItem", b =>
@@ -705,6 +951,70 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.Alert", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithMany()
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.ProcessItem", "ProcessItem")
+                        .WithMany()
+                        .HasForeignKey("ProcessItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Process");
+
+                    b.Navigation("ProcessItem");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AlertDelivery", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Alert", "Alert")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.NotificationChannel", "Channel")
+                        .WithMany()
+                        .HasForeignKey("ChannelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Alert");
+
+                    b.Navigation("Channel");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AlertRule", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ApiRequest", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
@@ -738,6 +1048,17 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Process");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.NotificationChannel", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Participant", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
@@ -758,6 +1079,25 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessAssignment", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithMany()
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Process");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessItem", b =>
@@ -836,6 +1176,11 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.Alert", b =>
+                {
+                    b.Navigation("Deliveries");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Company", b =>

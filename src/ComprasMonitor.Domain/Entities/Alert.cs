@@ -1,0 +1,42 @@
+namespace ComprasMonitor.Domain.Entities;
+
+/// <summary>
+/// Um alerta gerado pelo motor de eventos (ainda não implementado nesta mudança).
+/// `DedupKey` é a defesa contra o coletor relendo o mesmo dado a cada sincronização —
+/// ver UNIQUE (CompanyId, DedupKey).
+/// </summary>
+public sealed class Alert
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company? Company { get; set; }
+
+    public Guid ProcessId { get; set; }
+    public Process? Process { get; set; }
+
+    public Guid? ProcessItemId { get; set; }
+    public ProcessItem? ProcessItem { get; set; }
+
+    public required string Evento { get; set; }
+    public AlertSeverity Severidade { get; set; }
+
+    public required string Titulo { get; set; }
+    public required string Corpo { get; set; }
+
+    /// <summary>Extraído do texto de origem, quando possível. NULL não impede o envio.</summary>
+    public DateTimeOffset? PrazoEm { get; set; }
+
+    /// <summary>Trecho de onde o prazo foi extraído — sempre exibido junto do prazo interpretado.</summary>
+    public string? TrechoOriginal { get; set; }
+
+    /// <summary>"message" | "proposal" | "item" | "informativo".</summary>
+    public required string OrigemTipo { get; set; }
+    public Guid OrigemId { get; set; }
+
+    /// <summary>"{evento}:{process_id}:{origem_id}" — chave de deduplicação.</summary>
+    public required string DedupKey { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public ICollection<AlertDelivery> Deliveries { get; set; } = new List<AlertDelivery>();
+}
