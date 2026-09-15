@@ -1,4 +1,10 @@
 {
+  "numero": 1,
+  "tipo": "S",
+  "identificador": "1",
+  "descricao": "Papel A4",
+  "situacao": "1",
+  "fase": "E",
   "descricaoDetalhada": "Papel A4, 75g/m2, resma com 500 folhas, branco, uso geral.",
   "unidadeFornecimento": "RESMA",
   "tipoVariacaoMinimaEntreLances": "P",

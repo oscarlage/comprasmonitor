@@ -1,4 +1,8 @@
 {
+  "numero": 1,
+  "tipo": "S",
+  "identificador": "1",
+  "descricao": "Papel A4",
   "propostasItem": [
     {
       "participante": { "identificacao": "11111111000101", "nome": "Fornecedor Alfa Ltda", "tipo": "J", "endereco": { "uf": "SP" } },

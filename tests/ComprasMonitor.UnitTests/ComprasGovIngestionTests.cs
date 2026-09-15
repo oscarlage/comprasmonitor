@@ -81,16 +81,22 @@ public class ComprasGovIngestionTests
     }
 
     [Fact]
-    public async Task IngestDetalhamentoAsync_ReturnsNull_WhenItemNotYetKnown()
+    public async Task IngestDetalhamentoAsync_BootstrapsItem_WhenListingNeverCaptured()
     {
+        // Usuário pode ter navegado direto para a página de um item, sem nunca carregar a
+        // listagem do certame — a captura de detalhamento não pode ser descartada nesse caso
+        // (bug real observado em produção em 15/09/2026: 11 capturas de detalhamento
+        // silenciosamente perdidas por esse motivo).
         using var factory = new TestDbContextFactory(Guid.NewGuid());
         var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
         factory.Db.ChangeTracker.Clear();
 
         var result = await ComprasGovIngestion.IngestDetalhamentoAsync(factory.Db, processId, 1, ReadFixture("detalhamento_item.json"));
 
-        Assert.Null(result);
-        Assert.Equal(0, await factory.Db.ProcessItems.CountAsync());
+        Assert.NotNull(result);
+        var item = await factory.Db.ProcessItems.SingleAsync();
+        Assert.Equal(1, item.Numero);
+        Assert.Equal("RESMA", item.UnidadeFornecimento);
     }
 
     [Fact]
@@ -135,7 +141,7 @@ public class ComprasGovIngestionTests
     }
 
     [Fact]
-    public async Task IngestPropostasAsync_ReturnsZero_WhenItemNotYetKnown()
+    public async Task IngestPropostasAsync_BootstrapsItem_WhenListingNeverCaptured()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
         var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
@@ -144,8 +150,9 @@ public class ComprasGovIngestionTests
         var result = await ComprasGovIngestion.IngestPropostasAsync(
             factory.Db, processId, 1, ReadFixture("propostas_classificada_desclassificada_vencedora.json"));
 
-        Assert.Equal(0, result.NewCount);
-        Assert.Equal(0, await factory.Db.Proposals.CountAsync());
+        Assert.Equal(3, result.NewCount);
+        Assert.Equal(1, await factory.Db.ProcessItems.CountAsync());
+        Assert.Equal(3, await factory.Db.Proposals.CountAsync());
     }
 
     [Fact]

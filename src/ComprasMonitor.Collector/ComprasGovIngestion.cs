@@ -99,7 +99,21 @@ public static class ComprasGovIngestion
         var existing = await db.ProcessItems.Include(x => x.ParentItem).FirstOrDefaultAsync(
             x => x.ProcessId == processId && x.Numero == numero, cancellationToken);
         if (existing is null)
-            return null;
+        {
+            // A listagem (itens/{id}) pode nunca ter sido capturada — o usuário pode ter
+            // navegado direto para a página de um item específico. O corpo do detalhamento
+            // já traz numero+tipo+identificador no nível raiz, na mesma forma que um item da
+            // listagem (ver ItemsParser.Walk) — cria o item a partir dele em vez de descartar
+            // a captura silenciosamente. Vínculo com o grupo pai fica pendente até a listagem
+            // (ou o detalhamento do próprio grupo) ser capturada.
+            var bootstrapped = await IngestItensAsync(db, processId, rawBody, cancellationToken);
+            if (bootstrapped.Count == 0)
+                return null;
+            existing = await db.ProcessItems.Include(x => x.ParentItem).FirstOrDefaultAsync(
+                x => x.Id == bootstrapped[0].ItemId, cancellationToken);
+            if (existing is null)
+                return null;
+        }
 
         var baseline = ToParsedItem(existing);
         var merged = ItemsParser.MergeDetalhamento(baseline, rawBody);
@@ -122,7 +136,17 @@ public static class ComprasGovIngestion
         var item = await db.ProcessItems.FirstOrDefaultAsync(
             x => x.ProcessId == processId && x.Numero == numero, cancellationToken);
         if (item is null)
-            return new PropostaIngestResult(0, 0);
+        {
+            // Mesmo raciocínio de IngestDetalhamentoAsync: a resposta de propostas também
+            // traz numero+tipo+identificador no nível raiz do item/grupo (ver §4.3) — cria o
+            // item a partir dela em vez de descartar a captura.
+            var bootstrapped = await IngestItensAsync(db, processId, rawBody, cancellationToken);
+            if (bootstrapped.Count == 0)
+                return new PropostaIngestResult(0, 0);
+            item = await db.ProcessItems.FirstOrDefaultAsync(x => x.Id == bootstrapped[0].ItemId, cancellationToken);
+            if (item is null)
+                return new PropostaIngestResult(0, 0);
+        }
 
         var newCount = 0;
         var updatedCount = 0;
