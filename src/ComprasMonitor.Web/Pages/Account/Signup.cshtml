@@ -1,0 +1,52 @@
+@page
+@model ComprasMonitor.Web.Pages.Account.SignupModel
+@{
+    ViewData["Title"] = "Criar conta";
+}
+
+<h1>Criar conta</h1>
+<p>Cadastre sua empresa e o usuário administrador.</p>
+
+<div class="row">
+    <div class="col-md-6">
+        <form method="post">
+            <div asp-validation-summary="All" class="text-danger"></div>
+
+            <h5 class="mt-3">Empresa</h5>
+            <div class="form-group mb-3">
+                <label asp-for="Input.CompanyName" class="form-label"></label>
+                <input asp-for="Input.CompanyName" class="form-control" />
+                <span asp-validation-for="Input.CompanyName" class="text-danger"></span>
+            </div>
+            <div class="form-group mb-3">
+                <label asp-for="Input.CompanyDocument" class="form-label"></label>
+                <input asp-for="Input.CompanyDocument" class="form-control" placeholder="00.000.000/0000-00" />
+                <span asp-validation-for="Input.CompanyDocument" class="text-danger"></span>
+            </div>
+
+            <h5 class="mt-4">Usuário administrador</h5>
+            <div class="form-group mb-3">
+                <label asp-for="Input.UserName" class="form-label"></label>
+                <input asp-for="Input.UserName" class="form-control" />
+                <span asp-validation-for="Input.UserName" class="text-danger"></span>
+            </div>
+            <div class="form-group mb-3">
+                <label asp-for="Input.Email" class="form-label"></label>
+                <input asp-for="Input.Email" class="form-control" />
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+            <div class="form-group mb-3">
+                <label asp-for="Input.Password" class="form-label"></label>
+                <input asp-for="Input.Password" class="form-control" />
+                <span asp-validation-for="Input.Password" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Criar conta</button>
+            <a asp-page="/Account/Login" class="btn btn-link">Já tenho conta</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

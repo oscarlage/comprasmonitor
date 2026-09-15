@@ -1,0 +1,98 @@
+@page "{id:guid}"
+@model ComprasMonitor.Web.Pages.Processos.DetailsModel
+@{
+    ViewData["Title"] = "Detalhes do processo";
+}
+
+<h1>@(Model.Processo.Title ?? Model.Processo.ComprasGovId)</h1>
+<p>
+    <a asp-page="Edit" asp-route-id="@Model.Processo.Id">Editar</a> |
+    <a asp-page="Index">Voltar para a lista</a>
+</p>
+
+<dl class="row">
+    <dt class="col-sm-3">Identificador Compras.gov</dt>
+    <dd class="col-sm-9">@Model.Processo.ComprasGovId</dd>
+
+    <dt class="col-sm-3">UASG</dt>
+    <dd class="col-sm-9">@Model.Processo.Uasg</dd>
+
+    <dt class="col-sm-3">Modalidade / Número / Ano</dt>
+    <dd class="col-sm-9">@Model.Processo.ModalidadeCodigo / @Model.Processo.Numero / @Model.Processo.Ano</dd>
+
+    <dt class="col-sm-3">Órgão</dt>
+    <dd class="col-sm-9">@Model.Processo.OrgaoNome</dd>
+
+    <dt class="col-sm-3">Objeto</dt>
+    <dd class="col-sm-9">@Model.Processo.Object</dd>
+
+    <dt class="col-sm-3">Origem</dt>
+    <dd class="col-sm-9">@Model.Processo.Origin</dd>
+
+    <dt class="col-sm-3">Status de monitoramento</dt>
+    <dd class="col-sm-9">@Model.Processo.MonitoringStatus</dd>
+
+    <dt class="col-sm-3">Monitoramento ativo</dt>
+    <dd class="col-sm-9">@(Model.Processo.MonitoringEnabled ? "Sim" : "Não")</dd>
+
+    <dt class="col-sm-3">Última sincronização</dt>
+    <dd class="col-sm-9">@(Model.Processo.LastSyncAt?.ToString("g") ?? "Nunca sincronizado")</dd>
+</dl>
+
+<h3>Itens</h3>
+@if (Model.Processo.Items.Count == 0)
+{
+    <p>Nenhum item sincronizado ainda.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Número</th>
+                <th>Tipo</th>
+                <th>Descrição</th>
+                <th>Valor estimado</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Processo.Items)
+            {
+                <tr>
+                    <td>@item.Identificador</td>
+                    <td>@item.Tipo</td>
+                    <td>@item.Descricao</td>
+                    <td>@item.ValorEstimado</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h3>Participantes</h3>
+@if (Model.Processo.Participants.Count == 0)
+{
+    <p>Nenhum participante sincronizado ainda.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Identificação</th>
+                <th>Nome</th>
+                <th>UF</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var participante in Model.Processo.Participants)
+            {
+                <tr>
+                    <td>@participante.Identificacao</td>
+                    <td>@participante.Nome</td>
+                    <td>@participante.Uf</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

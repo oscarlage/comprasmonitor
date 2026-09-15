@@ -1,16 +1,30 @@
 using ComprasMonitor.Domain;
 using ComprasMonitor.Persistence;
 using ComprasMonitor.Web.Infrastructure;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(options =>
+{
+    options.Conventions.AuthorizeFolder("/Processos");
+    options.Conventions.AuthorizeFolder("/Empresa");
+});
 
-builder.Services.AddScoped<ICurrentCompanyAccessor, NoAuthCurrentCompanyAccessor>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentCompanyAccessor, AuthenticatedCurrentCompanyAccessor>();
 builder.Services.AddDbContext<ComprasMonitorDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("ComprasMonitor")));
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.AccessDeniedPath = "/Account/Login";
+    });
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
@@ -22,6 +36,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();

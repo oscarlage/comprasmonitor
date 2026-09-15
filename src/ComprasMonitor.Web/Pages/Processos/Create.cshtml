@@ -1,0 +1,61 @@
+@page
+@model ComprasMonitor.Web.Pages.Processos.CreateModel
+@{
+    ViewData["Title"] = "Novo processo";
+}
+
+<h1>Novo processo</h1>
+<p>Cadastro manual — o identificador Compras.gov (17 dígitos) é calculado a partir de UASG, modalidade, número e ano.</p>
+
+<div class="row">
+    <div class="col-md-6">
+        <form method="post">
+            <div asp-validation-summary="All" class="text-danger"></div>
+
+            <div class="row">
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.Uasg" class="form-label"></label>
+                    <input asp-for="Input.Uasg" class="form-control" />
+                    <span asp-validation-for="Input.Uasg" class="text-danger"></span>
+                </div>
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.ModalidadeCodigo" class="form-label"></label>
+                    <input asp-for="Input.ModalidadeCodigo" class="form-control" />
+                    <span asp-validation-for="Input.ModalidadeCodigo" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.Numero" class="form-label"></label>
+                    <input asp-for="Input.Numero" class="form-control" />
+                    <span asp-validation-for="Input.Numero" class="text-danger"></span>
+                </div>
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.Ano" class="form-label"></label>
+                    <input asp-for="Input.Ano" class="form-control" />
+                    <span asp-validation-for="Input.Ano" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="Input.OrgaoNome" class="form-label"></label>
+                <input asp-for="Input.OrgaoNome" class="form-control" />
+            </div>
+            <div class="form-group mb-3">
+                <label asp-for="Input.Title" class="form-label"></label>
+                <input asp-for="Input.Title" class="form-control" />
+            </div>
+            <div class="form-group mb-3">
+                <label asp-for="Input.Object" class="form-label"></label>
+                <textarea asp-for="Input.Object" class="form-control"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Criar</button>
+            <a asp-page="Index" class="btn btn-link">Cancelar</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

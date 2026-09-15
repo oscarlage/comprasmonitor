@@ -1,0 +1,19 @@
+using ComprasMonitor.Domain.Entities;
+using ComprasMonitor.Persistence;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.Web.Pages.Processos;
+
+public class IndexModel(ComprasMonitorDbContext db) : PageModel
+{
+    public IList<Process> Processos { get; set; } = [];
+
+    public async Task OnGetAsync()
+    {
+        Processos = await db.Processes
+            .OrderByDescending(p => p.LastSyncAt)
+            .ThenByDescending(p => p.Ano)
+            .ToListAsync();
+    }
+}

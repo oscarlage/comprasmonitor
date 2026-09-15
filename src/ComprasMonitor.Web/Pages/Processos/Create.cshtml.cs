@@ -1,0 +1,94 @@
+using System.ComponentModel.DataAnnotations;
+using ComprasMonitor.Domain;
+using ComprasMonitor.Domain.Entities;
+using ComprasMonitor.Persistence;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.Web.Pages.Processos;
+
+public class CreateModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
+{
+    [BindProperty]
+    public InputModel Input { get; set; } = new();
+
+    public void OnGet()
+    {
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        if (!ModelState.IsValid)
+            return Page();
+
+        string comprasGovId;
+        try
+        {
+            comprasGovId = ComprasGovIdentifier.Build(Input.Uasg, Input.ModalidadeCodigo, Input.Numero, Input.Ano);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return Page();
+        }
+
+        var duplicado = await db.Processes.AnyAsync(p => p.ComprasGovId == comprasGovId);
+        if (duplicado)
+        {
+            ModelState.AddModelError(string.Empty, "Já existe um processo cadastrado com esse identificador.");
+            return Page();
+        }
+
+        var processo = new Process
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = currentCompany.CompanyId,
+            Uasg = Input.Uasg,
+            ModalidadeCodigo = Input.ModalidadeCodigo,
+            Numero = Input.Numero,
+            Ano = Input.Ano,
+            ComprasGovId = comprasGovId,
+            Title = Input.Title,
+            Object = Input.Object,
+            OrgaoNome = Input.OrgaoNome,
+            Origin = ProcessOrigin.Manual,
+            MonitoringStatus = MonitoringStatus.Interesse,
+            MonitoringEnabled = true,
+        };
+
+        db.Processes.Add(processo);
+        await db.SaveChangesAsync();
+
+        return RedirectToPage("Details", new { id = processo.Id });
+    }
+
+    public sealed class InputModel
+    {
+        [Required]
+        [Range(0, 999_999, ErrorMessage = "UASG deve ter até 6 dígitos.")]
+        public int Uasg { get; set; }
+
+        [Required]
+        [Range(0, 99, ErrorMessage = "Modalidade deve ter até 2 dígitos.")]
+        [Display(Name = "Código da modalidade")]
+        public int ModalidadeCodigo { get; set; }
+
+        [Required]
+        [Range(0, 99_999, ErrorMessage = "Número deve ter até 5 dígitos.")]
+        public int Numero { get; set; }
+
+        [Required]
+        [Range(2000, 9999, ErrorMessage = "Ano inválido.")]
+        public int Ano { get; set; }
+
+        [Display(Name = "Título")]
+        public string? Title { get; set; }
+
+        [Display(Name = "Objeto")]
+        public string? Object { get; set; }
+
+        [Display(Name = "Órgão")]
+        public string? OrgaoNome { get; set; }
+    }
+}

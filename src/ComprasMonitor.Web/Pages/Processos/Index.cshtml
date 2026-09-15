@@ -1,0 +1,46 @@
+@page
+@model ComprasMonitor.Web.Pages.Processos.IndexModel
+@{
+    ViewData["Title"] = "Processos";
+}
+
+<h1>Processos</h1>
+
+<p>
+    <a asp-page="Create" class="btn btn-primary">Novo processo</a>
+</p>
+
+@if (Model.Processos.Count == 0)
+{
+    <p>Nenhum processo cadastrado ainda.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Identificador</th>
+                <th>Órgão</th>
+                <th>Título</th>
+                <th>Origem</th>
+                <th>Status de monitoramento</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var processo in Model.Processos)
+            {
+                <tr>
+                    <td>@processo.ComprasGovId</td>
+                    <td>@processo.OrgaoNome</td>
+                    <td>@processo.Title</td>
+                    <td>@processo.Origin</td>
+                    <td>@processo.MonitoringStatus</td>
+                    <td>
+                        <a asp-page="Details" asp-route-id="@processo.Id">Detalhes</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
