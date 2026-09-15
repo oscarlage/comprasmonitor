@@ -53,9 +53,13 @@ public sealed class ComprasGovClient : IAsyncDisposable
         return new ComprasGovClient(playwright, browser, page);
     }
 
-    /// <summary>GET /comprasnet-fase-externa/public/v1/compras/{comprasGovId}/itens</summary>
+    /// <summary>
+    /// GET /comprasnet-fase-externa/public/v1/compras/{comprasGovId} — sem sufixo /itens
+    /// (corrigido conforme Adendo 2 de COMPRASGOV_API_MAPEADA.md: a SPA real não usa esse
+    /// sufixo, apesar da hipótese original da seção 4.1).
+    /// </summary>
     public Task<ComprasGovResponse> GetItensAsync(string comprasGovId) =>
-        FetchAsync($"/comprasnet-fase-externa/public/v1/compras/{comprasGovId}/itens");
+        FetchAsync($"/comprasnet-fase-externa/public/v1/compras/{comprasGovId}");
 
     /// <summary>GET .../itens/{numero}/detalhamento — cacheável (max-age=600 no portal).</summary>
     public Task<ComprasGovResponse> GetDetalhamentoAsync(string comprasGovId, int numero) =>
