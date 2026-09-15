@@ -75,6 +75,51 @@ Front-end observado: `x-version-number: 6.4.0`
 > totalmente autônomo) — testar com um `comprasgov_id` **confirmadamente
 > ativo**, não uma amostra antiga.
 
+> **ADENDO 3 — 15/09/2026 — Entrada assistida via Playwright REFUTADA;
+> confirmado que a amostra A segue ativa e que navegador comum não
+> enfrenta captcha algum.**
+>
+> Protocolo completo, com a ferramenta `tools/EntradaAssistida` e um
+> `comprasgov_id` ativo (`92791905000192026`, amostra A — Pregão
+> Eletrônico 19/2026, UASG 927919, Grupo 1 com 2 itens, aguardando
+> julgamento):
+>
+> 1. **Chromium controlado pelo Playwright (não-headless), operador
+>    resolve o hCaptcha manualmente na janela:** o desafio apareceu, foi
+>    resolvido pelo humano, e ainda assim a SPA caiu em
+>    `/comprasnet-web/compra-nao-encontrada` com a mensagem *"Não foi
+>    possível realizar a validação do Captcha para retornar as compras.
+>    Tente mais tarde."* — antes mesmo de qualquer chamada aos endpoints
+>    de itens/propostas ser disparada pela ferramenta.
+> 2. **Mesmo `comprasgov_id`, navegador comum (Chrome do dia a dia, sem
+>    Playwright/CDP/automação nenhuma):** a página carregou
+>    imediatamente, com dados reais, **sem nenhum desafio hCaptcha
+>    aparecer**.
+>
+> **Conclusão:** a hipótese do Adendo 1 está **confirmada** — o portal
+> detecta o protocolo de automação (CDP, usado pelo Playwright) e
+> invalida a validação do captcha nesse contexto, independentemente de
+> um humano resolver o desafio visível. Não é headless vs. headed, não é
+> reputação de IP, não é falta de humano resolvendo o puzzle: é o
+> navegador ser controlado via CDP. A amostra A segue ativa — o
+> `compra-nao-encontrada` do teste 1 era especificamente sobre a
+> validação do captcha falhar, não sobre o certame não existir.
+>
+> **A pergunta em aberto do Adendo 2 está respondida: NÃO.** Entrada
+> assistida por humano dentro de um navegador controlado por Playwright
+> não viabiliza chamadas automatizadas — a barreira já reprova antes
+> disso. Esse caminho específico está encerrado; não há mais roteiro a
+> testar nessa direção sem mudar a técnica (o que exigiria evasão de
+> fingerprint de automação, fora do escopo que este projeto está
+> disposto a fazer — ver seção 7).
+>
+> **Decisão:** coletor automatizado continua pausado, sem novo caminho
+> viável encontrado. `tools/EntradaAssistida` fica no repositório como
+> registro do experimento, mas não deve ser usado como base para um modo
+> de produção. Os caminhos que restam são os já listados no Adendo 1:
+> API oficial com credencial, acordo com o órgão, ou outro provedor de
+> dados.
+
 ---
 
 ## 0. AMOSTRAS QUE SUSTENTAM ESTE DOCUMENTO
