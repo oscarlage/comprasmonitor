@@ -7,6 +7,7 @@
 <h1>@(Model.Processo.Title ?? Model.Processo.ComprasGovId)</h1>
 <p>
     <a asp-page="Edit" asp-route-id="@Model.Processo.Id">Editar</a> |
+    <a asp-page="Delete" asp-route-id="@Model.Processo.Id" class="text-danger">Excluir</a> |
     <a asp-page="Index">Voltar para a lista</a>
 </p>
 

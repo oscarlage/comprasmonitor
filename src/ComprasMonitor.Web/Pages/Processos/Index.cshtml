@@ -37,7 +37,8 @@ else
                     <td>@processo.Origin</td>
                     <td>@processo.MonitoringStatus</td>
                     <td>
-                        <a asp-page="Details" asp-route-id="@processo.Id">Detalhes</a>
+                        <a asp-page="Details" asp-route-id="@processo.Id">Detalhes</a> |
+                        <a asp-page="Delete" asp-route-id="@processo.Id" class="text-danger">Excluir</a>
                     </td>
                 </tr>
             }

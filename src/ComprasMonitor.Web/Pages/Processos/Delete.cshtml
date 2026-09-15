@@ -1,0 +1,35 @@
+@page "{id:guid}"
+@model ComprasMonitor.Web.Pages.Processos.DeleteModel
+@{
+    ViewData["Title"] = "Excluir processo";
+}
+
+<h1>Excluir processo</h1>
+
+<div class="alert alert-danger">
+    <strong>Isso não pode ser desfeito.</strong> Todos os itens, participantes, propostas,
+    mensagens, informativos e histórico de sincronização desse processo serão apagados
+    permanentemente.
+</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Identificador Compras.gov</dt>
+    <dd class="col-sm-9">@Model.Processo.ComprasGovId</dd>
+
+    <dt class="col-sm-3">Título</dt>
+    <dd class="col-sm-9">@Model.Processo.Title</dd>
+
+    <dt class="col-sm-3">Órgão</dt>
+    <dd class="col-sm-9">@Model.Processo.OrgaoNome</dd>
+
+    <dt class="col-sm-3">Será apagado</dt>
+    <dd class="col-sm-9">
+        @Model.ItensCount item(ns), @Model.PropostasCount proposta(s),
+        @Model.MensagensCount mensagem(ns), @Model.InformativosCount informativo(s)
+    </dd>
+</dl>
+
+<form method="post">
+    <button type="submit" class="btn btn-danger">Excluir permanentemente</button>
+    <a asp-page="Details" asp-route-id="@Model.Processo.Id" class="btn btn-link">Cancelar</a>
+</form>
