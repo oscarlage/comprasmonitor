@@ -27,6 +27,52 @@ Multi-tenant por `CompanyId`, com duas camadas de defesa:
    porque a connection string usa um usuário com privilégio de superusuário
    (ver "Problemas conhecidos").
 
+## Produção
+
+**https://monitor.3ipcloud.com.br** — rodando no VPS `2.25.142.79`, mesmo
+banco usado em desenvolvimento (ver ressalva de dados de teste abaixo).
+
+```
+comprasmonitor-web        container da aplicação (imagem comprasmonitor-web:latest,
+                           publicado a partir de /opt/comprasmonitor-src no VPS),
+                           porta 5200 em 127.0.0.1
+comprasmonitor-postgres   mesmo container Postgres usado em desenvolvimento
+comprasmonitor-net        rede Docker que liga os dois por nome de container
+                           (Web usa Host=comprasmonitor-postgres na connection
+                           string, não a porta 5435 exposta ao host)
+nginx                     proxy reverso + TLS (Let's Encrypt via certbot),
+                           config em /etc/nginx/sites-available/monitor
+```
+
+**Atenção:** o banco de produção hoje é o mesmo de desenvolvimento — contém
+empresas e usuários de teste criados durante a implementação (ex.: "Empresa
+Teste LTDA", "Empresa Alertas LTDA"). Migrar para um banco de produção
+separado quando o sistema for usado por clientes reais.
+
+### Como reimplantar após mudanças no código
+
+```bash
+# 1. Da máquina de desenvolvimento, sincronizar o código versionado
+git archive --format=tar HEAD | ssh vps "rm -rf /opt/comprasmonitor-src && mkdir -p /opt/comprasmonitor-src && tar -x -C /opt/comprasmonitor-src"
+
+# 2. No VPS: rebuild da imagem e troca do container
+ssh vps "cd /opt/comprasmonitor-src && docker build -t comprasmonitor-web:latest . \
+  && docker stop comprasmonitor-web && docker rm comprasmonitor-web \
+  && docker run -d --name comprasmonitor-web --restart unless-stopped \
+       --network comprasmonitor-net \
+       -e ConnectionStrings__ComprasMonitor='Host=comprasmonitor-postgres;Port=5432;Database=comprasmonitor;Username=comprasmonitor;Password=<senha>' \
+       -v comprasmonitor_web_keys:/root/.aspnet/DataProtection-Keys \
+       -p 127.0.0.1:5200:8080 \
+       comprasmonitor-web:latest"
+
+# 3. Se houver migration nova, aplicar antes de trocar o container (via túnel SSH
+#    para a porta 5435, como em desenvolvimento — ver seção "Rodando localmente")
+```
+
+O volume `comprasmonitor_web_keys` persiste as chaves de Data Protection
+(cookies de autenticação e antiforgery) entre reimplantações — sem ele, todo
+usuário logado seria deslogado a cada deploy.
+
 ## Rodando localmente
 
 Pré-requisitos: .NET 10 SDK, acesso a um Postgres 17 (local ou remoto).
