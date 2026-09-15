@@ -1,0 +1,41 @@
+@page
+@model ComprasMonitor.Web.Pages.Usuarios.IndexModel
+@{
+    ViewData["Title"] = "Usuários";
+}
+
+<h1>Usuários</h1>
+
+<p>
+    <a asp-page="Create" class="btn btn-primary">Novo usuário</a>
+</p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Nome</th>
+            <th>E-mail</th>
+            <th>Telefone(s)</th>
+            <th>Papel</th>
+            <th>Gerente comercial</th>
+            <th>Ativo</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var usuario in Model.Usuarios)
+        {
+            <tr>
+                <td>@usuario.Name</td>
+                <td>@usuario.Email</td>
+                <td>@(usuario.Telefones.Length > 0 ? string.Join(", ", usuario.Telefones) : "—")</td>
+                <td>@usuario.Role</td>
+                <td>@(usuario.GerenteComercial ? "Sim" : "Não")</td>
+                <td>@(usuario.Active ? "Sim" : "Não")</td>
+                <td>
+                    <a asp-page="Edit" asp-route-id="@usuario.Id">Editar</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

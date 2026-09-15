@@ -12,6 +12,7 @@ builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/Processos");
     options.Conventions.AuthorizeFolder("/Empresa");
+    options.Conventions.AuthorizeFolder("/Usuarios");
 });
 
 builder.Services.AddHttpContextAccessor();

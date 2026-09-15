@@ -51,6 +51,69 @@
     <dd class="col-sm-9">@(Model.Processo.LastSyncAt?.ToString("g") ?? "Nunca sincronizado")</dd>
 </dl>
 
+<h3>Responsáveis</h3>
+@if (Model.Responsaveis.Count == 0)
+{
+    <p>Nenhum responsável atribuído — alertas críticos vão direto para o(s) gerente(s) comercial(is).</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Papel</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var responsavel in Model.Responsaveis)
+            {
+                <tr>
+                    <td>@responsavel.User?.Name</td>
+                    <td>@responsavel.User?.Email</td>
+                    <td>@responsavel.Papel</td>
+                    <td>
+                        <form method="post" asp-page-handler="RemoverResponsavel" asp-route-id="@Model.Processo.Id" asp-route-assignmentId="@responsavel.Id" class="d-inline">
+                            <button type="submit" class="btn btn-link btn-sm text-danger p-0">Remover</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (Model.UsuariosElegiveis.Count > 0)
+{
+    <form method="post" asp-page-handler="Atribuir" asp-route-id="@Model.Processo.Id" class="row g-2 align-items-end mb-4">
+        <div class="col-auto">
+            <label asp-for="Atribuir.UsuarioId" class="form-label">Adicionar responsável</label>
+            <select asp-for="Atribuir.UsuarioId" class="form-select">
+                @foreach (var usuario in Model.UsuariosElegiveis)
+                {
+                    <option value="@usuario.Id">@usuario.Name (@usuario.Email)</option>
+                }
+            </select>
+        </div>
+        <div class="col-auto">
+            <label asp-for="Atribuir.Papel" class="form-label">Papel</label>
+            <select asp-for="Atribuir.Papel" class="form-select" asp-items="Html.GetEnumSelectList<ComprasMonitor.Domain.Entities.AssignmentRole>()"></select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-secondary">Adicionar</button>
+        </div>
+    </form>
+}
+else
+{
+    <p>
+        Nenhum usuário elegível (com e-mail e telefone cadastrados) disponível para atribuir.
+        <a asp-page="/Usuarios/Create">Cadastrar usuário</a>.
+    </p>
+}
+
 <h3>Itens</h3>
 @if (Model.Processo.Items.Count == 0)
 {
