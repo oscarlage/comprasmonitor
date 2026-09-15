@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/ComprasMonitor.Collector/ComprasMonitor.Collector.csproj" />
     <Project Path="src/ComprasMonitor.Domain/ComprasMonitor.Domain.csproj" />
     <Project Path="src/ComprasMonitor.Persistence/ComprasMonitor.Persistence.csproj" />
     <Project Path="src/ComprasMonitor.Web/ComprasMonitor.Web.csproj" />

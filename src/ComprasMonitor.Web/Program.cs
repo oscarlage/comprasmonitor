@@ -1,3 +1,4 @@
+using ComprasMonitor.Collector;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Persistence;
 using ComprasMonitor.Web.Infrastructure;
@@ -17,6 +18,9 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentCompanyAccessor, AuthenticatedCurrentCompanyAccessor>();
 builder.Services.AddDbContext<ComprasMonitorDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("ComprasMonitor")));
+
+builder.Services.AddScoped(_ =>
+    new ComprasGovSyncService(builder.Configuration.GetConnectionString("ComprasMonitor")!));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

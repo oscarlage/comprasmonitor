@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ComprasMonitor.Persistence\ComprasMonitor.Persistence.csproj" />
     <ProjectReference Include="..\ComprasMonitor.Domain\ComprasMonitor.Domain.csproj" />
+    <ProjectReference Include="..\ComprasMonitor.Collector\ComprasMonitor.Collector.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

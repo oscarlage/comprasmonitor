@@ -10,6 +10,15 @@
     <a asp-page="Index">Voltar para a lista</a>
 </p>
 
+@if (Model.StatusMessage is not null)
+{
+    <div class="alert @(Model.StatusIsError ? "alert-danger" : "alert-success")">@Model.StatusMessage</div>
+}
+
+<form method="post" asp-page-handler="Sincronizar" asp-route-id="@Model.Processo.Id" class="mb-3">
+    <button type="submit" class="btn btn-primary">Sincronizar agora</button>
+</form>
+
 <dl class="row">
     <dt class="col-sm-3">Identificador Compras.gov</dt>
     <dd class="col-sm-9">@Model.Processo.ComprasGovId</dd>
@@ -91,6 +100,44 @@ else
                     <td>@participante.Identificacao</td>
                     <td>@participante.Nome</td>
                     <td>@participante.Uf</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h3>Histórico de sincronizações</h3>
+@if (Model.SyncRuns.Count == 0)
+{
+    <p>Nenhuma sincronização executada ainda.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Início</th>
+                <th>Status</th>
+                <th>Endpoints</th>
+                <th>Itens</th>
+                <th>Propostas</th>
+                <th>Mensagens novas</th>
+                <th>Informativos novos</th>
+                <th>Erro</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var run in Model.SyncRuns)
+            {
+                <tr>
+                    <td>@run.StartedAt.ToLocalTime().ToString("g")</td>
+                    <td>@run.Status</td>
+                    <td>@run.EndpointsCalled</td>
+                    <td>@run.ItemsFound</td>
+                    <td>@run.ProposalsFound</td>
+                    <td>@run.MessagesNew</td>
+                    <td>@run.InformativosNew</td>
+                    <td>@run.ErrorMessage</td>
                 </tr>
             }
         </tbody>
