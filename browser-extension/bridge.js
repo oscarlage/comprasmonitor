@@ -10,9 +10,11 @@
     const { url, httpStatus, body, capturedAt } = event.data;
     try {
       chrome.runtime.sendMessage({ type: "CAPTURE", url, httpStatus, body, capturedAt });
-    } catch {
+      console.debug("[ComprasMonitor] repassada ao background:", url);
+    } catch (err) {
       // Contexto da extensão pode ter sido invalidado (ex.: extensão recarregada) —
       // não há nada a fazer além de descartar esta captura.
+      console.debug("[ComprasMonitor] contexto da extensão inválido, captura descartada:", err);
     }
   });
 })();

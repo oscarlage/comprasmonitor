@@ -17,6 +17,7 @@
 
   function relay(url, httpStatus, body) {
     try {
+      console.debug("[ComprasMonitor] captura relevante:", httpStatus, url);
       window.postMessage(
         {
           source: MARKER,
@@ -27,8 +28,8 @@
         },
         window.location.origin
       );
-    } catch {
-      // Nunca deixar a observação quebrar a SPA.
+    } catch (err) {
+      console.debug("[ComprasMonitor] falha ao repassar captura:", err);
     }
   }
 

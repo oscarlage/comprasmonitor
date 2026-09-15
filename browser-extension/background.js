@@ -23,9 +23,11 @@ async function flush(comprasGovId) {
   if (!buffer || buffer.capturas.length === 0) return;
 
   buffers.delete(comprasGovId);
+  console.debug("[ComprasMonitor] enviando lote:", comprasGovId, buffer.capturas.length, "captura(s)");
 
   const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
   if (!baseUrl || !apiKey) {
+    console.debug("[ComprasMonitor] extensão não configurada — baseUrl/apiKey ausentes");
     await chrome.storage.local.set({
       lastError: { message: "Extensão não configurada (base URL / chave de API ausentes).", at: new Date().toISOString() },
     });
@@ -39,15 +41,19 @@ async function flush(comprasGovId) {
       body: JSON.stringify({ comprasGovId, capturas: buffer.capturas }),
     });
 
+    const responseBody = await response.text();
+    console.debug("[ComprasMonitor] resposta do backend:", response.status, responseBody);
+
     if (!response.ok) {
       await chrome.storage.local.set({
-        lastError: { message: `HTTP ${response.status} ao enviar captura`, at: new Date().toISOString() },
+        lastError: { message: `HTTP ${response.status} ao enviar captura: ${responseBody}`, at: new Date().toISOString() },
       });
       return;
     }
 
-    await chrome.storage.local.set({ lastSuccess: { comprasGovId, at: new Date().toISOString() } });
+    await chrome.storage.local.set({ lastSuccess: { comprasGovId, at: new Date().toISOString(), resposta: responseBody } });
   } catch (err) {
+    console.debug("[ComprasMonitor] erro de rede ao enviar lote:", err);
     await chrome.storage.local.set({
       lastError: { message: String(err?.message ?? err), at: new Date().toISOString() },
     });
@@ -58,7 +64,11 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message?.type !== "CAPTURE") return;
 
   const comprasGovId = extractComprasGovId(message.url);
-  if (!comprasGovId) return;
+  if (!comprasGovId) {
+    console.debug("[ComprasMonitor] URL capturada mas sem comprasGovId reconhecível:", message.url);
+    return;
+  }
+  console.debug("[ComprasMonitor] captura recebida para certame", comprasGovId, ":", message.url);
 
   let buffer = buffers.get(comprasGovId);
   if (!buffer) {
