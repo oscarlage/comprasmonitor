@@ -72,6 +72,27 @@
 
     <dt class="col-sm-3">Última sincronização</dt>
     <dd class="col-sm-9">@(Model.Processo.LastSyncAt?.ToString("g") ?? "Nunca sincronizado")</dd>
+
+    @if (Model.Processo.TipoObjeto is not null)
+    {
+        <dt class="col-sm-3">Tipo de objeto</dt>
+        <dd class="col-sm-9">@Model.Processo.TipoObjeto</dd>
+    }
+    @if (Model.Processo.PeriodoPropostaInicioTexto is not null || Model.Processo.PeriodoPropostaFimTexto is not null)
+    {
+        <dt class="col-sm-3">Período para entrega de proposta</dt>
+        <dd class="col-sm-9">@Model.Processo.PeriodoPropostaInicioTexto até @Model.Processo.PeriodoPropostaFimTexto</dd>
+    }
+    @if (Model.Processo.DataPrevistaAberturaSessaoTexto is not null)
+    {
+        <dt class="col-sm-3">Data prevista de abertura da sessão</dt>
+        <dd class="col-sm-9">@Model.Processo.DataPrevistaAberturaSessaoTexto</dd>
+    }
+    @if (Model.Processo.ResponsavelOperacaoNome is not null)
+    {
+        <dt class="col-sm-3">Responsável designado (portal)</dt>
+        <dd class="col-sm-9">@Model.Processo.ResponsavelOperacaoNome</dd>
+    }
 </dl>
 
 <h3>Responsáveis</h3>

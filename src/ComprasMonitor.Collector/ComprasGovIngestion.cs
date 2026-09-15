@@ -34,6 +34,7 @@ public static class ComprasGovIngestion
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
         (new Regex(@"/comprasnet-mensagem/v2/chat/[^/?]+"), "ChatPage"),
+        (new Regex(@"/comprasnet-fase-externa/v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
     ];
 
     /// <summary>Classifica uma URL capturada; retorna null quando nada bate.</summary>
@@ -261,6 +262,47 @@ public static class ComprasGovIngestion
 
         await db.SaveChangesAsync(cancellationToken);
         return newCount;
+    }
+
+    /// <summary>
+    /// "Informações adicionais da compra" — atualiza campos do Process, nunca cria/apaga
+    /// nada. `NumeroControlePncp` só é gravado em Process.PncpId se ainda estiver vazio e não
+    /// colidir com outro processo da empresa (evita sobrescrever um vínculo já confirmado
+    /// manualmente via /Oportunidades e evita violar o índice único).
+    /// </summary>
+    public static async Task<bool> IngestResponsavelOperacaoAsync(
+        ComprasMonitorDbContext db, Guid processId, string rawBody, CancellationToken cancellationToken = default)
+    {
+        ParsedResponsavelOperacao parsed;
+        try
+        {
+            parsed = ResponsavelOperacaoParser.Parse(rawBody);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        var process = await db.Processes.FirstOrDefaultAsync(x => x.Id == processId, cancellationToken);
+        if (process is null)
+            return false;
+
+        process.TipoObjeto = parsed.TipoObjeto ?? process.TipoObjeto;
+        process.PeriodoPropostaInicioTexto = parsed.PeriodoPropostaInicioTexto ?? process.PeriodoPropostaInicioTexto;
+        process.PeriodoPropostaFimTexto = parsed.PeriodoPropostaFimTexto ?? process.PeriodoPropostaFimTexto;
+        process.DataPrevistaAberturaSessaoTexto = parsed.DataPrevistaAberturaSessaoTexto ?? process.DataPrevistaAberturaSessaoTexto;
+        process.ResponsavelOperacaoNome = parsed.ResponsavelNome ?? process.ResponsavelOperacaoNome;
+
+        if (process.PncpId is null && parsed.NumeroControlePncp is not null)
+        {
+            var colide = await db.Processes.AnyAsync(
+                x => x.PncpId == parsed.NumeroControlePncp && x.Id != processId, cancellationToken);
+            if (!colide)
+                process.PncpId = parsed.NumeroControlePncp;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public static async Task RecordApiRequestAsync(

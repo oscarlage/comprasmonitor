@@ -211,6 +211,36 @@ public class ComprasGovIngestionTests
     }
 
     [Fact]
+    public async Task IngestResponsavelOperacaoAsync_UpdatesProcessFields_AndSetsPncpIdOnlyWhenEmpty()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var body = """
+            {"tipoObjeto":"Serviços comuns","dataInicioProposta":"14/09/2026 08:00:00",
+             "dataFimProposta":"13/10/2026 10:00:00","dataPrevistaAberturaSessaoPublica":"13/10/2026 10:00:00",
+             "responsavelDesignado":null,"ufUasg":"DF","idContratacaoPncp":"15126437000305-1-003593/2026"}
+            """;
+
+        var ok = await ComprasGovIngestion.IngestResponsavelOperacaoAsync(factory.Db, processId, body);
+        Assert.True(ok);
+
+        var process = await factory.Db.Processes.SingleAsync();
+        Assert.Equal("Serviços comuns", process.TipoObjeto);
+        Assert.Equal("14/09/2026 08:00:00", process.PeriodoPropostaInicioTexto);
+        Assert.Equal("13/10/2026 10:00:00", process.PeriodoPropostaFimTexto);
+        Assert.Equal("15126437000305-1-003593/2026", process.PncpId);
+        Assert.Null(process.ResponsavelOperacaoNome); // campo ausente no JSON (null), não sobrescreve com lixo
+
+        // Segunda chamada com PncpId diferente não sobrescreve o já preenchido.
+        var body2 = body.Replace("15126437000305-1-003593/2026", "00000000000000-1-000001/2026");
+        await ComprasGovIngestion.IngestResponsavelOperacaoAsync(factory.Db, processId, body2);
+        var updated = await factory.Db.Processes.SingleAsync();
+        Assert.Equal("15126437000305-1-003593/2026", updated.PncpId);
+    }
+
+    [Fact]
     public async Task RecordApiRequestAsync_NeverPersistsRawUrlOrCaptchaToken()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
@@ -233,6 +263,7 @@ public class ComprasGovIngestionTests
     [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/itens/-1/propostas?ordenacao-propostas=V&captcha=xyz", "Propostas")]
     [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/informativos?captcha=xyz", "Informativos")]
     [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-mensagem/v2/chat/92791905000192026?size=10&page=0", "ChatPage")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/v1/compras/92791905000192026/responsavel-operacao-compra", "ResponsavelOperacao")]
     public void ClassifyUrl_MatchesEachKnownPattern(string url, string expectedKind)
     {
         var result = ComprasGovIngestion.ClassifyUrl(url);

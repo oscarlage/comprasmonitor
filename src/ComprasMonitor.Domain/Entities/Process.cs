@@ -50,6 +50,15 @@ public sealed class Process
     public string? Object { get; set; }
     public string? OrgaoNome { get; set; }
 
+    // "Informações adicionais da compra" (responsavel-operacao-compra) — nomes de campo do
+    // JSON ainda são HIPÓTESE, ver ResponsavelOperacaoParser. Datas mantidas como texto cru
+    // da fonte, sem inferir fuso (mesmo padrão dos campos Pncp* acima).
+    public string? TipoObjeto { get; set; }
+    public string? PeriodoPropostaInicioTexto { get; set; }
+    public string? PeriodoPropostaFimTexto { get; set; }
+    public string? DataPrevistaAberturaSessaoTexto { get; set; }
+    public string? ResponsavelOperacaoNome { get; set; }
+
     /// <summary>Código bruto do modo de disputa observado no portal. Nunca enum.</summary>
     public string? ModoDisputa { get; set; }
 

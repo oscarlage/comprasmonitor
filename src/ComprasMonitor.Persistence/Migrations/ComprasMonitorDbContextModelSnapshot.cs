@@ -669,6 +669,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("CriterioJulgamento")
                         .HasColumnType("text");
 
+                    b.Property<string>("DataPrevistaAberturaSessaoTexto")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset?>("LastMessageAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -699,6 +702,12 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<int>("Origin")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PeriodoPropostaFimTexto")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PeriodoPropostaInicioTexto")
+                        .HasColumnType("text");
+
                     b.Property<string>("PncpAberturaProposta")
                         .HasColumnType("text");
 
@@ -725,6 +734,12 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("PncpUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResponsavelOperacaoNome")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TipoObjeto")
                         .HasColumnType("text");
 
                     b.Property<string>("Title")

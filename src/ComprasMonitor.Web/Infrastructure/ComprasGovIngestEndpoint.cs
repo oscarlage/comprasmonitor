@@ -202,6 +202,13 @@ public static class ComprasGovIngestEndpoint
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                     novos = await ComprasGovIngestion.IngestInformativosAsync(db, process.Id, captura.Body, cancellationToken);
                     break;
+
+                case "ResponsavelOperacao":
+                    await ComprasGovIngestion.RecordApiRequestAsync(
+                        db, process.Id, "comprasnet-fase-externa", "responsavel-operacao-compra", ApiRequestSource.Extensao,
+                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                    await ComprasGovIngestion.IngestResponsavelOperacaoAsync(db, process.Id, captura.Body, cancellationToken);
+                    break;
             }
 
             resultados.Add(new IngestResultado(captura.Url, kind, true, novos));
