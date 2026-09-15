@@ -56,16 +56,37 @@ public class IngestEndpointTests
     }
 
     [Fact]
-    public async Task OtherProcessOrInvalidJson_IsRejectedWithoutWrites()
+    public async Task OtherProcess_IsRejectedWithoutWrites()
     {
         using var f = new TestDbContextFactory(Guid.NewGuid());
         await Seed(f);
         var result = await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId,
             new(Compra, [Capture("/comprasnet-mensagem/v2/chat/12345605000012026", "[]")]), default);
         Assert.Equal(400, ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)result).StatusCode);
-        result = await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId,
-            new(Compra, [Capture($"/comprasnet-mensagem/v2/chat/{Compra}", "<html>")]), default);
-        Assert.Equal(400, ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)result).StatusCode);
         Assert.Empty(await f.Db.ApiRequests.ToListAsync());
+    }
+
+    /// <summary>
+    /// Uma captura com corpo inválido (ex.: resposta parcial 206 de um endpoint ainda não
+    /// mapeado, capturado junto por engano) é reportada individualmente, nunca derruba o
+    /// lote inteiro — outras capturas boas do mesmo envio continuam sendo processadas.
+    /// </summary>
+    [Fact]
+    public async Task InvalidJsonBody_IsSkippedIndividually_OtherCapturasStillProcess()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var invalida = Capture($"/comprasnet-mensagem/v2/chat/{Compra}", "<html>");
+        var valida = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}/informativos",
+            """[{"tipo":"A","dataHoraInclusao":"2026-09-15T12:00:00.000000","mensagem":"Aviso"}]""");
+
+        var result = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [invalida, valida]), default));
+
+        var invalidoResultado = Assert.Single(result.Value!.Resultados, r => r.ClassificadoComo == "CorpoInvalido");
+        Assert.False(invalidoResultado.Processado);
+        var validoResultado = Assert.Single(result.Value.Resultados, r => r.ClassificadoComo == "Informativos");
+        Assert.True(validoResultado.Processado);
+        Assert.Single(await f.Db.Informativos.ToListAsync());
     }
 }

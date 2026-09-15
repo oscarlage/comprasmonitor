@@ -86,7 +86,13 @@ public static class ComprasGovIngestEndpoint
         if (process is null)
             return Results.NotFound(new { error = "Processo não cadastrado nesta empresa. Cadastre o identificador Compras.gov antes de enviar capturas." });
 
+        // Capturas com corpo inválido (ex.: resposta 206 parcial de um endpoint fora do
+        // escopo hoje mapeado) são reportadas individualmente, não derrubam o lote inteiro —
+        // um único endpoint desconhecido/parcial capturado junto não pode bloquear as demais
+        // capturas boas do mesmo lote (ver histórico: isso já impediu responsavel-operacao-
+        // -compra de ser processada por causa de outra captura no mesmo envio).
         var capturas = new List<IngestCaptura>();
+        var resultadosInvalidos = new List<IngestResultado>();
         foreach (var captura in payload.Capturas)
         {
             if (captura is null || string.IsNullOrWhiteSpace(captura.Url)
@@ -96,16 +102,22 @@ public static class ComprasGovIngestEndpoint
             var idMatch = Regex.Match(uri.AbsolutePath, @"/(?:compras|chat)/(?<id>[0-9]+)(?:/|$)");
             if (!idMatch.Success || idMatch.Groups["id"].Value != payload.ComprasGovId)
                 return Results.BadRequest(new { error = "A captura pertence a outro processo." });
+
+            // Mantém apenas a paginação do chat; nunca devolve ou registra tokens captcha.
+            var query = QueryHelpers.ParseQuery(uri.Query);
+            var pageNumber = query.TryGetValue("page", out var pageValue) && int.TryParse(pageValue, out var parsed) ? Math.Max(0, parsed) : 0;
+            var normalizedUrl = uri.AbsolutePath + (uri.AbsolutePath.Contains("/chat/") ? $"?page={pageNumber}" : "");
+
             if (captura.HttpStatus is >= 200 and < 300 && captura.HttpStatus != 204)
             {
                 try { using var json = JsonDocument.Parse(captura.Body); }
                 catch (Exception ex) when (ex is JsonException or ArgumentNullException)
-                { return Results.BadRequest(new { error = "Corpo JSON inválido na captura." }); }
+                {
+                    resultadosInvalidos.Add(new IngestResultado(normalizedUrl, "CorpoInvalido", false, null));
+                    continue;
+                }
             }
-            // Mantém apenas a paginação do chat; nunca devolve ou registra tokens captcha.
-            var query = QueryHelpers.ParseQuery(uri.Query);
-            var pageNumber = query.TryGetValue("page", out var pageValue) && int.TryParse(pageValue, out var parsed) ? Math.Max(0, parsed) : 0;
-            capturas.Add(captura with { Url = uri.AbsolutePath + (uri.AbsolutePath.Contains("/chat/") ? $"?page={pageNumber}" : "") });
+            capturas.Add(captura with { Url = normalizedUrl });
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -215,6 +227,8 @@ public static class ComprasGovIngestEndpoint
 
             resultados.Add(new IngestResultado(captura.Url, kind, true, novos));
         }
+
+        resultados.AddRange(resultadosInvalidos);
 
         if (resultados.Any(r => r.Processado))
         {
