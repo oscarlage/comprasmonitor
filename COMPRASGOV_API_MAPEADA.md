@@ -6,6 +6,34 @@ Versão: 1.0 — 14/09/2026
 Base de evidência: Responses reais capturados via DevTools.
 Front-end observado: `x-version-number: 6.4.0`
 
+> **ADENDO — 14/09/2026 — Seção 7 invalidada para coleta automatizada.**
+> A implementação do coletor (`ComprasMonitor.Collector`, mesma data) foi
+> testada contra o portal real e o pressuposto central da seção 7 —
+> "mecanismo anti-abuso invisível, nenhum desafio visual apresentado" —
+> **não se sustenta para tráfego via Playwright/Chromium controlado**.
+>
+> Testado em duas redes distintas (uma estação de desenvolvimento e um
+> VPS, IPs completamente diferentes) e em dois modos de renderização
+> (headless e não-headless via Xvfb, Chromium real): em **todos** os
+> casos o portal apresentou um desafio hCaptcha interativo (puzzle de
+> seleção de imagens) que trava a SPA antes de qualquer chamada aos
+> endpoints de itens/propostas/chat. Uma chamada `fetch()` manual sem
+> captcha válido retorna `204 No Content` vazio.
+>
+> Ou seja: não é reputação de IP nem headless vs. headed — o portal
+> parece detectar a automação por outro sinal (provável: uso do
+> protocolo CDP pelo Playwright). Resolver isso exigiria técnicas de
+> evasão de fingerprint de automação, o que está fora do que este
+> projeto está disposto a fazer — seria contornar deliberadamente um
+> controle anti-abuso do portal.
+>
+> **Decisão:** coletor automatizado do Compras.gov pausado. O código em
+> `ComprasMonitor.Collector` fica pronto (parsers, orquestrador, schema)
+> para o dia em que houver um caminho legítimo — API oficial com
+> credencial, acordo com o órgão, ou outro provedor de dados. Ver
+> discussão na sessão de 14/09/2026 para o histórico completo dos
+> testes. Cadastro de processos continua manual pela interface até lá.
+
 ---
 
 ## 0. AMOSTRAS QUE SUSTENTAM ESTE DOCUMENTO

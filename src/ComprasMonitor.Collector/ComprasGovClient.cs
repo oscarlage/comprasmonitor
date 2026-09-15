@@ -13,6 +13,13 @@ public sealed record ComprasGovResponse(
 /// Cliente do Compras.gov.br. Todas as chamadas acontecem de dentro do contexto de uma
 /// página pública carregada via Playwright — o token `captcha` é emitido pelo fluxo
 /// legítimo do portal, nunca reproduzido ou forjado (ver COMPRASGOV_API_MAPEADA.md §7).
+///
+/// PAUSADO EM PRODUÇÃO (14/09/2026): testes reais mostraram que o portal apresenta um
+/// desafio hCaptcha interativo para qualquer automação via Playwright/Chromium — headless
+/// ou não, de redes diferentes —, travando a SPA antes de qualquer chamada de API. O
+/// pressuposto do §7 (mecanismo invisível) não se confirmou. Ver adendo no topo de
+/// COMPRASGOV_API_MAPEADA.md. Não tentar contornar o captcha; este cliente fica pronto
+/// para quando houver um caminho legítimo de acesso.
 /// </summary>
 public sealed class ComprasGovClient : IAsyncDisposable
 {
@@ -37,7 +44,11 @@ public sealed class ComprasGovClient : IAsyncDisposable
         var page = await browser.NewPageAsync();
 
         var publicPageUrl = $"{BaseUrl}/comprasnet-web/public/compras/acompanhamento-compra?compra={comprasGovId}";
-        await page.GotoAsync(publicPageUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+
+        // NetworkIdle nunca se resolve nesta página: o desafio hCaptcha (ver nota de
+        // classe) mantém atividade de rede contínua. Usar Load + timeout curto evita
+        // travar indefinidamente enquanto esse bloqueio não é resolvido.
+        await page.GotoAsync(publicPageUrl, new PageGotoOptions { WaitUntil = WaitUntilState.Load, Timeout = 20_000 });
 
         return new ComprasGovClient(playwright, browser, page);
     }
