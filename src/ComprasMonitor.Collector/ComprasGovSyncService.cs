@@ -87,7 +87,7 @@ public sealed class ComprasGovSyncService(string connectionString)
                 }
             }
 
-            syncRun.MessagesNew = await CollectChatAsync(db, client, processId, comprasGovId, syncRun, cancellationToken);
+            syncRun.MessagesNew = await CollectChatAsync(db, client, companyId, processId, comprasGovId, syncRun, cancellationToken);
             syncRun.InformativosNew = await CollectInformativosAsync(db, client, processId, comprasGovId, syncRun, cancellationToken);
 
             var process = await db.Processes.FirstAsync(p => p.Id == processId, cancellationToken);
@@ -256,10 +256,11 @@ public sealed class ComprasGovSyncService(string connectionString)
     }
 
     private static async Task<int> CollectChatAsync(
-        Persistence.ComprasMonitorDbContext db, ComprasGovClient client, Guid processId, string comprasGovId,
+        Persistence.ComprasMonitorDbContext db, ComprasGovClient client, Guid companyId, Guid processId, string comprasGovId,
         SyncRun syncRun, CancellationToken cancellationToken)
     {
         var newCount = 0;
+        var novasMensagens = new List<Message>();
 
         for (var page = 0; page < MaxChatPages; page++)
         {
@@ -294,7 +295,7 @@ public sealed class ComprasGovSyncService(string connectionString)
                     continue;
                 }
 
-                db.Messages.Add(new Message
+                var message = new Message
                 {
                     Id = Guid.NewGuid(),
                     ProcessId = processId,
@@ -307,7 +308,9 @@ public sealed class ComprasGovSyncService(string connectionString)
                     IdentificadorRemetente = parsed.IdentificadorRemetente,
                     IdentificadorDestinatario = parsed.IdentificadorDestinatario,
                     CollectedAt = DateTimeOffset.UtcNow,
-                });
+                };
+                db.Messages.Add(message);
+                novasMensagens.Add(message);
                 newCount++;
             }
 
@@ -316,6 +319,9 @@ public sealed class ComprasGovSyncService(string connectionString)
             if (reachedKnownMessage)
                 break;
         }
+
+        // Motor de eventos roda só sobre o delta desta sincronização (ver AlertEngine).
+        await Alerting.AlertEngine.EvaluateNovasMensagensAsync(db, companyId, processId, novasMensagens, cancellationToken);
 
         return newCount;
     }

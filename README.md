@@ -128,36 +128,56 @@ porque a máquina de desenvolvimento local não suporta rodar Docker Desktop.
   produção. Ver "Problemas conhecidos" abaixo — **não tentar reativar sem
   entender o bloqueio de captcha primeiro**.
 
-### Alertas e responsáveis — **schema pronto, motor de eventos pendente**
+### Alertas e responsáveis
 Módulo para notificar (Telegram/e-mail/WhatsApp) as pessoas certas quando
-algo relevante acontece num certame monitorado. Especificação completa
-mantida fora do controle de versão pelo autor original; resumo do que existe
-no código:
+algo relevante acontece num certame monitorado.
 
 - `ProcessAssignment`: um processo pode ter **múltiplos responsáveis**
   (papel: vendedor/gerente/observador). Só é elegível um usuário já
   cadastrado no sistema com e-mail e ao menos um telefone (`User.Telefones`)
-  — checagem feita na tela de atribuição (ainda não construída), não no
-  banco.
+  — checagem feita em `Pages/Processos/Details` (seção "Responsáveis"), não
+  no banco.
 - `User.GerenteComercial`: designação de negócio, **independente** do
   `UserRole` (Admin/Member, que é permissão de sistema). O gerente comercial
   é responsável por todos os vendedores da empresa — recebe todo alerta
   crítico/alto e é quem recebe o alerta de um processo sem responsável
   atribuído. Mais de um usuário pode ser gerente comercial. Quem cria a
-  empresa (signup) começa marcado como gerente comercial por padrão; pode
-  ser reatribuído depois pela tela de usuários (ainda não construída).
+  empresa (signup) começa marcado como gerente comercial por padrão;
+  editável em `Pages/Usuarios`.
 - `NotificationChannel`: canais de notificação por usuário (Telegram/e-mail/
-  WhatsApp), com janela de silêncio opcional.
+  WhatsApp), com janela de silêncio opcional. **Sem interface ainda** —
+  hoje não há como um usuário cadastrar um canal, então nenhum
+  `AlertDelivery` chega a ser criado (ver abaixo).
 - `AlertRule`: catálogo de eventos por empresa (`DefaultAlertRules.Catalog`
   semeia o padrão em toda empresa nova, via signup ou migration).
 - `Alert` / `AlertDelivery`: o alerta em si e cada tentativa de entrega, com
   `DedupKey` (evita re-notificar o mesmo evento a cada sincronização) e
   token de reconhecimento único.
+- `AlertEngine` (`ComprasMonitor.Collector/Alerting`): motor de eventos,
+  cobrindo por enquanto só `convocacao_dirigida` — roda sobre o delta de
+  mensagens novas de cada sincronização (`ComprasGovSyncService`), nunca
+  varrendo a tabela inteira. Testado diretamente contra o Postgres real
+  (mensagem simulada, já que o coletor está pausado — ver "Problemas
+  conhecidos"): cria o alerta com severidade/prazo corretos, não duplica ao
+  reprocessar a mesma mensagem, e ignora mensagem dirigida a terceiro.
+- `DeadlineExtractor` (`ComprasMonitor.Collector/Alerting`): extrai o prazo
+  do texto livre da convocação (regex para os formatos conhecidos — ver
+  código). Nunca suprime o alerta por falha de extração; grava `PrazoEm`
+  `NULL` e segue.
 
-**Ainda não implementado:** motor de eventos (avaliação do delta após cada
-sincronização), entrega efetiva pelos canais, endpoint de reconhecimento
-(`GET /ack/{token}`), escalonamento, extrator de prazo, interface de
-atribuição de responsável/canais/regras/usuários.
+**Ainda não implementado:** demais eventos do catálogo (só
+`convocacao_dirigida` está ligado ao motor por enquanto), interface para
+cadastrar canais de notificação, entrega efetiva (Telegram/e-mail/
+WhatsApp — hoje `AlertDelivery` fica em `Pendente` sem nada que a processe),
+endpoint de reconhecimento (`GET /ack/{token}`), escalonamento, tela de
+regras/histórico de alertas.
+
+**Como validar de ponta a ponta hoje:** como o coletor está pausado, não há
+mensagem real chegando via sincronização. Para ver o motor funcionando é
+preciso inserir uma `Message` manualmente (categoria `"8"`,
+`IdentificadorDestinatario` = CNPJ da empresa) e chamar
+`AlertEngine.EvaluateNovasMensagensAsync` — é assim que foi validado nesta
+sessão.
 
 ## Problemas conhecidos
 
