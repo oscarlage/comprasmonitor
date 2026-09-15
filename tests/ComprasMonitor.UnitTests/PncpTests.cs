@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Text;
 using ComprasMonitor.Collector;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -152,5 +153,58 @@ public class PncpTests
         Assert.Equal(2, await factory.Db.Processes.IgnoreQueryFilters().CountAsync());
         factory.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = company, PncpId = Id });
         await Assert.ThrowsAsync<DbUpdateException>(() => factory.Db.SaveChangesAsync());
+    }
+
+    [Theory]
+    [InlineData("00394460000141-1-000123/2026", "00394460000141-1-000123/2026")]
+    [InlineData("https://pncp.gov.br/app/editais/00394460000141/2026/123", "00394460000141-1-123/2026")]
+    [InlineData("https://pncp.gov.br/app/editais/00394460000141/2026/123?tab=documentos", "00394460000141-1-123/2026")]
+    public void ParseIdOrUrl_AcceptsCanonicalIdAndPublicLink(string input, string expected)
+        => Assert.Equal(expected, PncpClient.ParseIdOrUrl(input));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("qualquer coisa")]
+    [InlineData("https://example.com/editais/00394460000141/2026/123")]
+    public void ParseIdOrUrl_RejectsAnythingElse(string input)
+        => Assert.Throws<ValidationException>(() => PncpClient.ParseIdOrUrl(input));
+
+    [Fact]
+    public async Task LinkExisting_AttachesPncpDataToAlreadyCadastradoProcess()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        factory.Db.Companies.Add(new Company { Id = company, Name = "Teste", Document = "12345678000190" });
+        var processo = new Process { Id = Guid.NewGuid(), CompanyId = company, ComprasGovId = "92791905000192026" };
+        factory.Db.Processes.Add(processo);
+        await factory.Db.SaveChangesAsync();
+
+        using var http = new HttpClient(new Handler(_ => Json(Compra)));
+        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));
+        await service.LinkExistingAsync(processo.Id, "https://pncp.gov.br/app/editais/00394460000141/2026/123");
+
+        var atualizado = await factory.Db.Processes.SingleAsync();
+        Assert.Equal(Id, atualizado.PncpId);
+        Assert.Equal("92791905000192026", atualizado.ComprasGovId);
+        Assert.Equal("https://pncp.gov.br/app/editais/00394460000141/2026/123", atualizado.PncpUrl);
+        Assert.Equal(PortalIds.Pncp, (await factory.Db.ProcessSources.SingleAsync(s => s.Portal == PortalIds.Pncp)).Portal);
+    }
+
+    [Fact]
+    public async Task LinkExisting_RejectsWhenAlreadyLinkedOrDuplicate()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        factory.Db.Companies.Add(new Company { Id = company, Name = "Teste", Document = "12345678000190" });
+        var jaVinculado = new Process { Id = Guid.NewGuid(), CompanyId = company, PncpId = Id };
+        var outro = new Process { Id = Guid.NewGuid(), CompanyId = company, ComprasGovId = "92791905000192026" };
+        factory.Db.Processes.AddRange(jaVinculado, outro);
+        await factory.Db.SaveChangesAsync();
+
+        using var http = new HttpClient(new Handler(_ => throw new Exception("Não deveria acessar a rede")));
+        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.LinkExistingAsync(jaVinculado.Id, Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.LinkExistingAsync(outro.Id, Id));
     }
 }

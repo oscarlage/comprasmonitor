@@ -11,6 +11,27 @@
     </div>
 </div>
 
+@if (Model.StatusMessage is not null)
+{
+    <div class="alert @(Model.StatusIsError ? "alert-danger" : "alert-success")" style="max-width: 640px;">@Model.StatusMessage</div>
+}
+
+<div class="cm-card mb-3" style="max-width: 640px;">
+    <h2 class="cm-card-title">Vínculo com o PNCP</h2>
+    @if (Model.PncpId is not null)
+    {
+        <p class="cm-meta mb-0">Já vinculado: <code>@Model.PncpId</code></p>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="VincularPncp" asp-route-id="@Model.Id" class="d-flex gap-2">
+            <input name="PncpIdOuLink" class="form-control" placeholder="Cole o link ou o identificador do PNCP (ex.: https://pncp.gov.br/app/editais/...)" />
+            <button type="submit" class="btn btn-secondary text-nowrap"><i class="bi bi-link-45deg" aria-hidden="true"></i> Vincular</button>
+        </form>
+        <p class="cm-meta mb-0 mt-2">Busca os dados diretamente no PNCP para confirmar a contratação antes de vincular.</p>
+    }
+</div>
+
 <div class="cm-card" style="max-width: 640px;">
     <form method="post">
         <div asp-validation-summary="All" class="text-danger"></div>

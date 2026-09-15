@@ -112,6 +112,29 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
         return (match.Groups[1].Value, year, seq);
     }
 
+    /// <summary>
+    /// Aceita tanto o identificador canônico ("{cnpj}-1-{sequencial}/{ano}") quanto o link
+    /// público do PNCP ("https://pncp.gov.br/app/editais/{cnpj}/{ano}/{sequencial}", com ou sem
+    /// query string) — é o formato que o usuário copia direto da tela do PNCP ou do link que o
+    /// próprio Compras.gov expõe para a contratação. Lança se nenhum dos dois formatos bater.
+    /// </summary>
+    public static string ParseIdOrUrl(string input)
+    {
+        var trimmed = (input ?? "").Trim();
+        try { Identity(trimmed); return trimmed; }
+        catch (ValidationException) { /* tenta como link a seguir */ }
+
+        var urlMatch = Regex.Match(trimmed, @"pncp\.gov\.br/app/editais/([0-9]{14})/([0-9]{4})/([0-9]{1,6})", RegexOptions.IgnoreCase);
+        if (urlMatch.Success)
+        {
+            var reconstructed = $"{urlMatch.Groups[1].Value}-1-{urlMatch.Groups[3].Value}/{urlMatch.Groups[2].Value}";
+            Identity(reconstructed);
+            return reconstructed;
+        }
+
+        throw new ValidationException("Informe o identificador do PNCP ou o link de https://pncp.gov.br/app/editais/...");
+    }
+
     public async Task<PncpPage> SearchAsync(PncpSearch filter, CancellationToken ct = default)
     {
         var query = filter.Query();

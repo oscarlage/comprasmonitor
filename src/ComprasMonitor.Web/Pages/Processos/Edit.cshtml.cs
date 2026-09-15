@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ComprasMonitor.Collector;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
@@ -8,13 +9,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Web.Pages.Processos;
 
-public class EditModel(ComprasMonitorDbContext db) : PageModel
+public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportService) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
+    [BindProperty]
+    public string? PncpIdOuLink { get; set; }
+
     public Guid Id { get; set; }
     public string? ComprasGovId { get; set; }
+    public string? PncpId { get; set; }
+    public string? StatusMessage { get; set; }
+    public bool StatusIsError { get; set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id)
     {
@@ -24,6 +31,7 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
 
         Id = processo.Id;
         ComprasGovId = processo.ComprasGovId;
+        PncpId = processo.PncpId;
         Input = new InputModel
         {
             Uasg = processo.Uasg,
@@ -36,7 +44,28 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
             MonitoringStatus = processo.MonitoringStatus,
             MonitoringEnabled = processo.MonitoringEnabled,
         };
+        if (TempData["PncpLinkError"] is string erro)
+        {
+            StatusMessage = erro;
+            StatusIsError = true;
+        }
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostVincularPncpAsync(Guid id)
+    {
+        if (string.IsNullOrWhiteSpace(PncpIdOuLink))
+            return RedirectToPage(new { id });
+
+        try
+        {
+            await pncpImportService.LinkExistingAsync(id, PncpIdOuLink);
+        }
+        catch (Exception ex) when (ex is ValidationException or InvalidOperationException or HttpRequestException)
+        {
+            TempData["PncpLinkError"] = ex.Message;
+        }
+        return RedirectToPage(new { id });
     }
 
     public async Task<IActionResult> OnPostAsync(Guid id)

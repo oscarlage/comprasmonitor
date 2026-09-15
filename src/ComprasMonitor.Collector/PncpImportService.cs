@@ -43,4 +43,42 @@ public sealed class PncpImportService(ComprasMonitorDbContext db, ICurrentCompan
         await db.SaveChangesAsync(ct);
         return process.Id;
     }
+
+    /// <summary>
+    /// Vincula um processo já cadastrado (tipicamente via Compras.gov) a uma contratação do
+    /// PNCP, para os casos em que a extensão ainda não capturou a página que traz o
+    /// NumeroControlePNCP automaticamente (ver ComprasGovIngestion.IngestResponsavelOperacaoAsync).
+    /// Aceita id canônico ou link público — ver PncpClient.ParseIdOrUrl. Nunca sobrescreve um
+    /// vínculo já existente.
+    /// </summary>
+    public async Task LinkExistingAsync(Guid processId, string pncpIdOuLink, CancellationToken ct = default)
+    {
+        var process = await db.Processes.FirstOrDefaultAsync(p => p.Id == processId, ct)
+            ?? throw new InvalidOperationException("Processo não encontrado.");
+        if (process.PncpId is not null)
+            throw new InvalidOperationException("Este processo já está vinculado ao PNCP.");
+
+        var pncpId = PncpClient.ParseIdOrUrl(pncpIdOuLink);
+        var duplicado = await db.Processes.AnyAsync(p => p.PncpId == pncpId && p.Id != processId, ct);
+        if (duplicado)
+            throw new InvalidOperationException("Já existe outro processo desta empresa vinculado a essa contratação do PNCP.");
+
+        var compra = await client.GetCompraAsync(pncpId, ct);
+
+        process.PncpId = compra.NumeroControlePNCP;
+        process.PncpUnidadeCodigo = compra.UnidadeOrgao.CodigoUnidade;
+        process.PncpUf = compra.UnidadeOrgao.UfSigla;
+        process.PncpNumeroCompra = compra.NumeroCompra;
+        process.PncpModalidadeNome = compra.ModalidadeNome;
+        process.PncpAberturaProposta = compra.DataAberturaProposta;
+        process.PncpEncerramentoProposta = compra.DataEncerramentoProposta;
+        process.PncpConsultadoEm = DateTimeOffset.UtcNow;
+        process.PncpUrl = compra.PortalUrl;
+        process.OrgaoNome ??= compra.OrgaoEntidade.RazaoSocial;
+
+        await ProcessSourceUpsert.EnsureAsync(
+            db, process.Id, company.CompanyId, PortalIds.Pncp, ConnectorIds.PncpApi,
+            process.PncpId, process.PncpUrl, process.PncpConsultadoEm, ct);
+        await db.SaveChangesAsync(ct);
+    }
 }
