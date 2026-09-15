@@ -59,6 +59,8 @@ public sealed class ComprasMonitorDbContext(
         modelBuilder.Entity<Process>(b =>
         {
             b.HasIndex(x => new { x.CompanyId, x.ComprasGovId }).IsUnique();
+            b.Property(x => x.PncpId).HasMaxLength(40);
+            b.HasIndex(x => new { x.CompanyId, x.PncpId }).IsUnique();
             b.HasOne(x => x.Company).WithMany(x => x.Processes).HasForeignKey(x => x.CompanyId);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });

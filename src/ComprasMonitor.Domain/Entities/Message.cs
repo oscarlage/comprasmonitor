@@ -29,7 +29,7 @@ public sealed class Message
     /// <summary>CNPJ alvo, quando a mensagem é dirigida.</summary>
     public string? IdentificadorDestinatario { get; set; }
 
-    /// <summary>Relógio do portal, sem fuso declarado — assume-se America/Sao_Paulo.</summary>
+    /// <summary>Instante UTC; a hora sem fuso do portal é interpretada em America/Sao_Paulo.</summary>
     public DateTime DataHoraPortal { get; set; }
 
     public DateTimeOffset CollectedAt { get; set; }

@@ -1,0 +1,53 @@
+@using ComprasMonitor.Web.Pages.Processos
+@model ItemPropostasModel
+@{
+    var item = Model.Item;
+    var propostas = Model.Page.TodasPropostasPorItem.GetValueOrDefault(item.Id) ?? [];
+    var children = Model.Page.ItensOrdenados.Where(i => i.ParentItemId == item.Id).ToList();
+    var expanded = Model.Page.ItemId == item.Id || children.Any(i => i.Id == Model.Page.ItemId);
+}
+<details class="cm-item" open="@expanded" id="item-@item.Id">
+    <summary class="cm-item-heading">
+        <span><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span></span>
+        <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
+    </summary>
+    <div class="cm-item-body">
+        <p class="small text-muted">Quantidade solicitada: @(item.QuantidadeSolicitada?.ToString() ?? "Não informada") · Unidade: @(item.UnidadeFornecimento ?? "Não informada")</p>
+        <h4 class="h6">Propostas — @item.Identificador</h4>
+        @if (propostas.Count == 0) { <p>Nenhuma proposta coletada para este item. Abra suas propostas no portal com a extensão ativa.</p> }
+        @foreach (var proposta in propostas)
+        {
+            var desclassificada = proposta.Situacao is "1" or "2";
+            var situacao = desclassificada ? "Desclassificada" : proposta.Situacao == "6" && item.Homologado ? "Vencedora / adjudicada" : proposta.Situacao is null ? "Ativa" : $"Situação {proposta.Situacao}";
+            <details class="cm-fornecedor">
+                <summary>
+                    <span class="cm-supplier-name"><strong>@proposta.Participant?.Nome</strong><small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
+                    <span><span class="badge @(desclassificada ? "bg-danger" : "bg-secondary")">@situacao</span><small>Classificação: @(proposta.Classificacao?.ToString() ?? "Não informada")</small></span>
+                    <span class="cm-summary-value"><strong>@DetailsModel.Moeda(proposta.ValorFinalTotal ?? proposta.ValorFinalInformado)</strong><small>@(proposta.ValorFinalTotal.HasValue ? "Total após lances" : "Valor informado após lances")</small></span>
+                </summary>
+                <div class="cm-proposal-body">
+                    @if (!string.IsNullOrWhiteSpace(proposta.MotivoDesclassificacao))
+                    { <div class="alert alert-danger"><strong>Motivo da desclassificação:</strong> @proposta.MotivoDesclassificacao</div> }
+                    <div class="table-responsive"><table class="table table-sm">
+                        <caption class="visually-hidden">Valores de @proposta.Participant?.Nome no item @item.Identificador</caption>
+                        <thead><tr><th>Valor</th><th>Inicial</th><th>Após lances</th></tr></thead>
+                        <tbody>
+                            <tr><th>Unitário</th><td>@DetailsModel.Moeda(proposta.ValorInicialUnitario)</td><td>@DetailsModel.Moeda(proposta.ValorFinalUnitario)</td></tr>
+                            <tr><th>Total</th><td>@DetailsModel.Moeda(proposta.ValorInicialTotal)</td><td>@DetailsModel.Moeda(proposta.ValorFinalTotal)</td></tr>
+                            <tr><th>Informado no portal</th><td>@DetailsModel.Moeda(proposta.ValorInicialInformado)</td><td>@DetailsModel.Moeda(proposta.ValorFinalInformado)</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>Quantidade ofertada: @(proposta.QuantidadeOfertada?.ToString() ?? "Não informada")<br />Marca: @(proposta.MarcaFabricante ?? "Não informada") · Modelo: @(proposta.ModeloVersao ?? "Não informado")</p>
+                    @if (proposta.EmpatadoComoMelhorClassificado) { <p>Empatada como melhor classificada.</p> }
+                    <small class="text-muted">Coletada em @DetailsModel.HoraBrasilia(proposta.CollectedAt.UtcDateTime) (Brasília)</small>
+                </div>
+            </details>
+        }
+        @if (children.Count > 0)
+        {
+            <h4 class="h6 mt-4">Itens do grupo</h4>
+            @foreach (var child in children)
+            { <partial name="_ItemPropostas" model="@(new ItemPropostasModel(Model.Page, child))" /> }
+        }
+    </div>
+</details>

@@ -51,22 +51,31 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
         if (!ModelState.IsValid)
             return Page();
 
-        string comprasGovId;
-        try
+        string? comprasGovId = processo.ComprasGovId;
+        // Importação PNCP não possui código Compras.gov até confirmação explícita do usuário.
+        if (processo.PncpId is null || Input.VincularComprasGov || processo.ComprasGovId is not null)
         {
-            comprasGovId = ComprasGovIdentifier.Build(Input.Uasg, Input.ModalidadeCodigo, Input.Numero, Input.Ano);
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            ModelState.AddModelError(string.Empty, ex.Message);
-            return Page();
-        }
+            if (Input.VincularComprasGov && (Input.Uasg <= 0 || Input.ModalidadeCodigo <= 0 || Input.Numero <= 0))
+            {
+                ModelState.AddModelError(string.Empty, "Preencha UASG, modalidade e número Compras.gov válidos para confirmar o vínculo.");
+                return Page();
+            }
+            try
+            {
+                comprasGovId = ComprasGovIdentifier.Build(Input.Uasg, Input.ModalidadeCodigo, Input.Numero, Input.Ano);
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                return Page();
+            }
 
-        var duplicado = await db.Processes.AnyAsync(p => p.ComprasGovId == comprasGovId && p.Id != id);
-        if (duplicado)
-        {
-            ModelState.AddModelError(string.Empty, "Já existe outro processo cadastrado com esse identificador.");
-            return Page();
+            var duplicado = await db.Processes.AnyAsync(p => p.ComprasGovId == comprasGovId && p.Id != id);
+            if (duplicado)
+            {
+                ModelState.AddModelError(string.Empty, "Já existe outro processo cadastrado com esse identificador.");
+                return Page();
+            }
         }
 
         processo.Uasg = Input.Uasg;
@@ -87,6 +96,7 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
 
     public sealed class InputModel
     {
+        public bool VincularComprasGov { get; set; }
         [Required]
         [Range(0, 999_999, ErrorMessage = "UASG deve ter até 6 dígitos.")]
         public int Uasg { get; set; }

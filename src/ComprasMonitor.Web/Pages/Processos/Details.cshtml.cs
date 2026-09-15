@@ -15,6 +15,24 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
     public IList<User> UsuariosElegiveis { get; set; } = [];
     public string? StatusMessage { get; set; }
     public bool StatusIsError { get; set; }
+    [BindProperty(SupportsGet = true)] public Guid? ItemId { get; set; }
+    [BindProperty(SupportsGet = true)] public int PropostasPagina { get; set; } = 1;
+    [BindProperty(SupportsGet = true)] public int MensagensPagina { get; set; } = 1;
+    public IList<ProcessItem> ItensOrdenados { get; set; } = [];
+    public ProcessItem? ItemSelecionado { get; set; }
+    public IList<Proposal> Propostas { get; set; } = [];
+    public IList<Message> Mensagens { get; set; } = [];
+    public Dictionary<Guid, int> PropostasPorItem { get; set; } = [];
+    public Dictionary<Guid, List<Proposal>> TodasPropostasPorItem { get; set; } = [];
+    public int TotalPropostas { get; set; }
+    public int TotalMensagens { get; set; }
+    public int PaginasPropostas => Math.Max(1, (int)Math.Ceiling(TotalPropostas / 25d));
+    public int PaginasMensagens => Math.Max(1, (int)Math.Ceiling(TotalMensagens / 25d));
+    public static string Moeda(decimal? value) => value?.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "Não informado";
+    public static string HoraBrasilia(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(
+        DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).ToString("dd/MM/yyyy HH:mm:ss");
+    public string ParticipanteNome(string? document) => string.IsNullOrEmpty(document) ? "Não informado"
+        : Processo.Participants.FirstOrDefault(p => p.Identificacao == document)?.Nome is { } name ? $"{name} ({document})" : document;
 
     [BindProperty]
     public AtribuirInput Atribuir { get; set; } = new();
@@ -22,6 +40,7 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
     public async Task<IActionResult> OnGetAsync(Guid id)
     {
         var processo = await db.Processes
+            .AsNoTracking().AsSplitQuery()
             .Include(p => p.Items)
             .Include(p => p.Participants)
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -30,6 +49,27 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
             return NotFound();
 
         Processo = processo;
+        var roots = processo.Items.Where(i => i.ParentItemId is null).OrderBy(i => i.Tipo == "G" ? 0 : 1).ThenBy(i => Math.Abs(i.Numero));
+        ItensOrdenados = roots.SelectMany(i => new[] { i }.Concat(processo.Items.Where(c => c.ParentItemId == i.Id).OrderBy(c => c.Numero))).ToList();
+        if (ItemId.HasValue && !processo.Items.Any(i => i.Id == ItemId)) return NotFound();
+        ItemSelecionado = ItensOrdenados.FirstOrDefault(i => i.Id == ItemId) ?? ItensOrdenados.FirstOrDefault();
+        ItemId = ItemSelecionado?.Id;
+        var allProposals = await db.Proposals.AsNoTracking().Where(p => p.ProcessId == id)
+            .Include(p => p.Participant).OrderBy(p => p.Classificacao == null).ThenBy(p => p.Classificacao)
+            .ThenBy(p => p.Participant!.Nome).ThenBy(p => p.Id).ToListAsync();
+        TodasPropostasPorItem = allProposals.GroupBy(p => p.ProcessItemId).ToDictionary(g => g.Key, g => g.ToList());
+        PropostasPorItem = TodasPropostasPorItem.ToDictionary(g => g.Key, g => g.Value.Count);
+        if (ItemId.HasValue)
+        {
+            TotalPropostas = PropostasPorItem.GetValueOrDefault(ItemId.Value);
+            PropostasPagina = 1;
+            Propostas = TodasPropostasPorItem.GetValueOrDefault(ItemId.Value) ?? [];
+        }
+        var messagesQuery = db.Messages.AsNoTracking().Where(m => m.ProcessId == id);
+        TotalMensagens = await messagesQuery.CountAsync();
+        MensagensPagina = Math.Clamp(MensagensPagina, 1, PaginasMensagens);
+        Mensagens = await messagesQuery.OrderByDescending(m => m.DataHoraPortal).ThenByDescending(m => m.Id)
+            .Skip((MensagensPagina - 1) * 25).Take(25).ToListAsync();
         SyncRuns = await db.SyncRuns
             .Where(s => s.ProcessId == id)
             .OrderByDescending(s => s.StartedAt)
@@ -148,3 +188,5 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
         public AssignmentRole Papel { get; set; } = AssignmentRole.Vendedor;
     }
 }
+
+public sealed record ItemPropostasModel(DetailsModel Page, ProcessItem Item);

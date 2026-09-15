@@ -11,11 +11,19 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/Processos");
+    options.Conventions.AuthorizeFolder("/Oportunidades");
     options.Conventions.AuthorizeFolder("/Empresa");
     options.Conventions.AuthorizeFolder("/Usuarios");
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient<PncpClient>(http =>
+{
+    http.Timeout = TimeSpan.FromSeconds(25);
+    http.MaxResponseContentBufferSize = 10 * 1024 * 1024;
+    http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<PncpImportService>();
 builder.Services.AddScoped<ICurrentCompanyAccessor, AuthenticatedCurrentCompanyAccessor>();
 builder.Services.AddDbContext<ComprasMonitorDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("ComprasMonitor")));

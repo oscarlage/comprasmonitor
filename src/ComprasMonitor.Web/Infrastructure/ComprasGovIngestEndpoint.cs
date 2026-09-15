@@ -4,6 +4,8 @@ using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ComprasMonitor.Web.Infrastructure;
 
@@ -19,24 +21,60 @@ public sealed record IngestResponse(Guid? ProcessId, List<IngestResultado> Resul
 /// Lógica do POST /api/ingest/comprasgov — alimentado pela extensão de navegador (captura
 /// passiva no navegador comum do usuário, ver COMPRASGOV_API_MAPEADA.md ADENDO 3 e
 /// browser-extension/). Só grava dado de um certame já cadastrado manualmente pela empresa
-/// — um comprasGovId sem Process correspondente é ignorado silenciosamente (200, sem
-/// gravação nenhuma), por decisão de produto. Nunca persiste a URL bruta capturada: o
+/// — um comprasGovId sem Process correspondente retorna 404 para tornar a falha visível.
+/// Nunca persiste a URL bruta capturada: o
 /// `Endpoint` gravado em ApiRequest é sempre derivado do tipo classificado, nunca o valor
 /// literal recebido — blindagem extra contra vazamento do token `captcha`.
 /// </summary>
-internal static class ComprasGovIngestEndpoint
+public static class ComprasGovIngestEndpoint
 {
     public static async Task<IResult> HandleAsync(
         ComprasMonitorDbContext db, Guid companyId, IngestRequest payload, CancellationToken cancellationToken)
     {
+        // Processos exclusivos do PNCP possuem ComprasGovId nulo; nunca vinculá-los a uma captura sem ID.
+        if (string.IsNullOrWhiteSpace(payload.ComprasGovId) || !Regex.IsMatch(payload.ComprasGovId, @"\A[0-9]{10,17}\z")
+            || payload.Capturas is null || payload.Capturas.Count == 0)
+            return Results.BadRequest(new { error = "Informe o identificador Compras.gov da captura." });
+
         var process = await db.Processes.FirstOrDefaultAsync(p => p.ComprasGovId == payload.ComprasGovId, cancellationToken);
         if (process is null)
-            return Results.Ok(new IngestResponse(null, []));
+            return Results.NotFound(new { error = "Processo não cadastrado nesta empresa. Cadastre o identificador Compras.gov antes de enviar capturas." });
+
+        var capturas = new List<IngestCaptura>();
+        foreach (var captura in payload.Capturas)
+        {
+            if (captura is null || string.IsNullOrWhiteSpace(captura.Url)
+                || !Uri.TryCreate(new Uri("https://cnetmobile.estaleiro.serpro.gov.br"), captura.Url, out var uri)
+                || uri.Scheme != "https" || uri.Host != "cnetmobile.estaleiro.serpro.gov.br")
+                return Results.BadRequest(new { error = "Origem da captura inválida." });
+            var idMatch = Regex.Match(uri.AbsolutePath, @"/(?:compras|chat)/(?<id>[0-9]+)(?:/|$)");
+            if (!idMatch.Success || idMatch.Groups["id"].Value != payload.ComprasGovId)
+                return Results.BadRequest(new { error = "A captura pertence a outro processo." });
+            if (captura.HttpStatus is >= 200 and < 300 && captura.HttpStatus != 204)
+            {
+                try { using var json = JsonDocument.Parse(captura.Body); }
+                catch (Exception ex) when (ex is JsonException or ArgumentNullException)
+                { return Results.BadRequest(new { error = "Corpo JSON inválido na captura." }); }
+            }
+            // Mantém apenas a paginação do chat; nunca devolve ou registra tokens captcha.
+            var query = QueryHelpers.ParseQuery(uri.Query);
+            var pageNumber = query.TryGetValue("page", out var pageValue) && int.TryParse(pageValue, out var parsed) ? Math.Max(0, parsed) : 0;
+            capturas.Add(captura with { Url = uri.AbsolutePath + (uri.AbsolutePath.Contains("/chat/") ? $"?page={pageNumber}" : "") });
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({process.Id.ToString()}, 0))", cancellationToken);
 
         var resultados = new List<IngestResultado>();
 
-        foreach (var captura in payload.Capturas)
+        foreach (var captura in capturas.OrderBy(c => ComprasGovIngestion.ClassifyUrl(c.Url)?.Kind == "PropostasParticipante" ? 1 : 0))
         {
+            if (captura.HttpStatus < 200 || captura.HttpStatus >= 300 || captura.HttpStatus == 204)
+            {
+                resultados.Add(new IngestResultado(captura.Url, "SemDados", false, null));
+                continue;
+            }
             var classified = ComprasGovIngestion.ClassifyUrl(captura.Url);
             if (classified is null)
             {
@@ -50,6 +88,19 @@ internal static class ComprasGovIngestEndpoint
             switch (kind)
             {
                 case "Itens":
+                    using (var compraDoc = JsonDocument.Parse(captura.Body))
+                    {
+                        var root = compraDoc.RootElement;
+                        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("numeroUasg", out _))
+                        {
+                            if (root.TryGetProperty("nomeUasg", out var nome)) process.OrgaoNome = nome.GetString();
+                            if (root.TryGetProperty("objeto", out var objeto)) process.Object = objeto.GetString();
+                            if (root.TryGetProperty("modoDisputa", out var modo)) process.ModoDisputa = modo.GetString();
+                            if (root.TryGetProperty("criterioJulgamento", out var criterio)) process.CriterioJulgamento = criterio.GetString();
+                            kind = "Compra";
+                            break;
+                        }
+                    }
                     await ComprasGovIngestion.RecordApiRequestAsync(
                         db, process.Id, "comprasnet-fase-externa", "itens", ApiRequestSource.Extensao,
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
@@ -73,14 +124,22 @@ internal static class ComprasGovIngestEndpoint
                     await ComprasGovIngestion.RecordApiRequestAsync(
                         db, process.Id, "comprasnet-fase-externa", $"itens/{numero}/propostas", ApiRequestSource.Extensao,
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                    await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
                     var propostas = await ComprasGovIngestion.IngestPropostasAsync(db, process.Id, numero, captura.Body, cancellationToken);
                     novos = propostas.NewCount;
                     break;
                 }
 
+                case "PropostasParticipante":
+                    novos = await ComprasGovIngestion.IngestPropostasParticipanteAsync(db, process.Id,
+                        int.Parse(match.Groups["numero"].Value), match.Groups["participante"].Value, captura.Body, cancellationToken);
+                    await ComprasGovIngestion.RecordApiRequestAsync(db, process.Id, "comprasnet-fase-externa",
+                        "itens-grupo/propostas-participante", ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                    break;
+
                 case "ChatPage":
                 {
-                    var page = QueryHelpers.ParseQuery(new Uri(captura.Url).Query).TryGetValue("page", out var pageValues)
+                    var page = QueryHelpers.ParseQuery(new Uri(new Uri("https://cnetmobile.estaleiro.serpro.gov.br"), captura.Url).Query).TryGetValue("page", out var pageValues)
                         && int.TryParse(pageValues, out var parsedPage)
                         ? parsedPage
                         : 0;
@@ -89,6 +148,7 @@ internal static class ComprasGovIngestEndpoint
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                     var (newCount, _, _) = await ComprasGovIngestion.IngestChatPageAsync(db, companyId, process.Id, captura.Body, cancellationToken);
                     novos = newCount;
+                    if (newCount > 0) process.LastMessageAt = DateTimeOffset.UtcNow;
                     break;
                 }
 
@@ -103,8 +163,9 @@ internal static class ComprasGovIngestEndpoint
             resultados.Add(new IngestResultado(captura.Url, kind, true, novos));
         }
 
-        process.LastSyncAt = DateTimeOffset.UtcNow;
+        if (resultados.Any(r => r.Processado)) process.LastSyncAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Results.Ok(new IngestResponse(process.Id, resultados));
     }

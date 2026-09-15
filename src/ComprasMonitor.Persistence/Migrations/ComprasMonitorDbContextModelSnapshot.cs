@@ -580,7 +580,6 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("ComprasGovId")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("CriterioJulgamento")
@@ -616,6 +615,34 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<int>("Origin")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PncpAberturaProposta")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("PncpConsultadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PncpEncerramentoProposta")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PncpId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("PncpModalidadeNome")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PncpNumeroCompra")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PncpUf")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PncpUnidadeCodigo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PncpUrl")
+                        .HasColumnType("text");
+
                     b.Property<string>("Title")
                         .HasColumnType("text");
 
@@ -625,6 +652,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "ComprasGovId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "PncpId")
                         .IsUnique();
 
                     b.ToTable("Processes");

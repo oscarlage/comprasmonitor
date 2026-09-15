@@ -1,10 +1,12 @@
 @page "{id:guid}"
 @model ComprasMonitor.Web.Pages.Processos.DetailsModel
+@using ComprasMonitor.Web.Pages.Processos
+@using ComprasMonitor.Web.Infrastructure
 @{
     ViewData["Title"] = "Detalhes do processo";
 }
 
-<h1>@(Model.Processo.Title ?? Model.Processo.ComprasGovId)</h1>
+<h1>@(Model.Processo.Title ?? Model.Processo.ComprasGovId ?? Model.Processo.PncpId)</h1>
 <p>
     <a asp-page="Edit" asp-route-id="@Model.Processo.Id">Editar</a> |
     <a asp-page="Delete" asp-route-id="@Model.Processo.Id" class="text-danger">Excluir</a> |
@@ -16,6 +18,23 @@
     <div class="alert @(Model.StatusIsError ? "alert-danger" : "alert-success")">@Model.StatusMessage</div>
 }
 
+@if (Model.Processo.PncpId is not null)
+{
+    <div class="alert alert-info">
+        <strong>Oportunidade adicionada pelo PNCP.</strong> Dados consultados em @Model.Processo.PncpConsultadoEm?.ToString("g").
+        Este cadastro não ativa atualização automática do PNCP nem coleta de mensagens de disputa.
+        @if (Model.Processo.ComprasGovId is null) { <span>Vínculo com o Compras.gov ainda não confirmado.</span> }
+    </div>
+    <dl class="row">
+        <dt class="col-sm-3">Identificador PNCP</dt><dd class="col-sm-9"><a href="@Model.Processo.PncpUrl" target="_blank" rel="noopener noreferrer">@Model.Processo.PncpId</a></dd>
+        <dt class="col-sm-3">Unidade / UF</dt><dd class="col-sm-9">@Model.Processo.PncpUnidadeCodigo / @Model.Processo.PncpUf</dd>
+        <dt class="col-sm-3">Modalidade / Número PNCP</dt><dd class="col-sm-9">@Model.Processo.PncpModalidadeNome / @Model.Processo.PncpNumeroCompra</dd>
+        <dt class="col-sm-3">Abertura de propostas</dt><dd class="col-sm-9">@Model.Processo.PncpAberturaProposta</dd>
+        <dt class="col-sm-3">Encerramento de propostas</dt><dd class="col-sm-9">@Model.Processo.PncpEncerramentoProposta</dd>
+    </dl>
+}
+@if (Model.Processo.ComprasGovId is not null)
+{
 <div class="alert alert-warning mb-3">
     <strong>Sincronização automática pausada.</strong> O Compras.gov apresenta um desafio
     de captcha interativo para acesso automatizado — ver
@@ -24,16 +43,17 @@
     <a asp-page="/Empresa/ChavesApi">extensão de navegador</a>, que preenche esses dados
     a partir da sua navegação normal no portal (sem automação).
 </div>
+}
 
 <dl class="row">
     <dt class="col-sm-3">Identificador Compras.gov</dt>
-    <dd class="col-sm-9">@Model.Processo.ComprasGovId</dd>
+    <dd class="col-sm-9">@(Model.Processo.ComprasGovId ?? "Não vinculado")</dd>
 
     <dt class="col-sm-3">UASG</dt>
-    <dd class="col-sm-9">@Model.Processo.Uasg</dd>
+    <dd class="col-sm-9">@(Model.Processo.ComprasGovId is null ? "Não vinculada" : Model.Processo.Uasg.ToString())</dd>
 
     <dt class="col-sm-3">Modalidade / Número / Ano</dt>
-    <dd class="col-sm-9">@Model.Processo.ModalidadeCodigo / @Model.Processo.Numero / @Model.Processo.Ano</dd>
+    <dd class="col-sm-9">@(Model.Processo.ComprasGovId is null ? "Compras.gov não vinculado" : $"{Model.Processo.ModalidadeCodigo} / {Model.Processo.Numero} / {Model.Processo.Ano}")</dd>
 
     <dt class="col-sm-3">Órgão</dt>
     <dd class="col-sm-9">@Model.Processo.OrgaoNome</dd>
@@ -117,35 +137,39 @@ else
     </p>
 }
 
-<h3>Itens</h3>
-@if (Model.Processo.Items.Count == 0)
+<section id="propostas" class="cm-certame mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3"><h3>Itens e propostas</h3><a href="#mensagens">Mensagens do certame</a></div>
+    <p class="text-muted">Expanda o grupo, item ou fornecedor para consultar os detalhes. Todas as propostas coletadas estão listadas; itens com poucas propostas podem depender de novas capturas no portal.</p>
+    @if (Model.ItensOrdenados.Count == 0) { <p>Nenhum item coletado ainda.</p> }
+    @foreach (var item in Model.ItensOrdenados.Where(i => i.ParentItemId is null))
+    {
+        <partial name="_ItemPropostas" model="@(new ItemPropostasModel(Model, item))" />
+    }
+</section>
+<section id="mensagens" class="mb-4">
+<h3>Mensagens do certame</h3>
+<p class="text-muted">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagens mensagem(ns) coletada(s).</p>
+@if (Model.Mensagens.Count == 0) { <p>Nenhuma mensagem coletada. Abra o chat do certame com a extensão ativa.</p> }
+@foreach (var mensagem in Model.Mensagens)
 {
-    <p>Nenhum item sincronizado ainda.</p>
+    var evento = MessagePresentation.EventLabel(mensagem);
+    <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "")"><div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+            <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
+            @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
+            <span>@(mensagem.IdentificadorItem is { } ident ? $"Item {ident}" : "Certame")</span>
+        </div>
+        <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
+            Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
+        <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@mensagem.Texto</div>
+    </div></article>
 }
-else
-{
-    <table class="table table-sm">
-        <thead>
-            <tr>
-                <th>Número</th>
-                <th>Tipo</th>
-                <th>Descrição</th>
-                <th>Valor estimado</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in Model.Processo.Items)
-            {
-                <tr>
-                    <td>@item.Identificador</td>
-                    <td>@item.Tipo</td>
-                    <td>@item.Descricao</td>
-                    <td>@item.ValorEstimado</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+<nav aria-label="Páginas das mensagens">
+    <span>Página @Model.MensagensPagina de @Model.PaginasMensagens</span>
+    @if (Model.MensagensPagina > 1) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina - 1)" asp-fragment="mensagens" class="btn btn-sm btn-outline-secondary">Mais recentes</a> }
+    @if (Model.MensagensPagina < Model.PaginasMensagens) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina + 1)" asp-fragment="mensagens" class="btn btn-sm btn-outline-secondary">Mais antigas</a> }
+</nav>
+</section>
 
 <h3>Participantes</h3>
 @if (Model.Processo.Participants.Count == 0)
@@ -163,7 +187,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var participante in Model.Processo.Participants)
+            @foreach (var participante in Model.Processo.Participants.OrderBy(p => p.Nome))
             {
                 <tr>
                     <td>@participante.Identificacao</td>

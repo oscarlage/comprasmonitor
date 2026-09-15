@@ -26,7 +26,8 @@ public sealed class ComprasGovSyncService(string connectionString)
                 .FirstOrDefaultAsync(p => p.Id == processId, cancellationToken)
                 ?? throw new InvalidOperationException($"Processo {processId} não encontrado.");
             companyId = process.CompanyId;
-            comprasGovId = process.ComprasGovId;
+            comprasGovId = process.ComprasGovId
+                ?? throw new InvalidOperationException("Este processo ainda não possui vínculo confirmado com o Compras.gov.");
         }
 
         await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);

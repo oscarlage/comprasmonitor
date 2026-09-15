@@ -8,6 +8,7 @@
 
 <p>
     <a asp-page="Create" class="btn btn-primary">Novo processo</a>
+    <a asp-page="/Oportunidades/Index" class="btn btn-outline-primary">Buscar no PNCP</a>
 </p>
 
 @if (Model.Processos.Count == 0)
@@ -31,7 +32,7 @@ else
             @foreach (var processo in Model.Processos)
             {
                 <tr>
-                    <td>@processo.ComprasGovId</td>
+                    <td>@(processo.ComprasGovId ?? processo.PncpId)</td>
                     <td>@processo.OrgaoNome</td>
                     <td>@processo.Title</td>
                     <td>@processo.Origin</td>

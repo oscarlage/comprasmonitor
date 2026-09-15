@@ -1,0 +1,153 @@
+using System.ComponentModel.DataAnnotations;
+using System.Net;
+using System.Text;
+using ComprasMonitor.Collector;
+using ComprasMonitor.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.UnitTests;
+
+public class PncpTests
+{
+    private const string Id = "00394460000141-1-000123/2026";
+    private const string Compra = """
+        {"numeroControlePNCP":"00394460000141-1-000123/2026","objetoCompra":"Aquisição de computadores",
+        "numeroCompra":"PE-0042","anoCompra":2026,"sequencialCompra":123,"modalidadeNome":"Pregão eletrônico",
+        "dataAberturaProposta":"2026-09-15T08:00:00","dataEncerramentoProposta":"2026-09-30T10:00:00",
+        "orgaoEntidade":{"cnpj":"00394460000141","razaoSocial":"Ministério Teste"},
+        "unidadeOrgao":{"codigoUnidade":"UNIDADE-X","nomeUnidade":"Administração","ufSigla":"ES"}}
+        """;
+
+    private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(respond(request));
+    }
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    [Fact]
+    public async Task Search_UsesOfficialFilters_AndMatchesAccentsWithinPage()
+    {
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Equal("pncp.gov.br", request.RequestUri!.Host);
+            Assert.Contains("dataFinal=20260930", request.RequestUri.Query);
+            Assert.Contains("codigoUnidadeAdministrativa=001234", request.RequestUri.Query);
+            Assert.Contains("uf=ES", request.RequestUri.Query);
+            Assert.Contains("pagina=2", request.RequestUri.Query);
+            Assert.DoesNotContain("Termo", request.RequestUri.Query);
+            return Json("{\"data\":[" + Compra + "],\"totalPaginas\":3,\"totalRegistros\":101}");
+        }));
+        var page = await new PncpClient(http).SearchAsync(new PncpSearch
+        { DataInicial = "2026-09-01", DataFinal = "2026-09-30", Uf = "ES", Cnpj = "00394460000141", Unidade = "001234", Pagina = 2, Termo = "aquisicao ministerio" });
+        Assert.Single(page.Data);
+        Assert.Equal(101, page.TotalRegistros);
+        Assert.Equal(3, page.TotalPaginas);
+    }
+
+    [Fact]
+    public void UnitFilter_AllowsOptionalCnpj_AndDatesMustBeValid()
+    {
+        var query = new PncpSearch { Unidade = "927919" }.Query();
+        Assert.DoesNotContain("codigoUnidadeAdministrativa", query);
+        Assert.DoesNotContain("cnpj=", query);
+        Assert.Throws<ValidationException>(() => new PncpSearch { DataFinal = "2026-02-30" }.Query());
+        Assert.Throws<ValidationException>(() => new PncpSearch { DataInicial = "2026-10-01", DataFinal = "2026-09-30" }.Query());
+    }
+
+    [Theory]
+    [InlineData("2026-09-30T00:00:00", "001234", true)]
+    [InlineData("2026-09-30T23:59:59", "1234", true)]
+    [InlineData("2026-09-29T23:59:59", "001234", false)]
+    [InlineData("2026-10-01T00:00:00", "001234", false)]
+    [InlineData("2026-09-30T10:00:00", "999999", false)]
+    [InlineData("invalid", "001234", false)]
+    public async Task SearchWithoutCnpj_FiltersUnitAndInclusiveDateRange(string closing, string unit, bool expected)
+    {
+        var fixture = Compra.Replace("2026-09-30T10:00:00", closing).Replace("UNIDADE-X", unit);
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.DoesNotContain("codigoUnidadeAdministrativa", request.RequestUri!.Query);
+            Assert.DoesNotContain("cnpj=", request.RequestUri.Query);
+            Assert.DoesNotContain("dataInicial=", request.RequestUri.Query);
+            return Json("{\"data\":[" + fixture + "],\"totalPaginas\":2,\"totalRegistros\":51}");
+        }));
+        var result = await new PncpClient(http).SearchAsync(new PncpSearch
+        { DataInicial = "2026-09-30", DataFinal = "2026-09-30", Unidade = "001234" });
+        Assert.Equal(expected ? 1 : 0, result.Data.Count);
+        Assert.Equal(2, result.TotalPaginas);
+        Assert.Equal(51, result.TotalRegistros);
+    }
+
+    [Fact]
+    public async Task EmptyAndUnavailable_AreDistinct()
+    {
+        using var empty = new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.NoContent)));
+        Assert.Empty((await new PncpClient(empty).SearchAsync(new PncpSearch())).Data);
+        using var failed = new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        await Assert.ThrowsAsync<HttpRequestException>(() => new PncpClient(failed).SearchAsync(new PncpSearch()));
+        using var html = new HttpClient(new Handler(_ => Json("<html>indisponível</html>")));
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => new PncpClient(html).SearchAsync(new PncpSearch()));
+    }
+
+    [Theory]
+    [InlineData("../../etc")]
+    [InlineData("https://example.com")]
+    [InlineData("00394460000141-1-000000/2026")]
+    public async Task InvalidIdentity_IsRejectedBeforeNetwork(string id)
+    {
+        using var http = new HttpClient(new Handler(_ => throw new Exception("Não deveria acessar a rede")));
+        await Assert.ThrowsAsync<ValidationException>(() => new PncpClient(http).GetCompraAsync(id));
+    }
+
+    [Fact]
+    public async Task Detail_MustMatchRequestedIdentity()
+    {
+        using var http = new HttpClient(new Handler(_ => Json(Compra)));
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => new PncpClient(http).GetCompraAsync(Id.Replace("000123", "000124")));
+    }
+
+    [Fact]
+    public async Task Import_IsIdempotent_AndDoesNotInventComprasGovCodes()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        factory.Db.Companies.Add(new Company { Id = company, Name = "Teste", Document = "12345678000190" });
+        await factory.Db.SaveChangesAsync();
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Equal("/api/pncp/v1/orgaos/00394460000141/compras/2026/123", request.RequestUri!.AbsolutePath);
+            return Json(Compra);
+        }));
+        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), new PncpClient(http));
+        var first = await service.ImportAsync(Id);
+        Assert.Equal(first, await service.ImportAsync(Id));
+        var process = await factory.Db.Processes.SingleAsync();
+        Assert.Null(process.ComprasGovId);
+        Assert.Equal(0, process.Uasg);
+        Assert.Equal(0, process.ModalidadeCodigo);
+        Assert.Equal("UNIDADE-X", process.PncpUnidadeCodigo);
+        Assert.Equal("PE-0042", process.PncpNumeroCompra);
+        Assert.Equal(ProcessOrigin.Pncp, process.Origin);
+        Assert.Equal(MonitoringStatus.Interesse, process.MonitoringStatus);
+        Assert.Null(process.LastSyncAt);
+        Assert.Equal("https://pncp.gov.br/app/editais/00394460000141/2026/123", process.PncpUrl);
+    }
+
+    [Fact]
+    public async Task Import_DoesNotReuseAnotherCompanyProcess_AndUniqueIndexProtectsTenant()
+    {
+        var company = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        factory.Db.Companies.AddRange(new Company { Id = company, Name = "A", Document = "11111111000111" },
+            new Company { Id = other, Name = "B", Document = "22222222000122" });
+        factory.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = other, PncpId = Id });
+        await factory.Db.SaveChangesAsync();
+        using var http = new HttpClient(new Handler(_ => Json(Compra)));
+        await new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), new PncpClient(http)).ImportAsync(Id);
+        Assert.Single(await factory.Db.Processes.ToListAsync());
+        Assert.Equal(2, await factory.Db.Processes.IgnoreQueryFilters().CountAsync());
+        factory.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = company, PncpId = Id });
+        await Assert.ThrowsAsync<DbUpdateException>(() => factory.Db.SaveChangesAsync());
+    }
+}

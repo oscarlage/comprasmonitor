@@ -14,7 +14,7 @@
 
 <dl class="row">
     <dt class="col-sm-3">Identificador Compras.gov</dt>
-    <dd class="col-sm-9">@Model.Processo.ComprasGovId</dd>
+    <dd class="col-sm-9">@(Model.Processo.ComprasGovId ?? Model.Processo.PncpId)</dd>
 
     <dt class="col-sm-3">Título</dt>
     <dd class="col-sm-9">@Model.Processo.Title</dd>

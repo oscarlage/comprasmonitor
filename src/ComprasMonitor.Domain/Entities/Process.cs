@@ -33,7 +33,18 @@ public sealed class Process
     public int Ano { get; set; }
 
     /// <summary>17 dígitos: UASG(6) + modalidade(2) + numero(5) + ano(4).</summary>
-    public required string ComprasGovId { get; set; }
+    public string? ComprasGovId { get; set; }
+
+    public string? PncpId { get; set; }
+    public string? PncpUnidadeCodigo { get; set; }
+    public string? PncpUf { get; set; }
+    public string? PncpNumeroCompra { get; set; }
+    public string? PncpModalidadeNome { get; set; }
+    // Datas sem offset são mantidas como publicadas pela fonte, sem inferir UTC.
+    public string? PncpAberturaProposta { get; set; }
+    public string? PncpEncerramentoProposta { get; set; }
+    public DateTimeOffset? PncpConsultadoEm { get; set; }
+    public string? PncpUrl { get; set; }
 
     public string? Title { get; set; }
     public string? Object { get; set; }

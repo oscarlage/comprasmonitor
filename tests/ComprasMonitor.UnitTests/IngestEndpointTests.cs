@@ -1,0 +1,71 @@
+using ComprasMonitor.Domain.Entities;
+using ComprasMonitor.Web.Infrastructure;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.UnitTests;
+
+public class IngestEndpointTests
+{
+    private const string Compra = "92791905000192026";
+    private static async Task<Guid> Seed(TestDbContextFactory factory)
+    {
+        var id = Guid.NewGuid();
+        factory.Db.Companies.Add(new Company { Id = factory.CompanyId, Name = "Teste", Document = "12345678000190" });
+        factory.Db.Processes.Add(new Process { Id = id, CompanyId = factory.CompanyId, ComprasGovId = Compra });
+        await factory.Db.SaveChangesAsync();
+        return id;
+    }
+    private static IngestCaptura Capture(string path, string body, int status = 200) => new(path, status, body, DateTimeOffset.UtcNow);
+
+    [Fact]
+    public async Task RelativeChat206_PersistsUtc_AndReplayDoesNotDuplicate()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var capture = Capture($"/comprasnet-mensagem/v2/chat/{Compra}?size=10&page=3&captcha=secret",
+            """[{"chaveMensagemNaOrigem":"7e54824b-6d8e-4385-97db-bcb78b34232a","texto":"Retomaremos amanhã","categoria":"9","dataHora":"2026-09-14 12:44:11.075"}]""", 206);
+        var result = Assert.IsType<Ok<IngestResponse>>(await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [capture]), default));
+        Assert.DoesNotContain("secret", result.Value!.Resultados[0].Url);
+        var message = await f.Db.Messages.SingleAsync();
+        Assert.Equal(DateTimeKind.Utc, message.DataHoraPortal.Kind);
+        Assert.Equal(new DateTime(2026, 9, 14, 15, 44, 11, 75, DateTimeKind.Utc), message.DataHoraPortal);
+        Assert.Equal("chat?page=3", (await f.Db.ApiRequests.SingleAsync()).Endpoint);
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [capture]), default);
+        Assert.Single(await f.Db.Messages.ToListAsync());
+        Assert.NotNull((await f.Db.Processes.SingleAsync()).LastMessageAt);
+    }
+
+    [Fact]
+    public async Task GroupAndParticipantProposals_CreateMissingItemsAndParent()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var group = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}/itens/-1/propostas",
+            """{"numero":-1,"tipo":"G","identificador":"G1","propostasItem":[{"participante":{"identificacao":"12345678000190","nome":"Fornecedor"},"valores":{"valorPropostaInicialOuLances":{"valorCalculado":{"valorTotal":481600}}}}]}""");
+        var child = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}/em-selecao-fornecedores/participacoes/12345678000190/itens/-1/itens-grupo/propostas",
+            """[{"numero":1,"tipo":"S","identificador":"1","descricao":"Wireless","propostaItem":{"participante":{"identificacao":"12345678000190","nome":"Fornecedor"},"marcaFabricante":"Marca","valores":{"valorPropostaInicialOuLances":{"valorCalculado":{"valorUnitario":1600,"valorTotal":480000}}}}}]""");
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [child, group]), default);
+        var parent = await f.Db.ProcessItems.SingleAsync(i => i.Numero == -1);
+        Assert.Equal(parent.Id, (await f.Db.ProcessItems.SingleAsync(i => i.Numero == 1)).ParentItemId);
+        Assert.Equal(2, await f.Db.Proposals.CountAsync());
+        Assert.Single(await f.Db.Participants.ToListAsync());
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [child, group]), default);
+        Assert.Equal(2, await f.Db.ProcessItems.CountAsync());
+        Assert.Equal(2, await f.Db.Proposals.CountAsync());
+    }
+
+    [Fact]
+    public async Task OtherProcessOrInvalidJson_IsRejectedWithoutWrites()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var result = await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId,
+            new(Compra, [Capture("/comprasnet-mensagem/v2/chat/12345605000012026", "[]")]), default);
+        Assert.Equal(400, ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)result).StatusCode);
+        result = await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId,
+            new(Compra, [Capture($"/comprasnet-mensagem/v2/chat/{Compra}", "<html>")]), default);
+        Assert.Equal(400, ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)result).StatusCode);
+        Assert.Empty(await f.Db.ApiRequests.ToListAsync());
+    }
+}

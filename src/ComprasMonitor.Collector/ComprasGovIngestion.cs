@@ -28,6 +28,7 @@ public static class ComprasGovIngestion
     /// </summary>
     public static readonly (Regex Pattern, string Kind)[] Classifiers =
     [
+        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
@@ -48,6 +49,31 @@ public static class ComprasGovIngestion
     }
 
     public static string HashApiKey(string rawKey) => JsonHelpers.Sha256Hex(rawKey);
+
+    public static async Task<int> IngestPropostasParticipanteAsync(ComprasMonitorDbContext db, Guid processId,
+        int grupoNumero, string participante, string body, CancellationToken ct = default)
+    {
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException("Lista de itens esperada.");
+        var novos = 0;
+        foreach (var entry in document.RootElement.EnumerateArray())
+        {
+            if (entry.GetInt("numero") is not { } numero) throw new JsonException("Número do item ausente.");
+            await IngestItensAsync(db, processId, entry.GetRawText(), ct);
+            var item = await db.ProcessItems.FirstAsync(i => i.ProcessId == processId && i.Numero == numero, ct);
+            var group = await db.ProcessItems.FirstOrDefaultAsync(i => i.ProcessId == processId && i.Numero == grupoNumero && i.Tipo == "G", ct);
+            if (group is not null) item.ParentItemId = group.Id;
+            if (entry.GetObject("propostaItem") is { } proposta)
+            {
+                if (proposta.GetObject("participante")?.GetString("identificacao") != participante)
+                    throw new JsonException("Participante da proposta diverge da URL.");
+                var result = await IngestPropostasAsync(db, processId, numero, "[" + proposta.GetRawText() + "]", ct);
+                novos += result.NewCount;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return novos;
+    }
 
     public static async Task<IReadOnlyList<ItemIngestResult>> IngestItensAsync(
         ComprasMonitorDbContext db, Guid processId, string rawBody, CancellationToken cancellationToken = default)
@@ -400,16 +426,16 @@ public static class ComprasGovIngestion
     private static DateTime ParseBrasiliaDateTime(string text)
     {
         if (DateTime.TryParseExact(text, "yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var exact))
-            return exact;
+            return TimeZoneInfo.ConvertTimeToUtc(exact, TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo"));
 
         if (DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var loose))
-            return loose;
+            return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(loose, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo"));
 
         return DateTime.UtcNow;
     }
 
     private static DateTime ParseIsoDateTime(string text) =>
         DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var value)
-            ? value.DateTime
+            ? value.UtcDateTime
             : DateTime.UtcNow;
 }

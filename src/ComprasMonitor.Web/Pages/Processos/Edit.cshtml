@@ -36,6 +36,14 @@
                 </div>
             </div>
             <p class="text-muted">Identificador Compras.gov atual: <code>@Model.ComprasGovId</code></p>
+            @if (Model.ComprasGovId is null)
+            {
+                <div class="form-check mb-3">
+                    <input asp-for="Input.VincularComprasGov" class="form-check-input" />
+                    <label asp-for="Input.VincularComprasGov" class="form-check-label">Confirmo que os códigos acima correspondem ao processo no Compras.gov e desejo vinculá-lo.</label>
+                </div>
+                <p class="text-muted">Para alterar apenas o título, responsáveis ou status, mantenha a opção desmarcada. Os códigos PNCP são preservados separadamente.</p>
+            }
 
             <div class="form-group mb-3">
                 <label asp-for="Input.OrgaoNome" class="form-label"></label>

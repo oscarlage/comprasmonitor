@@ -51,6 +51,12 @@ separado quando o sistema for usado por clientes reais.
 
 ### Como reimplantar após mudanças no código
 
+Publicação PNCP em 15/09/2026: `/opt/comprasmonitor-src` agora é um link para
+`/opt/comprasmonitor-releases/detalhes-20260915-133105`. Para novas publicações,
+criar outra pasta de versão, preservar a anterior e atualizar o link após
+validar a imagem. Não usar o comando de substituição abaixo sobre esse link.
+Backup, imagem e validações: [registro da publicação PNCP](docs/pncp-oportunidades.md#publicação-no-vps-em-15092026).
+
 ```bash
 # 1. Da máquina de desenvolvimento, sincronizar o código versionado
 git archive --format=tar HEAD | ssh vps "rm -rf /opt/comprasmonitor-src && mkdir -p /opt/comprasmonitor-src && tar -x -C /opt/comprasmonitor-src"
@@ -105,6 +111,12 @@ VPS `2.25.142.79` (nome `comprasmonitor-postgres`, porta 5435, bind em
 porque a máquina de desenvolvimento local não suporta rodar Docker Desktop.
 
 ## Módulos entregues
+
+### Oportunidades PNCP
+
+- `/Oportunidades`: pesquisa de contratações com propostas abertas por UF, órgão/CNPJ, unidade e modalidade, com paginação e filtro textual por página.
+- Inclusão no cadastro monitorado com identidade PNCP, deduplicação por empresa e vínculo Compras.gov opcional e confirmado manualmente.
+- Requer a migration `AddPncpOpportunities`. Consulta, limites, impacto no banco e validações: [documentação PNCP](docs/pncp-oportunidades.md).
 
 ### Autenticação (cookie-based)
 - `Pages/Account`: signup público (cria `Company` + usuário `Admin`), login,
