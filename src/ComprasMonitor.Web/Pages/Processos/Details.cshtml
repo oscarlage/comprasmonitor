@@ -4,303 +4,395 @@
 @using ComprasMonitor.Web.Infrastructure
 @{
     ViewData["Title"] = "Detalhes do processo";
+    var titulo = Model.Processo.Title
+        ?? (Model.Processo.ComprasGovId is not null
+            ? $"Modalidade {Model.Processo.ModalidadeCodigo} · Nº {Model.Processo.Numero}/{Model.Processo.Ano}"
+            : Model.Processo.ComprasGovId ?? Model.Processo.PncpId ?? "Processo");
 }
 
-<h1>@(Model.Processo.Title ?? Model.Processo.ComprasGovId ?? Model.Processo.PncpId)</h1>
-<p>
-    <a asp-page="Edit" asp-route-id="@Model.Processo.Id">Editar</a> |
-    <a asp-page="Delete" asp-route-id="@Model.Processo.Id" class="text-danger">Excluir</a> |
-    <a asp-page="Index">Voltar para a lista</a>
-</p>
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.StatusMessage, Model.StatusIsError))" />
 
-@if (Model.StatusMessage is not null)
-{
-    <div class="alert @(Model.StatusIsError ? "alert-danger" : "alert-success")">@Model.StatusMessage</div>
-}
+<a asp-page="Index" class="page-breadcrumb"><i class="bi bi-arrow-left" aria-hidden="true"></i> Processos</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@titulo</h1>
+        @if (Model.Processo.OrgaoNome is not null)
+        {
+            <p class="page-subtitle">@Model.Processo.OrgaoNome</p>
+        }
+        <div class="mt-2 d-flex gap-2 flex-wrap align-items-center">
+            <partial name="_StatusBadge" model="@Model.Processo.MonitoringStatus" />
+            <span class="cm-status @(Model.Processo.MonitoringEnabled ? "status-success" : "status-encerrado")">
+                <span class="cm-dot @(Model.Processo.MonitoringEnabled ? "cm-dot-on" : "cm-dot-off")"></span>
+                Monitoramento @(Model.Processo.MonitoringEnabled ? "ativo" : "inativo")
+            </span>
+        </div>
+    </div>
+    <div class="page-actions">
+        <a asp-page="Edit" asp-route-id="@Model.Processo.Id" class="btn btn-secondary">
+            <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+        </a>
+        <div class="dropdown">
+            <button class="btn btn-ghost" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais ações">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item text-danger" asp-page="Delete" asp-route-id="@Model.Processo.Id"><i class="bi bi-trash me-2" aria-hidden="true"></i>Excluir processo</a></li>
+            </ul>
+        </div>
+    </div>
+</div>
 
 @if (Model.Processo.PncpId is not null)
 {
     <div class="alert alert-info">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
         <strong>Oportunidade adicionada pelo PNCP.</strong> Dados consultados em @Model.Processo.PncpConsultadoEm?.ToString("g").
         Este cadastro não ativa atualização automática do PNCP nem coleta de mensagens de disputa.
         @if (Model.Processo.ComprasGovId is null) { <span>Vínculo com o Compras.gov ainda não confirmado.</span> }
+        <dl class="cm-field-grid mt-3 mb-0">
+            <div><div class="cm-field-label">Identificador PNCP</div><div class="cm-field-value"><a href="@Model.Processo.PncpUrl" target="_blank" rel="noopener noreferrer">@Model.Processo.PncpId</a></div></div>
+            <div><div class="cm-field-label">Unidade / UF</div><div class="cm-field-value">@Model.Processo.PncpUnidadeCodigo / @Model.Processo.PncpUf</div></div>
+            <div><div class="cm-field-label">Modalidade / Número PNCP</div><div class="cm-field-value">@Model.Processo.PncpModalidadeNome / @Model.Processo.PncpNumeroCompra</div></div>
+            <div><div class="cm-field-label">Abertura de propostas</div><div class="cm-field-value">@Model.Processo.PncpAberturaProposta</div></div>
+            <div><div class="cm-field-label">Encerramento de propostas</div><div class="cm-field-value">@Model.Processo.PncpEncerramentoProposta</div></div>
+        </dl>
     </div>
-    <dl class="row">
-        <dt class="col-sm-3">Identificador PNCP</dt><dd class="col-sm-9"><a href="@Model.Processo.PncpUrl" target="_blank" rel="noopener noreferrer">@Model.Processo.PncpId</a></dd>
-        <dt class="col-sm-3">Unidade / UF</dt><dd class="col-sm-9">@Model.Processo.PncpUnidadeCodigo / @Model.Processo.PncpUf</dd>
-        <dt class="col-sm-3">Modalidade / Número PNCP</dt><dd class="col-sm-9">@Model.Processo.PncpModalidadeNome / @Model.Processo.PncpNumeroCompra</dd>
-        <dt class="col-sm-3">Abertura de propostas</dt><dd class="col-sm-9">@Model.Processo.PncpAberturaProposta</dd>
-        <dt class="col-sm-3">Encerramento de propostas</dt><dd class="col-sm-9">@Model.Processo.PncpEncerramentoProposta</dd>
-    </dl>
 }
 @if (Model.Processo.ComprasGovId is not null)
 {
-<div class="alert alert-warning mb-3">
-    <strong>Sincronização automática pausada.</strong> O Compras.gov apresenta um desafio
-    de captcha interativo para acesso automatizado — ver
-    <code>COMPRASGOV_API_MAPEADA.md</code> para detalhes. Itens, participantes e propostas
-    seguem cadastrados/atualizados manualmente, ou via a
-    <a asp-page="/Empresa/ChavesApi">extensão de navegador</a>, que preenche esses dados
-    a partir da sua navegação normal no portal (sem automação).
+    <div class="alert alert-warning">
+        <div class="d-flex gap-2">
+            <i class="bi bi-exclamation-triangle mt-1" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>Sincronização automática pausada.</strong>
+                Itens, participantes e propostas seguem cadastrados/atualizados manualmente, ou via a
+                <a asp-page="/Empresa/ChavesApi">extensão de navegador</a>, que preenche esses dados
+                a partir da sua navegação normal no portal (sem automação).
+                <details class="mt-2">
+                    <summary class="cm-meta" style="cursor: pointer;">Detalhes técnicos</summary>
+                    <p class="cm-meta mt-2 mb-0">
+                        O Compras.gov apresenta um desafio de captcha interativo para acesso automatizado —
+                        ver <code>COMPRASGOV_API_MAPEADA.md</code> para o histórico completo da investigação.
+                    </p>
+                </details>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="cm-summary-strip">
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Status</div>
+        <div class="cm-summary-value">@Model.Processo.MonitoringStatus</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Monitoramento</div>
+        <div class="cm-summary-value"><span class="cm-dot @(Model.Processo.MonitoringEnabled ? "cm-dot-on" : "cm-dot-off")"></span>@(Model.Processo.MonitoringEnabled ? "Ativo" : "Inativo")</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Origem</div>
+        <div class="cm-summary-value">@Model.Processo.Origin</div>
+    </div>
+    <div class="cm-summary-item">
+        <div class="cm-summary-label">Última sincronização</div>
+        <div class="cm-summary-value">@(Model.Processo.LastSyncAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca")</div>
+    </div>
+    @if (Model.Processo.ComprasGovId is not null)
+    {
+        <div class="cm-summary-item">
+            <div class="cm-summary-label">UASG</div>
+            <div class="cm-summary-value">@Model.Processo.Uasg</div>
+        </div>
+    }
 </div>
-}
 
-<dl class="row">
-    <dt class="col-sm-3">Identificador Compras.gov</dt>
-    <dd class="col-sm-9">@(Model.Processo.ComprasGovId ?? "Não vinculado")</dd>
-
-    <dt class="col-sm-3">UASG</dt>
-    <dd class="col-sm-9">@(Model.Processo.ComprasGovId is null ? "Não vinculada" : Model.Processo.Uasg.ToString())</dd>
-
-    <dt class="col-sm-3">Modalidade / Número / Ano</dt>
-    <dd class="col-sm-9">@(Model.Processo.ComprasGovId is null ? "Compras.gov não vinculado" : $"{Model.Processo.ModalidadeCodigo} / {Model.Processo.Numero} / {Model.Processo.Ano}")</dd>
-
-    <dt class="col-sm-3">Órgão</dt>
-    <dd class="col-sm-9">@Model.Processo.OrgaoNome</dd>
-
-    <dt class="col-sm-3">Objeto</dt>
-    <dd class="col-sm-9">@Model.Processo.Object</dd>
-
-    <dt class="col-sm-3">Origem</dt>
-    <dd class="col-sm-9">@Model.Processo.Origin</dd>
-
-    <dt class="col-sm-3">Status de monitoramento</dt>
-    <dd class="col-sm-9">@Model.Processo.MonitoringStatus</dd>
-
-    <dt class="col-sm-3">Monitoramento ativo</dt>
-    <dd class="col-sm-9">@(Model.Processo.MonitoringEnabled ? "Sim" : "Não")</dd>
-
-    <dt class="col-sm-3">Última sincronização</dt>
-    <dd class="col-sm-9">@(Model.Processo.LastSyncAt?.ToString("g") ?? "Nunca sincronizado")</dd>
-
-    @if (Model.Processo.TipoObjeto is not null)
+<div class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Informações do processo</h2>
+        </div>
+    </div>
+    <dl class="cm-field-grid">
+        <div><div class="cm-field-label">Identificador Compras.gov</div><div class="cm-field-value">@(Model.Processo.ComprasGovId ?? "Não vinculado")</div></div>
+        <div><div class="cm-field-label">Órgão</div><div class="cm-field-value">@(Model.Processo.OrgaoNome ?? "—")</div></div>
+        @if (Model.Processo.ComprasGovId is not null)
+        {
+            <div><div class="cm-field-label">UASG</div><div class="cm-field-value">@Model.Processo.Uasg</div></div>
+            <div><div class="cm-field-label">Modalidade / Número / Ano</div><div class="cm-field-value">@Model.Processo.ModalidadeCodigo / @Model.Processo.Numero / @Model.Processo.Ano</div></div>
+        }
+        @if (Model.Processo.TipoObjeto is not null)
+        {
+            <div><div class="cm-field-label">Tipo de objeto</div><div class="cm-field-value">@Model.Processo.TipoObjeto</div></div>
+        }
+        @if (Model.Processo.PeriodoPropostaInicioTexto is not null || Model.Processo.PeriodoPropostaFimTexto is not null)
+        {
+            <div><div class="cm-field-label">Período para entrega de proposta</div><div class="cm-field-value">@Model.Processo.PeriodoPropostaInicioTexto até @Model.Processo.PeriodoPropostaFimTexto</div></div>
+        }
+        @if (Model.Processo.DataPrevistaAberturaSessaoTexto is not null)
+        {
+            <div><div class="cm-field-label">Abertura da sessão</div><div class="cm-field-value">@Model.Processo.DataPrevistaAberturaSessaoTexto</div></div>
+        }
+        @if (Model.Processo.ResponsavelOperacaoNome is not null)
+        {
+            <div><div class="cm-field-label">Responsável designado (portal)</div><div class="cm-field-value">@Model.Processo.ResponsavelOperacaoNome</div></div>
+        }
+    </dl>
+    @if (Model.Processo.Object is not null)
     {
-        <dt class="col-sm-3">Tipo de objeto</dt>
-        <dd class="col-sm-9">@Model.Processo.TipoObjeto</dd>
+        <hr class="my-3" style="border-color: var(--cm-border);" />
+        <div class="cm-field-label mb-1">Objeto</div>
+        <p class="mb-0" style="line-height: 1.6; max-width: 900px;">@Model.Processo.Object</p>
     }
-    @if (Model.Processo.PeriodoPropostaInicioTexto is not null || Model.Processo.PeriodoPropostaFimTexto is not null)
-    {
-        <dt class="col-sm-3">Período para entrega de proposta</dt>
-        <dd class="col-sm-9">@Model.Processo.PeriodoPropostaInicioTexto até @Model.Processo.PeriodoPropostaFimTexto</dd>
-    }
-    @if (Model.Processo.DataPrevistaAberturaSessaoTexto is not null)
-    {
-        <dt class="col-sm-3">Data prevista de abertura da sessão</dt>
-        <dd class="col-sm-9">@Model.Processo.DataPrevistaAberturaSessaoTexto</dd>
-    }
-    @if (Model.Processo.ResponsavelOperacaoNome is not null)
-    {
-        <dt class="col-sm-3">Responsável designado (portal)</dt>
-        <dd class="col-sm-9">@Model.Processo.ResponsavelOperacaoNome</dd>
-    }
-</dl>
+</div>
 
-<h3>Responsáveis</h3>
-@if (Model.Responsaveis.Count == 0)
-{
-    <p>Nenhum responsável atribuído — alertas críticos vão direto para o(s) gerente(s) comercial(is).</p>
-}
-else
-{
-    <table class="table table-sm">
-        <thead>
-            <tr>
-                <th>Nome</th>
-                <th>E-mail</th>
-                <th>Papel</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
+<div class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Responsáveis</h2>
+            <p class="cm-card-subtitle">Usuários responsáveis pelo acompanhamento deste processo.</p>
+        </div>
+    </div>
+    @if (Model.Responsaveis.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "person",
+            Title: "Nenhum responsável definido",
+            Description: "Alertas críticos vão direto para o(s) gerente(s) comercial(is)."))" />
+    }
+    else
+    {
+        <div class="mb-2">
             @foreach (var responsavel in Model.Responsaveis)
             {
-                <tr>
-                    <td>@responsavel.User?.Name</td>
-                    <td>@responsavel.User?.Email</td>
-                    <td>@responsavel.Papel</td>
-                    <td>
-                        <form method="post" asp-page-handler="RemoverResponsavel" asp-route-id="@Model.Processo.Id" asp-route-assignmentId="@responsavel.Id" class="d-inline">
-                            <button type="submit" class="btn btn-link btn-sm text-danger p-0">Remover</button>
-                        </form>
-                    </td>
-                </tr>
+                var iniciais = string.Concat((responsavel.User?.Name ?? "?").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0])).ToUpperInvariant();
+                <span class="cm-chip" title="@responsavel.User?.Email · @responsavel.Papel">
+                    <span class="cm-chip-avatar">@iniciais</span>
+                    @responsavel.User?.Name <span class="cm-meta">(@responsavel.Papel)</span>
+                    <form method="post" asp-page-handler="RemoverResponsavel" asp-route-id="@Model.Processo.Id" asp-route-assignmentId="@responsavel.Id" class="d-inline">
+                        <button type="submit" aria-label="Remover @responsavel.User?.Name"><i class="bi bi-x" aria-hidden="true"></i></button>
+                    </form>
+                </span>
             }
-        </tbody>
-    </table>
-}
+        </div>
+    }
 
-@if (Model.UsuariosElegiveis.Count > 0)
-{
-    <form method="post" asp-page-handler="Atribuir" asp-route-id="@Model.Processo.Id" class="row g-2 align-items-end mb-4">
-        <div class="col-auto">
-            <label asp-for="Atribuir.UsuarioId" class="form-label">Adicionar responsável</label>
-            <select asp-for="Atribuir.UsuarioId" class="form-select">
-                @foreach (var usuario in Model.UsuariosElegiveis)
-                {
-                    <option value="@usuario.Id">@usuario.Name (@usuario.Email)</option>
-                }
-            </select>
-        </div>
-        <div class="col-auto">
-            <label asp-for="Atribuir.Papel" class="form-label">Papel</label>
-            <select asp-for="Atribuir.Papel" class="form-select" asp-items="Html.GetEnumSelectList<ComprasMonitor.Domain.Entities.AssignmentRole>()"></select>
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-secondary">Adicionar</button>
-        </div>
-    </form>
-}
-else
-{
-    <p>
-        Nenhum usuário elegível (com e-mail e telefone cadastrados) disponível para atribuir.
-        <a asp-page="/Usuarios/Create">Cadastrar usuário</a>.
-    </p>
-}
-
-<section id="propostas" class="cm-certame mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-3"><h3>Itens e propostas</h3><a href="#mensagens">Mensagens do certame</a></div>
-    <p class="text-muted">Expanda o grupo, item ou fornecedor para consultar os detalhes. Todas as propostas coletadas estão listadas; itens com poucas propostas podem depender de novas capturas no portal.</p>
-    @if (Model.ItensOrdenados.Count == 0) { <p>Nenhum item coletado ainda.</p> }
-    @foreach (var item in Model.ItensOrdenados.Where(i => i.ParentItemId is null))
+    @if (Model.UsuariosElegiveis.Count > 0)
     {
-        <partial name="_ItemPropostas" model="@(new ItemPropostasModel(Model, item))" />
+        <form method="post" asp-page-handler="Atribuir" asp-route-id="@Model.Processo.Id" class="row g-2 align-items-end mt-2">
+            <div class="col-auto">
+                <label asp-for="Atribuir.UsuarioId" class="form-label cm-meta">Adicionar responsável</label>
+                <select asp-for="Atribuir.UsuarioId" class="form-select form-select-sm">
+                    @foreach (var usuario in Model.UsuariosElegiveis)
+                    {
+                        <option value="@usuario.Id">@usuario.Name (@usuario.Email)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <label asp-for="Atribuir.Papel" class="form-label cm-meta">Papel</label>
+                <select asp-for="Atribuir.Papel" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ComprasMonitor.Domain.Entities.AssignmentRole>()"></select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-secondary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <p class="cm-meta mb-0">
+            Nenhum usuário elegível (com e-mail e telefone cadastrados) disponível para atribuir.
+            <a asp-page="/Usuarios/Create">Cadastrar usuário</a>.
+        </p>
+    }
+</div>
+
+<section id="propostas" class="cm-certame cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Itens e propostas</h2>
+            <p class="cm-card-subtitle">Expanda o grupo, item ou fornecedor para consultar os detalhes.</p>
+        </div>
+        <a href="#mensagens" class="cm-meta">Mensagens do certame ↓</a>
+    </div>
+    @if (Model.ItensOrdenados.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "list-check",
+            Title: "Nenhum item coletado ainda",
+            Description: "Itens aparecem aqui após uma captura da extensão de navegador."))" />
+    }
+    else
+    {
+        @foreach (var item in Model.ItensOrdenados.Where(i => i.ParentItemId is null))
+        {
+            <partial name="_ItemPropostas" model="@(new ItemPropostasModel(Model, item))" />
+        }
     }
 </section>
-<section id="mensagens" class="mb-4">
-<h3>Mensagens do certame</h3>
-<p class="text-muted">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagens mensagem(ns) coletada(s).</p>
-@if (Model.Mensagens.Count == 0) { <p>Nenhuma mensagem coletada. Abra o chat do certame com a extensão ativa.</p> }
-@foreach (var mensagem in Model.Mensagens)
-{
-    var evento = MessagePresentation.EventLabel(mensagem);
-    <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "")"><div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
-            <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
-            @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
-            <span>@(mensagem.IdentificadorItem is { } ident ? $"Item {ident}" : "Certame")</span>
+
+<section id="mensagens" class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Mensagens do certame</h2>
+            <p class="cm-card-subtitle">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagens mensagem(ns) coletada(s).</p>
         </div>
-        <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
-            Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
-        <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@mensagem.Texto</div>
-    </div></article>
-}
-<nav aria-label="Páginas das mensagens">
-    <span>Página @Model.MensagensPagina de @Model.PaginasMensagens</span>
-    @if (Model.MensagensPagina > 1) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina - 1)" asp-fragment="mensagens" class="btn btn-sm btn-outline-secondary">Mais recentes</a> }
-    @if (Model.MensagensPagina < Model.PaginasMensagens) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina + 1)" asp-fragment="mensagens" class="btn btn-sm btn-outline-secondary">Mais antigas</a> }
-</nav>
+    </div>
+    @if (Model.Mensagens.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "chat-left-text",
+            Title: "Nenhuma mensagem registrada",
+            Description: "Mensagens e eventos do processo aparecerão aqui. Abra o chat do certame com a extensão ativa."))" />
+    }
+    else
+    {
+        @foreach (var mensagem in Model.Mensagens)
+        {
+            var evento = MessagePresentation.EventLabel(mensagem);
+            <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "")"><div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                    <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
+                    @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
+                    <span>@(mensagem.IdentificadorItem is { } ident ? $"Item {ident}" : "Certame")</span>
+                </div>
+                <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
+                    Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
+                <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@mensagem.Texto</div>
+            </div></article>
+        }
+        <nav aria-label="Páginas das mensagens" class="d-flex align-items-center gap-2 mt-3">
+            <span class="cm-meta">Página @Model.MensagensPagina de @Model.PaginasMensagens</span>
+            @if (Model.MensagensPagina > 1) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina - 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais recentes</a> }
+            @if (Model.MensagensPagina < Model.PaginasMensagens) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina + 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais antigas</a> }
+        </nav>
+    }
 </section>
 
-<h3>Participantes</h3>
-@if (Model.Processo.Participants.Count == 0)
-{
-    <p>Nenhum participante sincronizado ainda.</p>
-}
-else
-{
-    <table class="table table-sm">
-        <thead>
-            <tr>
-                <th>Identificação</th>
-                <th>Nome</th>
-                <th>UF</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var participante in Model.Processo.Participants.OrderBy(p => p.Nome))
-            {
-                <tr>
-                    <td>@participante.Identificacao</td>
-                    <td>@participante.Nome</td>
-                    <td>@participante.Uf</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+<div class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Participantes</h2>
+        </div>
+        <span class="cm-meta">@Model.Processo.Participants.Count</span>
+    </div>
+    @if (Model.Processo.Participants.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "people",
+            Title: "Nenhum participante cadastrado"))" />
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table cm-table table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th>Identificação</th>
+                        <th>Nome</th>
+                        <th>UF</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var participante in Model.Processo.Participants.OrderBy(p => p.Nome))
+                    {
+                        <tr>
+                            <td>@participante.Identificacao</td>
+                            <td>@participante.Nome</td>
+                            <td>@participante.Uf</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
 
-<h3>Itens e resultado oficial (Compras.gov.br)</h3>
-<p class="text-muted">
-    Coletado automaticamente da API pública de dados abertos (sem captcha, sem navegação) —
-    cobre itens e resultado final (fornecedor vencedor), atualizado a cada 6h para processos
-    monitorados com Compras.gov vinculado. Não inclui propostas de todos os participantes
-    durante a disputa nem mensagens — isso continua vindo só da extensão de navegador.
-</p>
-@if (Model.ItensOficiais.Count == 0)
-{
-    <p>Nenhum item oficial sincronizado ainda.</p>
-}
-else
-{
-    <table class="table table-sm">
-        <thead>
-            <tr>
-                <th>Item</th>
-                <th>Descrição</th>
-                <th>Situação</th>
-                <th>Valor estimado</th>
-                <th>Resultado</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in Model.ItensOficiais)
-            {
-                <tr>
-                    <td>@(item.NumeroGrupo is { } g ? $"Grupo {g} / " : "")@item.NumeroItemCompra</td>
-                    <td>@item.DescricaoResumida</td>
-                    <td>@item.SituacaoCompraItemNome</td>
-                    <td>@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
-                    <td>
-                        @if (item.TemResultado)
-                        {
-                            <text>@item.FornecedorNome — @DetailsModel.Moeda(item.ValorTotalResultado)</text>
-                        }
-                        else
-                        {
-                            <text>Sem resultado ainda</text>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+<div class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Itens e resultado oficial (Compras.gov.br)</h2>
+            <p class="cm-card-subtitle">
+                Coletado automaticamente da API pública de dados abertos (sem captcha, sem navegação) —
+                cobre itens e resultado final. Não inclui propostas de todos os participantes durante a
+                disputa nem mensagens — isso continua vindo só da extensão de navegador.
+            </p>
+        </div>
+    </div>
+    @if (Model.ItensOficiais.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "clipboard-data",
+            Title: "Nenhum item oficial sincronizado ainda"))" />
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table cm-table table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Descrição</th>
+                        <th>Situação</th>
+                        <th>Valor estimado</th>
+                        <th>Resultado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.ItensOficiais)
+                    {
+                        <tr>
+                            <td>@(item.NumeroGrupo is { } g ? $"Grupo {g} / " : "")@item.NumeroItemCompra</td>
+                            <td>@item.DescricaoResumida</td>
+                            <td>@item.SituacaoCompraItemNome</td>
+                            <td>@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
+                            <td>
+                                @if (item.TemResultado)
+                                {
+                                    <text>@item.FornecedorNome — @DetailsModel.Moeda(item.ValorTotalResultado)</text>
+                                }
+                                else
+                                {
+                                    <span class="cm-meta">Sem resultado ainda</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
 
-<h3>Histórico de sincronizações</h3>
-@if (Model.SyncRuns.Count == 0)
-{
-    <p>Nenhuma sincronização executada ainda.</p>
-}
-else
-{
-    <table class="table table-sm">
-        <thead>
-            <tr>
-                <th>Início</th>
-                <th>Status</th>
-                <th>Endpoints</th>
-                <th>Itens</th>
-                <th>Propostas</th>
-                <th>Mensagens novas</th>
-                <th>Informativos novos</th>
-                <th>Erro</th>
-            </tr>
-        </thead>
-        <tbody>
+<div class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Histórico de sincronizações</h2>
+        </div>
+    </div>
+    @if (Model.SyncRuns.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "clock-history",
+            Title: "Nenhuma sincronização registrada"))" />
+    }
+    else
+    {
+        <div class="cm-timeline">
             @foreach (var run in Model.SyncRuns)
             {
-                <tr>
-                    <td>@run.StartedAt.ToLocalTime().ToString("g")</td>
-                    <td>@run.Status</td>
-                    <td>@run.EndpointsCalled</td>
-                    <td>@run.ItemsFound</td>
-                    <td>@run.ProposalsFound</td>
-                    <td>@run.MessagesNew</td>
-                    <td>@run.InformativosNew</td>
-                    <td>@run.ErrorMessage</td>
-                </tr>
+                <div class="cm-timeline-item @(run.Status.ToString() == "Failed" ? "is-error" : "")">
+                    <div class="cm-timeline-date">@run.StartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @run.Status</div>
+                    <div class="cm-timeline-text">
+                        @run.EndpointsCalled endpoint(s) · @run.ItemsFound item(ns) · @run.ProposalsFound proposta(s) ·
+                        @run.MessagesNew mensagem(ns) nova(s) · @run.InformativosNew informativo(s) novo(s)
+                        @if (run.ErrorMessage is not null)
+                        {
+                            <div class="text-danger mt-1">@run.ErrorMessage</div>
+                        }
+                    </div>
+                </div>
             }
-        </tbody>
-    </table>
-}
+        </div>
+    }
+</div>

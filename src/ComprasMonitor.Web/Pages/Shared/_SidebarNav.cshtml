@@ -1,0 +1,20 @@
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    bool IsActive(string prefix) => currentPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+}
+<a class="cm-nav-link @(IsActive("/Processos") ? "active" : "")" asp-page="/Processos/Index">
+    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+    <span>Processos</span>
+</a>
+<a class="cm-nav-link @(IsActive("/Oportunidades") ? "active" : "")" asp-page="/Oportunidades/Index">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <span>Oportunidades PNCP</span>
+</a>
+<a class="cm-nav-link @(IsActive("/Empresa") ? "active" : "")" asp-page="/Empresa/Configuracoes">
+    <i class="bi bi-building" aria-hidden="true"></i>
+    <span>Empresa</span>
+</a>
+<a class="cm-nav-link @(IsActive("/Usuarios") ? "active" : "")" asp-page="/Usuarios/Index">
+    <i class="bi bi-people" aria-hidden="true"></i>
+    <span>Usuários</span>
+</a>

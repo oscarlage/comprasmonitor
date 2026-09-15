@@ -4,69 +4,103 @@
     ViewData["Title"] = "Chaves de API";
 }
 
-<h1>Chaves de API</h1>
-<p class="text-muted">
-    Usadas pela extensão de navegador para enviar os certames que você acompanha no
-    Compras.gov.br — sem automação, sem captcha, só o que a sua navegação normal já vê.
-</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Empresa</h1>
+        <p class="page-subtitle">
+            Chaves usadas pela extensão de navegador para enviar os certames que você acompanha
+            no Compras.gov.br — sem automação, sem captcha, só o que a sua navegação normal já vê.
+        </p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Configuracoes">Configurações</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="ChavesApi">Chaves de API</a></li>
+</ul>
 
 @if (Model.NovaChaveRaw is not null)
 {
     <div class="alert alert-warning">
+        <i class="bi bi-key me-1" aria-hidden="true"></i>
         <strong>Copie sua chave agora — ela não será mostrada de novo:</strong>
         <div class="input-group mt-2">
             <input type="text" class="form-control font-monospace" value="@Model.NovaChaveRaw" id="nova-chave" readonly />
-            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('nova-chave').value)">Copiar</button>
+            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('nova-chave').value)">
+                <i class="bi bi-clipboard" aria-hidden="true"></i> Copiar
+            </button>
         </div>
     </div>
 }
 
-<div class="row mb-4">
-    <div class="col-md-6">
-        <form method="post" asp-page-handler="Gerar">
-            <div asp-validation-summary="All" class="text-danger"></div>
-            <div class="form-group mb-3">
-                <label asp-for="Input.Name" class="form-label"></label>
-                <input asp-for="Input.Name" class="form-control" placeholder="Extensão - notebook do Fulano" />
-                <span asp-validation-for="Input.Name" class="text-danger"></span>
-            </div>
-            <button type="submit" class="btn btn-primary">Gerar nova chave</button>
-        </form>
-    </div>
+<div class="cm-card mb-4" style="max-width: 480px;">
+    <form method="post" asp-page-handler="Gerar">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="form-group mb-3">
+            <label asp-for="Input.Name" class="form-label"></label>
+            <input asp-for="Input.Name" class="form-control" placeholder="Extensão - notebook do Fulano" />
+            <span asp-validation-for="Input.Name" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Gerar nova chave</button>
+    </form>
 </div>
 
-<table class="table">
-    <thead>
-        <tr>
-            <th>Nome</th>
-            <th>Prefixo</th>
-            <th>Criada em</th>
-            <th>Último uso</th>
-            <th>Status</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var key in Model.Keys)
-        {
-            <tr class="@(key.IsActive ? "" : "text-muted")">
-                <td>@key.Name</td>
-                <td><code>@key.Prefix…</code></td>
-                <td>@key.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
-                <td>@(key.LastUsedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "nunca")</td>
-                <td>@(key.IsActive ? "Ativa" : $"Revogada em {key.RevokedAt!.Value.ToLocalTime():dd/MM/yyyy HH:mm}")</td>
-                <td>
-                    @if (key.IsActive)
+@if (Model.Keys.Count == 0)
+{
+    <div class="cm-card">
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "key",
+            Title: "Nenhuma chave gerada ainda"))" />
+    </div>
+}
+else
+{
+    <div class="cm-card p-0">
+        <div class="table-responsive">
+            <table class="table cm-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Prefixo</th>
+                        <th>Criada em</th>
+                        <th>Último uso</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var key in Model.Keys)
                     {
-                        <form method="post" asp-page-handler="Revogar" asp-route-id="@key.Id" onsubmit="return confirm('Revogar esta chave? A extensão que a usa vai parar de funcionar.')">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Revogar</button>
-                        </form>
+                        <tr class="@(key.IsActive ? "" : "text-muted")">
+                            <td>@key.Name</td>
+                            <td><code>@key.Prefix…</code></td>
+                            <td>@key.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(key.LastUsedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "nunca")</td>
+                            <td>
+                                @if (key.IsActive)
+                                {
+                                    <span class="cm-status status-success">Ativa</span>
+                                }
+                                else
+                                {
+                                    <span class="cm-status status-encerrado">Revogada em @key.RevokedAt!.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (key.IsActive)
+                                {
+                                    <form method="post" asp-page-handler="Revogar" asp-route-id="@key.Id" onsubmit="return confirm('Revogar esta chave? A extensão que a usa vai parar de funcionar.')">
+                                        <button type="submit" class="btn btn-sm btn-danger-soft">Revogar</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
                     }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

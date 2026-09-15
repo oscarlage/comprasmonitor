@@ -1,51 +1,75 @@
 @page
 @model ComprasMonitor.Web.Pages.Oportunidades.IndexModel
 @{ ViewData["Title"] = "Oportunidades PNCP"; }
-<h1>Oportunidades PNCP</h1>
-<p>Encontre contratações com recebimento de propostas aberto e adicione as de seu interesse ao monitoramento.</p>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Oportunidades PNCP</h1>
+        <p class="page-subtitle">Encontre contratações com recebimento de propostas aberto e adicione as de seu interesse ao monitoramento.</p>
+    </div>
+</div>
+
 <div asp-validation-summary="All" class="text-danger"></div>
-@if (Model.Erro is not null) { <div class="alert alert-warning" role="alert">@Model.Erro</div> }
-<form method="get" class="row g-3 mb-4">
-    <input type="hidden" name="Buscar" value="true" />
-    <div class="col-md-4"><label asp-for="Filtro.Termo" class="form-label">Palavras no objeto, órgão ou unidade</label><input asp-for="Filtro.Termo" class="form-control" maxlength="150" /></div>
-    <div class="col-md-2"><label asp-for="Filtro.Uf" class="form-label">UF</label><select asp-for="Filtro.Uf" class="form-select"><option value="">Todas</option>
-    @foreach (var uf in "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".Split(' ')) { <option value="@uf">@uf</option> }
-    </select></div>
-    <div class="col-md-3"><label asp-for="Filtro.Unidade" class="form-label">Código da unidade / UASG</label><input asp-for="Filtro.Unidade" class="form-control" maxlength="30" /></div>
-    <div class="col-md-3"><label asp-for="Filtro.Cnpj" class="form-label">CNPJ do órgão (opcional)</label><input asp-for="Filtro.Cnpj" class="form-control" maxlength="14" placeholder="14 dígitos" /></div>
-    <div class="col-md-4"><label asp-for="Filtro.Modalidade" class="form-label">Modalidade PNCP</label><select asp-for="Filtro.Modalidade" class="form-select">
-        <option value="">Todas</option><option value="6">Pregão eletrônico</option><option value="4">Concorrência eletrônica</option><option value="8">Dispensa de licitação</option><option value="9">Inexigibilidade</option><option value="7">Pregão presencial</option><option value="5">Concorrência presencial</option><option value="1">Leilão eletrônico</option><option value="2">Diálogo competitivo</option><option value="3">Concurso</option><option value="10">Manifestação de interesse</option><option value="11">Pré-qualificação</option><option value="12">Credenciamento</option><option value="13">Leilão presencial</option><option value="14">Inaplicabilidade</option>
-    </select></div>
-    <div class="col-md-4"><label asp-for="Filtro.DataInicial" class="form-label">Encerramento de propostas — início do período</label><input asp-for="Filtro.DataInicial" type="date" class="form-control" required /></div>
-    <div class="col-md-4"><label asp-for="Filtro.DataFinal" class="form-label">Encerramento de propostas — fim do período</label><input asp-for="Filtro.DataFinal" type="date" class="form-control" required /></div>
-    <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit">Buscar oportunidades</button></div>
-    <div class="col-12 text-muted">Selecione o período de encerramento das propostas. O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados.</div>
-</form>
+@if (Model.Erro is not null)
+{
+    <div class="alert alert-warning" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Model.Erro</div>
+}
+
+<div class="page-toolbar">
+    <form method="get" class="row g-3 w-100">
+        <input type="hidden" name="Buscar" value="true" />
+        <div class="col-md-4"><label asp-for="Filtro.Termo" class="form-label">Palavras no objeto, órgão ou unidade</label><input asp-for="Filtro.Termo" class="form-control" maxlength="150" /></div>
+        <div class="col-md-2"><label asp-for="Filtro.Uf" class="form-label">UF</label><select asp-for="Filtro.Uf" class="form-select"><option value="">Todas</option>
+        @foreach (var uf in "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".Split(' ')) { <option value="@uf">@uf</option> }
+        </select></div>
+        <div class="col-md-3"><label asp-for="Filtro.Unidade" class="form-label">Código da unidade / UASG</label><input asp-for="Filtro.Unidade" class="form-control" maxlength="30" /></div>
+        <div class="col-md-3"><label asp-for="Filtro.Cnpj" class="form-label">CNPJ do órgão (opcional)</label><input asp-for="Filtro.Cnpj" class="form-control" maxlength="14" placeholder="14 dígitos" /></div>
+        <div class="col-md-4"><label asp-for="Filtro.Modalidade" class="form-label">Modalidade PNCP</label><select asp-for="Filtro.Modalidade" class="form-select">
+            <option value="">Todas</option><option value="6">Pregão eletrônico</option><option value="4">Concorrência eletrônica</option><option value="8">Dispensa de licitação</option><option value="9">Inexigibilidade</option><option value="7">Pregão presencial</option><option value="5">Concorrência presencial</option><option value="1">Leilão eletrônico</option><option value="2">Diálogo competitivo</option><option value="3">Concurso</option><option value="10">Manifestação de interesse</option><option value="11">Pré-qualificação</option><option value="12">Credenciamento</option><option value="13">Leilão presencial</option><option value="14">Inaplicabilidade</option>
+        </select></div>
+        <div class="col-md-4"><label asp-for="Filtro.DataInicial" class="form-label">Encerramento de propostas — início do período</label><input asp-for="Filtro.DataInicial" type="date" class="form-control" required /></div>
+        <div class="col-md-4"><label asp-for="Filtro.DataFinal" class="form-label">Encerramento de propostas — fim do período</label><input asp-for="Filtro.DataFinal" type="date" class="form-control" required /></div>
+        <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Buscar oportunidades</button></div>
+        <div class="col-12 cm-meta">Selecione o período de encerramento das propostas. O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados.</div>
+    </form>
+</div>
+
 @if (Model.Resultado is { } resultado)
 {
-    <p>@resultado.TotalRegistros registro(s) no PNCP antes dos filtros da página. Página @Model.Filtro.Pagina de @Math.Max(1, resultado.TotalPaginas).</p>
-    @if (resultado.Data.Count == 0) { <div class="alert alert-info">Nenhuma oportunidade corresponde aos filtros nesta página.</div> }
+    <p class="cm-meta">@resultado.TotalRegistros registro(s) no PNCP antes dos filtros da página. Página @Model.Filtro.Pagina de @Math.Max(1, resultado.TotalPaginas).</p>
+    @if (resultado.Data.Count == 0)
+    {
+        <div class="cm-card">
+            <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+                Icon: "search",
+                Title: "Nenhuma oportunidade corresponde aos filtros nesta página"))" />
+        </div>
+    }
     @foreach (var item in resultado.Data)
     {
-        <article class="card mb-3"><div class="card-body">
-            <h2 class="h5">@item.OrgaoEntidade.RazaoSocial — @item.ModalidadeNome @item.NumeroCompra/@item.AnoCompra</h2>
+        <article class="cm-card mb-3">
+            <h2 class="cm-h3">@item.OrgaoEntidade.RazaoSocial — @item.ModalidadeNome @item.NumeroCompra/@item.AnoCompra</h2>
             <p>@item.ObjetoCompra</p>
-            <p class="text-muted">@item.UnidadeOrgao.NomeUnidade (@item.UnidadeOrgao.CodigoUnidade) · @item.UnidadeOrgao.MunicipioNome / @item.UnidadeOrgao.UfSigla<br />
+            <p class="cm-meta">@item.UnidadeOrgao.NomeUnidade (@item.UnidadeOrgao.CodigoUnidade) · @item.UnidadeOrgao.MunicipioNome / @item.UnidadeOrgao.UfSigla<br />
                 Abertura: @(item.DataAberturaProposta ?? "Não informada") · Encerramento: @(item.DataEncerramentoProposta ?? "Não informado")</p>
-            <a href="@item.PortalUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary">Ver no PNCP</a>
-            @if (Model.Cadastrados.TryGetValue(item.NumeroControlePNCP, out var processId))
-            { <a asp-page="/Processos/Details" asp-route-id="@processId" class="btn btn-outline-primary">Já adicionado — abrir processo</a> }
-            else
-            {
-                <form method="post" asp-page-handler="Adicionar" class="d-inline">
-                    <input type="hidden" name="pncpId" value="@item.NumeroControlePNCP" />
-                    <button type="submit" class="btn btn-primary">Adicionar ao monitoramento</button>
-                </form>
-            }
-        </div></article>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="@item.PortalUrl" target="_blank" rel="noopener noreferrer" class="btn btn-ghost"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver no PNCP</a>
+                @if (Model.Cadastrados.TryGetValue(item.NumeroControlePNCP, out var processId))
+                {
+                    <a asp-page="/Processos/Details" asp-route-id="@processId" class="btn btn-secondary"><i class="bi bi-check-lg" aria-hidden="true"></i> Já adicionado — abrir processo</a>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Adicionar" class="d-inline">
+                        <input type="hidden" name="pncpId" value="@item.NumeroControlePNCP" />
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar ao monitoramento</button>
+                    </form>
+                }
+            </div>
+        </article>
     }
-    <nav aria-label="Páginas PNCP">
-    @if (Model.Filtro.Pagina > 1) { <a asp-all-route-data="Model.PageRoute(Model.Filtro.Pagina - 1)" class="btn btn-outline-secondary">Anterior</a> }
-    @if (Model.Filtro.Pagina < resultado.TotalPaginas) { <a asp-all-route-data="Model.PageRoute(Model.Filtro.Pagina + 1)" class="btn btn-outline-secondary">Próxima</a> }
+    <nav aria-label="Páginas PNCP" class="d-flex gap-2">
+    @if (Model.Filtro.Pagina > 1) { <a asp-all-route-data="Model.PageRoute(Model.Filtro.Pagina - 1)" class="btn btn-ghost">Anterior</a> }
+    @if (Model.Filtro.Pagina < resultado.TotalPaginas) { <a asp-all-route-data="Model.PageRoute(Model.Filtro.Pagina + 1)" class="btn btn-ghost">Próxima</a> }
     </nav>
 }

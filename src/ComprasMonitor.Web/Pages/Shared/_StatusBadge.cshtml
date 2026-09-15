@@ -1,0 +1,14 @@
+@model ComprasMonitor.Domain.Entities.MonitoringStatus
+@{
+    var (cssClass, label) = Model switch
+    {
+        ComprasMonitor.Domain.Entities.MonitoringStatus.Interesse => ("status-interesse", "Interesse"),
+        ComprasMonitor.Domain.Entities.MonitoringStatus.Participando => ("status-participando", "Participando"),
+        ComprasMonitor.Domain.Entities.MonitoringStatus.Disputa => ("status-disputa", "Disputa"),
+        ComprasMonitor.Domain.Entities.MonitoringStatus.Julgamento => ("status-julgamento", "Julgamento"),
+        ComprasMonitor.Domain.Entities.MonitoringStatus.Recurso => ("status-recurso", "Recurso"),
+        ComprasMonitor.Domain.Entities.MonitoringStatus.Encerrado => ("status-encerrado", "Encerrado"),
+        _ => ("status-encerrado", Model.ToString()),
+    };
+}
+<span class="cm-status @cssClass">@label</span>

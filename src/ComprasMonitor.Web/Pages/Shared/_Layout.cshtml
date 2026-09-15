@@ -1,89 +1,75 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="pt-BR">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - ComprasMonitor.Web</title>
+    <title>@ViewData["Title"] - ComprasMonitor</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/ComprasMonitor.Web.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">ComprasMonitor.Web</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Privacy">Privacy</a>
-                        </li>
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-page="/Processos/Index">Processos</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-page="/Oportunidades/Index">Oportunidades PNCP</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-page="/Empresa/Configuracoes">Empresa</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-page="/Usuarios/Index">Usuários</a>
-                            </li>
-                        }
-                    </ul>
-                    <ul class="navbar-nav">
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item d-flex align-items-center me-3">
-                                <span class="text-muted">@User.Identity!.Name</span>
-                            </li>
-                            <li class="nav-item">
-                                <form method="post" asp-page="/Account/Logout">
-                                    <button type="submit" class="btn btn-link nav-link text-dark">Sair</button>
-                                </form>
-                            </li>
-                        }
-                        else
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-page="/Account/Login">Entrar</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-page="/Account/Signup">Criar conta</a>
-                            </li>
-                        }
-                    </ul>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <header class="cm-topbar">
+            <button type="button" class="cm-topbar-toggle d-none d-lg-inline-flex" id="cm-sidebar-toggle" aria-label="Recolher/expandir menu">
+                <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="cm-topbar-toggle d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#cm-sidebar-offcanvas" aria-controls="cm-sidebar-offcanvas" aria-label="Abrir menu">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <a class="cm-topbar-brand" asp-page="/Processos/Index">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                <span>ComprasMonitor</span>
+            </a>
+            <div class="cm-topbar-spacer"></div>
+            <div class="cm-topbar-user">
+                <span class="cm-user-name d-none d-sm-inline">@User.Identity!.Name</span>
+                <form method="post" asp-page="/Account/Logout">
+                    <button type="submit" class="btn btn-ghost btn-sm">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span class="d-none d-sm-inline">Sair</span>
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <div class="cm-body">
+            <nav class="cm-sidebar d-none d-lg-block" aria-label="Menu principal">
+                <partial name="_SidebarNav" />
+            </nav>
+
+            <div class="offcanvas offcanvas-start" tabindex="-1" id="cm-sidebar-offcanvas" aria-labelledby="cm-sidebar-offcanvas-label">
+                <div class="offcanvas-header">
+                    <h5 class="offcanvas-title" id="cm-sidebar-offcanvas-label">ComprasMonitor</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+                </div>
+                <div class="offcanvas-body">
+                    <partial name="_SidebarNav" />
                 </div>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+
+            <main class="cm-main" role="main">
+                @RenderBody()
+            </main>
+        </div>
+    }
+    else
+    {
+        <main role="main" class="d-flex align-items-center justify-content-center" style="min-height: 100vh; background: var(--cm-bg); padding: var(--cm-space-4);">
             @RenderBody()
         </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - ComprasMonitor.Web - <a asp-area="" asp-page="/Privacy">Privacy</a>
-        </div>
-    </footer>
+    }
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-
+    <script src="~/js/layout.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

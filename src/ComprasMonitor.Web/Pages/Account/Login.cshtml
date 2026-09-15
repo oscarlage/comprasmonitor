@@ -4,28 +4,29 @@
     ViewData["Title"] = "Entrar";
 }
 
-<h1>Entrar</h1>
-
-<div class="row">
-    <div class="col-md-6">
-        <form method="post">
-            <div asp-validation-summary="All" class="text-danger"></div>
-
-            <div class="form-group mb-3">
-                <label asp-for="Input.Email" class="form-label"></label>
-                <input asp-for="Input.Email" class="form-control" />
-                <span asp-validation-for="Input.Email" class="text-danger"></span>
-            </div>
-            <div class="form-group mb-3">
-                <label asp-for="Input.Password" class="form-label"></label>
-                <input asp-for="Input.Password" class="form-control" />
-                <span asp-validation-for="Input.Password" class="text-danger"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary">Entrar</button>
-            <a asp-page="/Account/Signup" class="btn btn-link">Criar conta</a>
-        </form>
+<div class="cm-card" style="width: 100%; max-width: 400px;">
+    <div class="text-center mb-4">
+        <i class="bi bi-shield-check" style="font-size: 32px; color: var(--cm-primary);" aria-hidden="true"></i>
+        <h1 class="cm-h2 mt-2 mb-0">ComprasMonitor</h1>
+        <p class="cm-meta">Entrar na sua conta</p>
     </div>
+    <form method="post">
+        <div asp-validation-summary="All" class="text-danger"></div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Input.Email" class="form-label"></label>
+            <input asp-for="Input.Email" class="form-control" />
+            <span asp-validation-for="Input.Email" class="text-danger"></span>
+        </div>
+        <div class="form-group mb-3">
+            <label asp-for="Input.Password" class="form-label"></label>
+            <input asp-for="Input.Password" class="form-control" />
+            <span asp-validation-for="Input.Password" class="text-danger"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 mb-2">Entrar</button>
+        <a asp-page="/Account/Signup" class="btn btn-ghost w-100">Criar conta</a>
+    </form>
 </div>
 
 @section Scripts {

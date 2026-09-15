@@ -4,45 +4,142 @@
     ViewData["Title"] = "Processos";
 }
 
-<h1>Processos</h1>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Processos</h1>
+        <p class="page-subtitle">Acompanhe os processos monitorados e suas atualizações.</p>
+    </div>
+    <div class="page-actions">
+        <a asp-page="/Oportunidades/Index" class="btn btn-secondary">
+            <i class="bi bi-search" aria-hidden="true"></i> Buscar no PNCP
+        </a>
+        <a asp-page="Create" class="btn btn-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Novo processo
+        </a>
+    </div>
+</div>
 
-<p>
-    <a asp-page="Create" class="btn btn-primary">Novo processo</a>
-    <a asp-page="/Oportunidades/Index" class="btn btn-outline-primary">Buscar no PNCP</a>
-</p>
+<div class="page-toolbar">
+    <div class="flex-grow-1" style="min-width: 220px;">
+        <input type="search" id="cm-filtro-texto" class="form-control form-control-sm" placeholder="Buscar por identificador, órgão ou título..." aria-label="Buscar processo">
+    </div>
+    <select id="cm-filtro-status" class="form-select form-select-sm" style="width: auto;" aria-label="Filtrar por status">
+        <option value="">Todos os status</option>
+        @foreach (var status in Enum.GetValues<ComprasMonitor.Domain.Entities.MonitoringStatus>())
+        {
+            <option value="@status">@status</option>
+        }
+    </select>
+    <select id="cm-filtro-origem" class="form-select form-select-sm" style="width: auto;" aria-label="Filtrar por origem">
+        <option value="">Todas as origens</option>
+        @foreach (var origem in Enum.GetValues<ComprasMonitor.Domain.Entities.ProcessOrigin>())
+        {
+            <option value="@origem">@origem</option>
+        }
+    </select>
+    <button type="button" id="cm-filtro-limpar" class="btn btn-ghost btn-sm">Limpar filtros</button>
+</div>
 
 @if (Model.Processos.Count == 0)
 {
-    <p>Nenhum processo cadastrado ainda.</p>
+    <div class="cm-card">
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "file-earmark-text",
+            Title: "Nenhum processo cadastrado ainda",
+            Description: "Cadastre manualmente ou busque oportunidades no PNCP para começar a monitorar.",
+            ActionText: "Novo processo",
+            ActionPage: "Create"))" />
+    </div>
 }
 else
 {
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th>Identificador</th>
-                <th>Órgão</th>
-                <th>Título</th>
-                <th>Origem</th>
-                <th>Status de monitoramento</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var processo in Model.Processos)
-            {
-                <tr>
-                    <td>@(processo.ComprasGovId ?? processo.PncpId)</td>
-                    <td>@processo.OrgaoNome</td>
-                    <td>@processo.Title</td>
-                    <td>@processo.Origin</td>
-                    <td>@processo.MonitoringStatus</td>
-                    <td>
-                        <a asp-page="Details" asp-route-id="@processo.Id">Detalhes</a> |
-                        <a asp-page="Delete" asp-route-id="@processo.Id" class="text-danger">Excluir</a>
-                    </td>
-                </tr>
+    <div class="cm-card p-0">
+        <div class="table-responsive">
+            <table class="table cm-table align-middle mb-0" id="cm-processos-tabela">
+                <thead>
+                    <tr>
+                        <th>Processo</th>
+                        <th>Órgão</th>
+                        <th>Origem</th>
+                        <th>Status</th>
+                        <th>Atualização</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var processo in Model.Processos)
+                    {
+                        var identificador = processo.ComprasGovId ?? processo.PncpId ?? "—";
+                        var titulo = processo.Title ?? (processo.ComprasGovId is not null
+                            ? $"Modalidade {processo.ModalidadeCodigo} · Nº {processo.Numero}/{processo.Ano}"
+                            : "Sem título");
+                        <tr class="cm-filtro-linha" data-texto="@($"{identificador} {processo.OrgaoNome} {titulo}".ToLowerInvariant())" data-status="@processo.MonitoringStatus" data-origem="@processo.Origin">
+                            <td>
+                                <a asp-page="Details" asp-route-id="@processo.Id" class="cm-row-link">
+                                    <div class="cm-id-strong">@titulo</div>
+                                    <div class="cm-id-muted">@identificador</div>
+                                </a>
+                            </td>
+                            <td>@(processo.OrgaoNome ?? "—")</td>
+                            <td>@processo.Origin</td>
+                            <td><partial name="_StatusBadge" model="@processo.MonitoringStatus" /></td>
+                            <td class="cm-meta">@(processo.LastSyncAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca sincronizado")</td>
+                            <td class="text-end">
+                                <div class="dropdown">
+                                    <button class="btn btn-icon btn-ghost" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Ações do processo">
+                                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" asp-page="Details" asp-route-id="@processo.Id"><i class="bi bi-eye me-2" aria-hidden="true"></i>Ver processo</a></li>
+                                        <li><a class="dropdown-item" asp-page="Edit" asp-route-id="@processo.Id"><i class="bi bi-pencil me-2" aria-hidden="true"></i>Editar</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-danger" asp-page="Delete" asp-route-id="@processo.Id"><i class="bi bi-trash me-2" aria-hidden="true"></i>Excluir</a></li>
+                                    </ul>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="cm-meta mt-2" id="cm-filtro-contagem"></p>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            "use strict";
+            const texto = document.getElementById("cm-filtro-texto");
+            const status = document.getElementById("cm-filtro-status");
+            const origem = document.getElementById("cm-filtro-origem");
+            const limpar = document.getElementById("cm-filtro-limpar");
+            const linhas = Array.from(document.querySelectorAll(".cm-filtro-linha"));
+            const contagem = document.getElementById("cm-filtro-contagem");
+
+            function aplicar() {
+                const t = texto.value.trim().toLowerCase();
+                const s = status.value;
+                const o = origem.value;
+                let visiveis = 0;
+                linhas.forEach((linha) => {
+                    const bate = (!t || linha.dataset.texto.includes(t))
+                        && (!s || linha.dataset.status === s)
+                        && (!o || linha.dataset.origem === o);
+                    linha.hidden = !bate;
+                    if (bate) visiveis++;
+                });
+                contagem.textContent = `${visiveis} de ${linhas.length} processo(s)`;
             }
-        </tbody>
-    </table>
+
+            texto?.addEventListener("input", aplicar);
+            status?.addEventListener("change", aplicar);
+            origem?.addEventListener("change", aplicar);
+            limpar?.addEventListener("click", () => {
+                texto.value = ""; status.value = ""; origem.value = "";
+                aplicar();
+            });
+            aplicar();
+        })();
+    </script>
 }

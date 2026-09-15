@@ -4,32 +4,37 @@
     ViewData["Title"] = "Configurações da empresa";
 }
 
-<h1>Configurações da empresa</h1>
-
-@if (Model.StatusMessage is not null)
-{
-    <div class="alert alert-success">@Model.StatusMessage</div>
-}
-
-<div class="row">
-    <div class="col-md-6">
-        <form method="post">
-            <div asp-validation-summary="All" class="text-danger"></div>
-
-            <div class="form-group mb-3">
-                <label asp-for="Input.Name" class="form-label"></label>
-                <input asp-for="Input.Name" class="form-control" />
-                <span asp-validation-for="Input.Name" class="text-danger"></span>
-            </div>
-            <div class="form-group mb-3">
-                <label asp-for="Input.Document" class="form-label"></label>
-                <input asp-for="Input.Document" class="form-control" placeholder="00.000.000/0000-00" />
-                <span asp-validation-for="Input.Document" class="text-danger"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary">Salvar</button>
-        </form>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Empresa</h1>
+        <p class="page-subtitle">Dados cadastrais da sua empresa.</p>
     </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link active" asp-page="Configuracoes">Configurações</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="ChavesApi">Chaves de API</a></li>
+</ul>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.StatusMessage, false))" />
+
+<div class="cm-card" style="max-width: 560px;">
+    <form method="post">
+        <div asp-validation-summary="All" class="text-danger"></div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Input.Name" class="form-label"></label>
+            <input asp-for="Input.Name" class="form-control" />
+            <span asp-validation-for="Input.Name" class="text-danger"></span>
+        </div>
+        <div class="form-group mb-3">
+            <label asp-for="Input.Document" class="form-label"></label>
+            <input asp-for="Input.Document" class="form-control" placeholder="00.000.000/0000-00" />
+            <span asp-validation-for="Input.Document" class="text-danger"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Salvar</button>
+    </form>
 </div>
 
 @section Scripts {

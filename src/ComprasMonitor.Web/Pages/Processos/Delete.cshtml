@@ -4,32 +4,47 @@
     ViewData["Title"] = "Excluir processo";
 }
 
-<h1>Excluir processo</h1>
-
-<div class="alert alert-danger">
-    <strong>Isso não pode ser desfeito.</strong> Todos os itens, participantes, propostas,
-    mensagens, informativos e histórico de sincronização desse processo serão apagados
-    permanentemente.
+<a asp-page="Details" asp-route-id="@Model.Processo.Id" class="page-breadcrumb"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar ao processo</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Excluir processo</h1>
+    </div>
 </div>
 
-<dl class="row">
-    <dt class="col-sm-3">Identificador Compras.gov</dt>
-    <dd class="col-sm-9">@(Model.Processo.ComprasGovId ?? Model.Processo.PncpId)</dd>
+<div class="cm-card" style="max-width: 640px;">
+    <div class="alert alert-danger d-flex gap-2 align-items-start">
+        <i class="bi bi-exclamation-triangle mt-1" aria-hidden="true"></i>
+        <div>
+            <strong>Isso não pode ser desfeito.</strong> Todos os itens, participantes, propostas,
+            mensagens, informativos e histórico de sincronização desse processo serão apagados
+            permanentemente.
+        </div>
+    </div>
 
-    <dt class="col-sm-3">Título</dt>
-    <dd class="col-sm-9">@Model.Processo.Title</dd>
+    <dl class="cm-field-grid mb-4">
+        <div>
+            <div class="cm-field-label">Identificador Compras.gov</div>
+            <div class="cm-field-value">@(Model.Processo.ComprasGovId ?? Model.Processo.PncpId)</div>
+        </div>
+        <div>
+            <div class="cm-field-label">Título</div>
+            <div class="cm-field-value">@Model.Processo.Title</div>
+        </div>
+        <div>
+            <div class="cm-field-label">Órgão</div>
+            <div class="cm-field-value">@Model.Processo.OrgaoNome</div>
+        </div>
+        <div>
+            <div class="cm-field-label">Será apagado</div>
+            <div class="cm-field-value">
+                @Model.ItensCount item(ns), @Model.PropostasCount proposta(s),
+                @Model.MensagensCount mensagem(ns), @Model.InformativosCount informativo(s)
+            </div>
+        </div>
+    </dl>
 
-    <dt class="col-sm-3">Órgão</dt>
-    <dd class="col-sm-9">@Model.Processo.OrgaoNome</dd>
-
-    <dt class="col-sm-3">Será apagado</dt>
-    <dd class="col-sm-9">
-        @Model.ItensCount item(ns), @Model.PropostasCount proposta(s),
-        @Model.MensagensCount mensagem(ns), @Model.InformativosCount informativo(s)
-    </dd>
-</dl>
-
-<form method="post">
-    <button type="submit" class="btn btn-danger">Excluir permanentemente</button>
-    <a asp-page="Details" asp-route-id="@Model.Processo.Id" class="btn btn-link">Cancelar</a>
-</form>
+    <form method="post" class="d-flex gap-2">
+        <button type="submit" class="btn btn-danger"><i class="bi bi-trash" aria-hidden="true"></i> Excluir permanentemente</button>
+        <a asp-page="Details" asp-route-id="@Model.Processo.Id" class="btn btn-ghost">Cancelar</a>
+    </form>
+</div>
