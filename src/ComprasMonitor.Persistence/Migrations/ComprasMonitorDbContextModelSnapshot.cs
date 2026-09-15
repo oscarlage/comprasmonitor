@@ -594,9 +594,6 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<bool>("Principal")
-                        .HasColumnType("boolean");
-
                     b.Property<Guid>("ProcessId")
                         .HasColumnType("uuid");
 
@@ -604,10 +601,6 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("ProcessId")
-                        .IsUnique()
-                        .HasFilter("\"Papel\" = 'Vendedor' AND \"Principal\" = TRUE");
 
                     b.HasIndex("UserId");
 
@@ -940,6 +933,10 @@ namespace ComprasMonitor.Persistence.Migrations
 
                     b.Property<int>("Role")
                         .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("Telefones")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.HasKey("Id");
 

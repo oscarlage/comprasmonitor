@@ -1,0 +1,164 @@
+# ComprasMonitor
+
+SaaS multi-tenant para monitorar certames públicos (Compras.gov.br / PNCP) e
+alertar as pessoas certas quando algo relevante acontece: convocações,
+mudanças de proposta, prazos.
+
+## Arquitetura
+
+```
+src/
+  ComprasMonitor.Domain        entidades, sem dependência de infraestrutura
+  ComprasMonitor.Persistence   EF Core + Npgsql, migrations, RLS
+  ComprasMonitor.Collector     coletor do Compras.gov via Playwright (PAUSADO — ver "Problemas conhecidos")
+  ComprasMonitor.Web           Razor Pages (ASP.NET Core), autenticação por cookie
+tests/
+  ComprasMonitor.UnitTests
+```
+
+Multi-tenant por `CompanyId`, com duas camadas de defesa:
+
+1. **Query filter do EF Core** (`ComprasMonitorDbContext`) — todo `DbSet` de
+   dado de empresa é filtrado por `ICurrentCompanyAccessor.CompanyId`, que só
+   é implementado lendo o claim do cookie autenticado (nunca de parâmetro de
+   requisição). Esta é a defesa que **está realmente ativa hoje**.
+2. **Row-level security no Postgres** (migração `AddRowLevelSecurity` e as
+   subsequentes) — pensada como defesa em profundidade, mas hoje **inativa**
+   porque a connection string usa um usuário com privilégio de superusuário
+   (ver "Problemas conhecidos").
+
+## Rodando localmente
+
+Pré-requisitos: .NET 10 SDK, acesso a um Postgres 17 (local ou remoto).
+
+```bash
+# 1. Configurar a connection string (nunca commitar isso em appsettings.json)
+cd src/ComprasMonitor.Web
+dotnet user-secrets set "ConnectionStrings:ComprasMonitor" "Host=...;Port=...;Database=comprasmonitor;Username=...;Password=..."
+
+# 2. Aplicar as migrations
+cd ../..
+dotnet ef database update \
+  --project src/ComprasMonitor.Persistence \
+  --startup-project src/ComprasMonitor.Persistence \
+  --connection "<mesma connection string>"
+
+# 3. Rodar
+cd src/ComprasMonitor.Web
+dotnet run
+```
+
+`docker-compose.yml` na raiz sobe um Postgres local para desenvolvimento —
+alternativa a apontar para um Postgres remoto via túnel SSH.
+
+### Ambiente de desenvolvimento atual
+
+Neste momento o Postgres de desenvolvimento roda num container isolado no
+VPS `2.25.142.79` (nome `comprasmonitor-postgres`, porta 5435, bind em
+`127.0.0.1`), acessado via túnel SSH (`ssh -f -N -L 15435:127.0.0.1:5435 vps`)
+porque a máquina de desenvolvimento local não suporta rodar Docker Desktop.
+
+## Módulos entregues
+
+### Autenticação (cookie-based)
+- `Pages/Account`: signup público (cria `Company` + usuário `Admin`), login,
+  logout.
+- `AuthenticatedCurrentCompanyAccessor` lê o `company_id` de um claim no
+  cookie assinado.
+- Senhas com `Microsoft.AspNetCore.Identity.PasswordHasher<User>`.
+
+### Empresa
+- `Pages/Empresa/Configuracoes`: edição de nome e CNPJ da empresa logada.
+
+### Processos
+- `Pages/Processos`: listagem, cadastro manual (calcula o identificador
+  Compras.gov de 17 dígitos — `ComprasGovIdentifier`), detalhes (itens/
+  participantes, hoje só populados via sincronização futura) e edição de
+  status de monitoramento.
+
+### Coletor do Compras.gov — **PAUSADO**
+- `ComprasMonitor.Collector`: cliente Playwright + parsers + orquestrador de
+  sincronização (`ComprasGovSyncService`), prontos mas não operacionais em
+  produção. Ver "Problemas conhecidos" abaixo — **não tentar reativar sem
+  entender o bloqueio de captcha primeiro**.
+
+### Alertas e responsáveis — **schema pronto, motor de eventos pendente**
+Módulo para notificar (Telegram/e-mail/WhatsApp) as pessoas certas quando
+algo relevante acontece num certame monitorado. Especificação completa
+mantida fora do controle de versão pelo autor original; resumo do que existe
+no código:
+
+- `ProcessAssignment`: um processo pode ter **múltiplos responsáveis**
+  (papel: vendedor/gerente/observador). Só é elegível um usuário já
+  cadastrado no sistema com e-mail e ao menos um telefone (`User.Telefones`)
+  — checagem feita na tela de atribuição (ainda não construída), não no
+  banco.
+- `NotificationChannel`: canais de notificação por usuário (Telegram/e-mail/
+  WhatsApp), com janela de silêncio opcional.
+- `AlertRule`: catálogo de eventos por empresa (`DefaultAlertRules.Catalog`
+  semeia o padrão em toda empresa nova, via signup ou migration).
+- `Alert` / `AlertDelivery`: o alerta em si e cada tentativa de entrega, com
+  `DedupKey` (evita re-notificar o mesmo evento a cada sincronização) e
+  token de reconhecimento único.
+
+**Ainda não implementado:** motor de eventos (avaliação do delta após cada
+sincronização), entrega efetiva pelos canais, endpoint de reconhecimento
+(`GET /ack/{token}`), escalonamento, extrator de prazo, interface de
+atribuição de responsável/canais/regras. "Gerente" (destinatário padrão de
+alertas críticos quando o processo não tem vendedor atribuído) está mapeado
+para `UserRole.Admin` — não existe um papel de "gerente" separado no sistema
+hoje; revisar essa decisão se o modelo de permissões mudar.
+
+## Problemas conhecidos
+
+### 1. Coletor automatizado bloqueado por hCaptcha (14/09/2026)
+
+O Compras.gov apresenta um desafio hCaptcha **interativo** (puzzle de
+imagens) para qualquer automação via Playwright/Chromium — testado em duas
+redes completamente diferentes (estação de desenvolvimento e o VPS) e em
+dois modos de renderização (headless e não-headless via Xvfb, Chromium
+real). Em todos os casos a SPA trava no captcha antes de chamar qualquer
+endpoint de itens/propostas/chat; uma chamada `fetch()` manual sem captcha
+válido retorna `204 No Content` vazio.
+
+Não é reputação de IP nem headless vs. headed. Resolver isso exigiria
+técnicas de evasão de fingerprint de automação (esconder
+`navigator.webdriver`, forks "stealth" do Chromium, etc.), o que este
+projeto optou por **não fazer** — seria contornar deliberadamente um
+controle anti-abuso do portal.
+
+Detalhes completos, incluindo o histórico dos testes, em
+`COMPRASGOV_API_MAPEADA.md` (ver adendo no topo do arquivo) e no código de
+`ComprasMonitor.Collector/ComprasGovClient.cs`.
+
+**Decisão:** coletor pausado. Cadastro de processos continua manual pela
+interface. Alternativas a avaliar no futuro: API oficial com credencial,
+acordo com o órgão, ou uso do PNCP (API oficial, sem captcha, mas sem
+chat/mensagens/propostas em tempo real) como fonte complementar de
+descoberta/cadastro.
+
+### 2. Row-level security dormente
+
+A connection string usada pela aplicação conecta como o usuário
+`comprasmonitor`, que é o `POSTGRES_USER` do container — e por padrão essa
+role recebe privilégio de superusuário na imagem oficial do Postgres.
+Superusuário **sempre ignora RLS**, mesmo com `FORCE ROW LEVEL SECURITY`.
+Ou seja: as políticas de RLS criadas nas migrações existem no banco, mas não
+estão sendo de fato aplicadas — o isolamento entre empresas hoje depende
+inteiramente do query filter do EF Core (camada de aplicação).
+
+Não corrigido ainda (fora do escopo das mudanças em que foi encontrado).
+Para corrigir: criar uma role de aplicação sem `SUPERUSER`, com apenas os
+grants necessários nas tabelas, e trocar a connection string para usá-la —
+sem mexer no usuário `POSTGRES_USER` original (que o container usa para
+inicialização).
+
+## Testes
+
+```bash
+dotnet build
+dotnet test
+```
+
+1 teste de exemplo existe hoje (`ComprasMonitor.UnitTests`); a suíte cresce
+junto com as próximas entregas.

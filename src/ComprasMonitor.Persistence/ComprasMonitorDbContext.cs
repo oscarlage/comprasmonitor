@@ -143,11 +143,9 @@ public sealed class ComprasMonitorDbContext(
 
         modelBuilder.Entity<ProcessAssignment>(b =>
         {
+            // Um processo pode ter vários responsáveis; um usuário não é atribuído
+            // duas vezes ao mesmo processo.
             b.HasIndex(x => new { x.ProcessId, x.UserId }).IsUnique();
-            // Um único vendedor principal por processo (ver seção 1 do módulo de alertas).
-            b.HasIndex(x => x.ProcessId)
-                .IsUnique()
-                .HasFilter("\"Papel\" = 'Vendedor' AND \"Principal\" = TRUE");
             b.HasIndex(x => x.UserId);
             b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);

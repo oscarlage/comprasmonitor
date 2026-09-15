@@ -8,9 +8,10 @@ public enum AssignmentRole
 }
 
 /// <summary>
-/// Quem responde por um processo. Um processo tem no máximo um vendedor "principal"
-/// (ver índice filtrado em ComprasMonitorDbContext) — é para quem vai o alerta crítico
-/// antes de qualquer escalonamento.
+/// Quem responde por um processo. Um processo pode ter mais de um responsável
+/// (vários vendedores, por exemplo) — todos recebem o alerta conforme o papel. Só é
+/// elegível um usuário já cadastrado no sistema com e-mail e ao menos um telefone
+/// (ver User.Telefones); essa checagem é feita na tela de atribuição, não no banco.
 /// </summary>
 public sealed class ProcessAssignment
 {
@@ -22,7 +23,6 @@ public sealed class ProcessAssignment
     public User? User { get; set; }
 
     public AssignmentRole Papel { get; set; }
-    public bool Principal { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }
