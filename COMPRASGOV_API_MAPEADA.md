@@ -34,6 +34,47 @@ Front-end observado: `x-version-number: 6.4.0`
 > discussão na sessão de 14/09/2026 para o histórico completo dos
 > testes. Cadastro de processos continua manual pela interface até lá.
 
+> **ADENDO 2 — 15/09/2026 — Estudo de entrada assistida (humano resolve o
+> captcha) e duas correções ao mapeamento.**
+>
+> Protocolo: operador humano abre um Chromium não-headless (na própria
+> tela, sem nenhum ajuste de fingerprint/stealth), resolve login gov.br e
+> hCaptcha manualmente, na janela visível. Objetivo: separar "o portal
+> barra automação" de "o portal barra automação sem humano na entrada".
+> Sessão interrompida antes de completar (o operador fechou a janela
+> depois da fase de entrada, antes das fases de navegação automatizada),
+> mas os logs de rede capturados até ali já revelam duas correções
+> importantes ao Adendo 1 e à seção 4.1 abaixo:
+>
+> 1. **O endpoint real da listagem de itens não tem o sufixo `/itens`.**
+>    A chamada que a própria SPA disparou, com um token de captcha
+>    legitimamente emitido após o humano resolver o desafio, foi:
+>    ```
+>    GET /comprasnet-fase-externa/public/v1/compras/{comprasgov_id}?captcha={token}
+>    ```
+>    não `.../compras/{comprasgov_id}/itens` como a seção 4.1 supunha
+>    (marcada como HIPÓTESE desde a v1.0). `ComprasGovClient.GetItensAsync`
+>    precisa ser corrigido para este path antes de qualquer nova tentativa.
+>
+> 2. **O `204 No Content` observado no Adendo 1 provavelmente não era
+>    rejeição de captcha — era "certame não encontrado".** A amostra usada
+>    nos testes do Adendo 1 (`45043205900412025`, amostra B deste
+>    documento) parece ter expirado/saído do ar: mesmo com captcha válido
+>    e endpoint corrigido, a mesma chamada retornou `204`, e a própria UI
+>    mostrou "Compra não encontrada" para esse ID. Isso **não invalida** a
+>    conclusão central do Adendo 1 (automação sem humano dispara desafio
+>    interativo) — mas significa que os testes anteriores não chegaram a
+>    provar que um token válido falha contra um certame que exista de
+>    verdade. Isso ficou pendente.
+>
+> **Em aberto, a continuar quando o operador puder terminar o protocolo
+> completo (ver sessão de 15/09/2026 para o roteiro C0–C6 proposto):**
+> se, depois da entrada assistida, a mesma sessão/contexto aceita
+> chamadas automatizadas subsequentes sem novo desafio (isso é o que
+> viabilizaria um modo "coleta com sessão de operador" em vez de
+> totalmente autônomo) — testar com um `comprasgov_id` **confirmadamente
+> ativo**, não uma amostra antiga.
+
 ---
 
 ## 0. AMOSTRAS QUE SUSTENTAM ESTE DOCUMENTO
