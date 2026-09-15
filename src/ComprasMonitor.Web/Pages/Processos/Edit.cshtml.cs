@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,7 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
     public InputModel Input { get; set; } = new();
 
     public Guid Id { get; set; }
+    public string? ComprasGovId { get; set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id)
     {
@@ -21,8 +23,13 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
             return NotFound();
 
         Id = processo.Id;
+        ComprasGovId = processo.ComprasGovId;
         Input = new InputModel
         {
+            Uasg = processo.Uasg,
+            ModalidadeCodigo = processo.ModalidadeCodigo,
+            Numero = processo.Numero,
+            Ano = processo.Ano,
             Title = processo.Title,
             Object = processo.Object,
             OrgaoNome = processo.OrgaoNome,
@@ -39,10 +46,34 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
             return NotFound();
 
         Id = id;
+        ComprasGovId = processo.ComprasGovId;
 
         if (!ModelState.IsValid)
             return Page();
 
+        string comprasGovId;
+        try
+        {
+            comprasGovId = ComprasGovIdentifier.Build(Input.Uasg, Input.ModalidadeCodigo, Input.Numero, Input.Ano);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return Page();
+        }
+
+        var duplicado = await db.Processes.AnyAsync(p => p.ComprasGovId == comprasGovId && p.Id != id);
+        if (duplicado)
+        {
+            ModelState.AddModelError(string.Empty, "Já existe outro processo cadastrado com esse identificador.");
+            return Page();
+        }
+
+        processo.Uasg = Input.Uasg;
+        processo.ModalidadeCodigo = Input.ModalidadeCodigo;
+        processo.Numero = Input.Numero;
+        processo.Ano = Input.Ano;
+        processo.ComprasGovId = comprasGovId;
         processo.Title = Input.Title;
         processo.Object = Input.Object;
         processo.OrgaoNome = Input.OrgaoNome;
@@ -56,6 +87,23 @@ public class EditModel(ComprasMonitorDbContext db) : PageModel
 
     public sealed class InputModel
     {
+        [Required]
+        [Range(0, 999_999, ErrorMessage = "UASG deve ter até 6 dígitos.")]
+        public int Uasg { get; set; }
+
+        [Required]
+        [Range(0, 99, ErrorMessage = "Modalidade deve ter até 2 dígitos.")]
+        [Display(Name = "Código da modalidade")]
+        public int ModalidadeCodigo { get; set; }
+
+        [Required]
+        [Range(0, 99_999, ErrorMessage = "Número deve ter até 5 dígitos.")]
+        public int Numero { get; set; }
+
+        [Required]
+        [Range(2000, 9999, ErrorMessage = "Ano inválido.")]
+        public int Ano { get; set; }
+
         [Display(Name = "Título")]
         public string? Title { get; set; }
 

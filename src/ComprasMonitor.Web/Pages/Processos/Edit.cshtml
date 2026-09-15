@@ -11,6 +11,32 @@
         <form method="post">
             <div asp-validation-summary="All" class="text-danger"></div>
 
+            <div class="row">
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.Uasg" class="form-label"></label>
+                    <input asp-for="Input.Uasg" class="form-control" />
+                    <span asp-validation-for="Input.Uasg" class="text-danger"></span>
+                </div>
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.ModalidadeCodigo" class="form-label"></label>
+                    <input asp-for="Input.ModalidadeCodigo" class="form-control" />
+                    <span asp-validation-for="Input.ModalidadeCodigo" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.Numero" class="form-label"></label>
+                    <input asp-for="Input.Numero" class="form-control" />
+                    <span asp-validation-for="Input.Numero" class="text-danger"></span>
+                </div>
+                <div class="form-group mb-3 col-6">
+                    <label asp-for="Input.Ano" class="form-label"></label>
+                    <input asp-for="Input.Ano" class="form-control" />
+                    <span asp-validation-for="Input.Ano" class="text-danger"></span>
+                </div>
+            </div>
+            <p class="text-muted">Identificador Compras.gov atual: <code>@Model.ComprasGovId</code></p>
+
             <div class="form-group mb-3">
                 <label asp-for="Input.OrgaoNome" class="form-label"></label>
                 <input asp-for="Input.OrgaoNome" class="form-control" />
