@@ -54,6 +54,29 @@ public sealed class ComprasGovClient : IAsyncDisposable
     }
 
     /// <summary>
+    /// Cria o cliente em modo assistido: navegador NÃO headless e visível, para que um
+    /// operador humano resolva login/hCaptcha manualmente na janela antes de qualquer
+    /// chamada automatizada (ver Adendo 2 de COMPRASGOV_API_MAPEADA.md). O cliente só é
+    /// devolvido depois que <paramref name="aguardarOperador"/> retornar — cabe ao chamador
+    /// decidir como o operador sinaliza "terminei" (ex.: Enter no console). Uso exclusivo
+    /// para o estudo manual do Adendo 2; o coletor automatizado (<see cref="CreateAsync"/>)
+    /// continua pausado e não deve ganhar este modo.
+    /// </summary>
+    public static async Task<ComprasGovClient> CreateAssistedAsync(string comprasGovId, Func<Task> aguardarOperador)
+    {
+        var playwright = await Playwright.CreateAsync();
+        var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = false });
+        var page = await browser.NewPageAsync();
+
+        var publicPageUrl = $"{BaseUrl}/comprasnet-web/public/compras/acompanhamento-compra?compra={comprasGovId}";
+        await page.GotoAsync(publicPageUrl, new PageGotoOptions { WaitUntil = WaitUntilState.Load, Timeout = 60_000 });
+
+        await aguardarOperador();
+
+        return new ComprasGovClient(playwright, browser, page);
+    }
+
+    /// <summary>
     /// GET /comprasnet-fase-externa/public/v1/compras/{comprasGovId} — sem sufixo /itens
     /// (corrigido conforme Adendo 2 de COMPRASGOV_API_MAPEADA.md: a SPA real não usa esse
     /// sufixo, apesar da hipótese original da seção 4.1).

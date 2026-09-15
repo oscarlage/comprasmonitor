@@ -35,3 +35,6 @@ Thumbs.db
 
 ## Logs
 *.log
+
+## Estudo de entrada assistida (tools/EntradaAssistida) — pode conter dados reais de certame
+entrada-assistida-*.json
