@@ -156,6 +156,9 @@ public static class ComprasGovIngestEndpoint
                             if (root.TryGetProperty("modoDisputa", out var modo)) process.ModoDisputa = modo.GetString();
                             if (root.TryGetProperty("criterioJulgamento", out var criterio)) process.CriterioJulgamento = criterio.GetString();
                             kind = "Compra";
+                            await ComprasGovIngestion.RecordApiRequestAsync(
+                                db, process.Id, "comprasnet-fase-externa", "compra", ApiRequestSource.Extensao,
+                                captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                             break;
                         }
                     }

@@ -89,4 +89,27 @@ public class IngestEndpointTests
         Assert.True(validoResultado.Processado);
         Assert.Single(await f.Db.Informativos.ToListAsync());
     }
+
+    /// <summary>
+    /// A raiz da compra (endpoint "itens" sem parâmetro de item, reclassificada como "Compra"
+    /// quando o corpo tem numeroUasg) precisa ficar auditada em ApiRequests igual às demais —
+    /// era a única sem registro, dificultando depurar o que o portal realmente devolve ali.
+    /// </summary>
+    [Fact]
+    public async Task CompraRoot_IsRecordedInApiRequests()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var raiz = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}",
+            """{"numeroUasg":155009,"nomeUasg":"HOSPITAL X","objeto":"Objeto teste","modoDisputa":"A","criterioJulgamento":"1"}""");
+
+        var result = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [raiz]), default));
+
+        Assert.Equal("Compra", Assert.Single(result.Value!.Resultados).ClassificadoComo);
+        var registrado = Assert.Single(await f.Db.ApiRequests.ToListAsync());
+        Assert.Equal("compra", registrado.Endpoint);
+        Assert.Contains("HOSPITAL X", registrado.ResponseBody);
+        Assert.Equal("HOSPITAL X", (await f.Db.Processes.SingleAsync()).OrgaoNome);
+    }
 }
