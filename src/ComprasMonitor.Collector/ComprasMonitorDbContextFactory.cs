@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Collector;
 
-internal static class ComprasMonitorDbContextFactory
+public static class ComprasMonitorDbContextFactory
 {
     public static ComprasMonitorDbContext Create(string connectionString, Guid companyId)
     {

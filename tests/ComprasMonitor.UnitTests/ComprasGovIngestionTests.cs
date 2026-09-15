@@ -1,0 +1,256 @@
+using ComprasMonitor.Collector;
+using ComprasMonitor.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.UnitTests;
+
+public class ComprasGovIngestionTests
+{
+    private static string ReadFixture(string name) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+
+    private static async Task<Guid> SeedProcessAsync(ComprasMonitor.Persistence.ComprasMonitorDbContext db, Guid companyId)
+    {
+        var processId = Guid.NewGuid();
+
+        db.Companies.Add(new Company
+        {
+            Id = companyId,
+            Name = "Empresa Teste",
+            Document = Guid.NewGuid().ToString("N")[..14],
+        });
+
+        db.Processes.Add(new Process
+        {
+            Id = processId,
+            CompanyId = companyId,
+            Uasg = 927919,
+            ModalidadeCodigo = 5,
+            Numero = 19,
+            Ano = 2026,
+            ComprasGovId = "92791905000192026",
+        });
+        await db.SaveChangesAsync();
+
+        return processId;
+    }
+
+    [Fact]
+    public async Task IngestItensAsync_CreatesGroupsAndItemsWithParentLinking()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var companyId = factory.CompanyId;
+        var processId = await SeedProcessAsync(factory.Db, companyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var body = ReadFixture("itens_grupos_e_avulso.json");
+        var results = await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, body);
+
+        Assert.Equal(6, results.Count); // 2 grupos + 3 itens "S" (2 no G1, 1 no G2) + 1 item avulso
+        Assert.All(results, r => Assert.True(r.IsNew));
+
+        var g1 = await factory.Db.ProcessItems.FirstAsync(x => x.Identificador == "G1");
+        var item1 = await factory.Db.ProcessItems.FirstAsync(x => x.Numero == 1);
+        var item2 = await factory.Db.ProcessItems.FirstAsync(x => x.Numero == 2);
+        var avulso = await factory.Db.ProcessItems.FirstAsync(x => x.Numero == 19);
+
+        Assert.Equal(g1.Id, item1.ParentItemId);
+        Assert.Equal(g1.Id, item2.ParentItemId);
+        Assert.Null(avulso.ParentItemId);
+        Assert.Equal("G", g1.Tipo);
+        Assert.Equal("S", item1.Tipo);
+        Assert.Equal("I", avulso.Tipo);
+    }
+
+    [Fact]
+    public async Task IngestItensAsync_IsIdempotent_OnSecondCallWithSameBody()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var body = ReadFixture("itens_grupos_e_avulso.json");
+        await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, body);
+        var totalAfterFirst = await factory.Db.ProcessItems.CountAsync();
+
+        var second = await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, body);
+        var totalAfterSecond = await factory.Db.ProcessItems.CountAsync();
+
+        Assert.Equal(totalAfterFirst, totalAfterSecond);
+        Assert.All(second, r => Assert.False(r.IsNew));
+    }
+
+    [Fact]
+    public async Task IngestDetalhamentoAsync_ReturnsNull_WhenItemNotYetKnown()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var result = await ComprasGovIngestion.IngestDetalhamentoAsync(factory.Db, processId, 1, ReadFixture("detalhamento_item.json"));
+
+        Assert.Null(result);
+        Assert.Equal(0, await factory.Db.ProcessItems.CountAsync());
+    }
+
+    [Fact]
+    public async Task IngestDetalhamentoAsync_MergesOntoKnownItem_PreservesParentLink()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, ReadFixture("itens_grupos_e_avulso.json"));
+        var g1Id = (await factory.Db.ProcessItems.FirstAsync(x => x.Identificador == "G1")).Id;
+
+        var itemId = await ComprasGovIngestion.IngestDetalhamentoAsync(factory.Db, processId, 1, ReadFixture("detalhamento_item.json"));
+
+        Assert.NotNull(itemId);
+        var item = await factory.Db.ProcessItems.FirstAsync(x => x.Id == itemId);
+        Assert.Equal("RESMA", item.UnidadeFornecimento);
+        Assert.Equal(g1Id, item.ParentItemId); // não pode zerar o vínculo com o grupo ao mesclar detalhamento
+    }
+
+    [Fact]
+    public async Task IngestPropostasAsync_UpsertsParticipantsAndProposals_WithAllSituacoes()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, ReadFixture("itens_grupos_e_avulso.json"));
+
+        var result = await ComprasGovIngestion.IngestPropostasAsync(
+            factory.Db, processId, 1, ReadFixture("propostas_classificada_desclassificada_vencedora.json"));
+
+        Assert.Equal(3, result.NewCount);
+        Assert.Equal(3, await factory.Db.Participants.CountAsync());
+        Assert.Equal(3, await factory.Db.Proposals.CountAsync());
+
+        var vencedora = await factory.Db.Proposals.FirstAsync(p => p.Classificacao == 1);
+        Assert.Equal("6", vencedora.Situacao);
+
+        var desclassificadas = await factory.Db.Proposals.CountAsync(p => p.MotivoDesclassificacao != null);
+        Assert.Equal(2, desclassificadas);
+    }
+
+    [Fact]
+    public async Task IngestPropostasAsync_ReturnsZero_WhenItemNotYetKnown()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var result = await ComprasGovIngestion.IngestPropostasAsync(
+            factory.Db, processId, 1, ReadFixture("propostas_classificada_desclassificada_vencedora.json"));
+
+        Assert.Equal(0, result.NewCount);
+        Assert.Equal(0, await factory.Db.Proposals.CountAsync());
+    }
+
+    [Fact]
+    public async Task IngestChatPageAsync_DedupsByChaveMensagemOrigem_PreservesUnknownCategoria()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var companyId = factory.CompanyId;
+        var processId = await SeedProcessAsync(factory.Db, companyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var body = ReadFixture("chat_page0.json");
+
+        var first = await ComprasGovIngestion.IngestChatPageAsync(factory.Db, companyId, processId, body);
+        Assert.Equal(2, first.NewCount);
+        Assert.False(first.PageEmpty);
+
+        var second = await ComprasGovIngestion.IngestChatPageAsync(factory.Db, companyId, processId, body);
+        Assert.Equal(0, second.NewCount);
+        Assert.True(second.ReachedKnownMessage);
+
+        Assert.Equal(2, await factory.Db.Messages.CountAsync());
+        var categoriaDesconhecida = await factory.Db.Messages.FirstAsync(m => m.Categoria == "99");
+        Assert.NotNull(categoriaDesconhecida); // raw preservado mesmo sem tradução conhecida
+    }
+
+    [Fact]
+    public async Task IngestChatPageAsync_EmptyPage_SignalsPageEmpty()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var companyId = factory.CompanyId;
+        var processId = await SeedProcessAsync(factory.Db, companyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var result = await ComprasGovIngestion.IngestChatPageAsync(factory.Db, companyId, processId, """{ "content": [] }""");
+
+        Assert.Equal(0, result.NewCount);
+        Assert.True(result.PageEmpty);
+    }
+
+    [Fact]
+    public async Task IngestInformativosAsync_DedupsByContentHash()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var body = ReadFixture("informativos.json");
+
+        var first = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, body);
+        Assert.Equal(2, first);
+
+        var second = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, body);
+        Assert.Equal(0, second);
+
+        Assert.Equal(2, await factory.Db.Informativos.CountAsync());
+    }
+
+    [Fact]
+    public async Task RecordApiRequestAsync_NeverPersistsRawUrlOrCaptchaToken()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        await ComprasGovIngestion.RecordApiRequestAsync(
+            factory.Db, processId, "comprasnet-fase-externa", "itens", ApiRequestSource.Extensao,
+            200, "{}", null, null, 0);
+
+        var row = await factory.Db.ApiRequests.FirstAsync();
+        Assert.Equal(ApiRequestSource.Extensao, row.Source);
+        Assert.DoesNotContain("captcha", row.Endpoint, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(row.ResponseHeadersJson);
+    }
+
+    [Theory]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026?captcha=xyz", "Itens")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/itens/1/detalhamento?captcha=xyz", "Detalhamento")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/itens/-1/propostas?ordenacao-propostas=V&captcha=xyz", "Propostas")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/informativos?captcha=xyz", "Informativos")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-mensagem/v2/chat/92791905000192026?size=10&page=0", "ChatPage")]
+    public void ClassifyUrl_MatchesEachKnownPattern(string url, string expectedKind)
+    {
+        var result = ComprasGovIngestion.ClassifyUrl(url);
+
+        Assert.NotNull(result);
+        Assert.Equal(expectedKind, result!.Value.Kind);
+    }
+
+    [Fact]
+    public void ClassifyUrl_PrefersSpecificItensSubpathsOverBareItens()
+    {
+        var detalhamento = ComprasGovIngestion.ClassifyUrl(
+            "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/1/itens/1/detalhamento");
+        var propostas = ComprasGovIngestion.ClassifyUrl(
+            "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/1/itens/1/propostas");
+
+        Assert.Equal("Detalhamento", detalhamento!.Value.Kind);
+        Assert.Equal("Propostas", propostas!.Value.Kind);
+    }
+
+    [Fact]
+    public void ClassifyUrl_ReturnsNull_ForUnrelatedUrl()
+    {
+        var result = ComprasGovIngestion.ClassifyUrl("https://cnetmobile.estaleiro.serpro.gov.br/analytics/track?event=pageview");
+
+        Assert.Null(result);
+    }
+}

@@ -1,6 +1,17 @@
 namespace ComprasMonitor.Domain.Entities;
 
 /// <summary>
+/// De onde veio a captura: o coletor automatizado (Playwright, pausado — ver
+/// COMPRASGOV_API_MAPEADA.md) ou a extensão de navegador (observação passiva no
+/// navegador comum do usuário).
+/// </summary>
+public enum ApiRequestSource
+{
+    Collector,
+    Extensao,
+}
+
+/// <summary>
 /// Registro bruto de cada chamada feita ao Compras.gov.br. Nunca contém o token
 /// `captcha`, cookies, headers de autorização ou credenciais.
 /// </summary>
@@ -9,6 +20,8 @@ public sealed class ApiRequest
     public Guid Id { get; set; }
     public Guid ProcessId { get; set; }
     public Process? Process { get; set; }
+
+    public ApiRequestSource Source { get; set; } = ApiRequestSource.Collector;
 
     public required string Service { get; set; }
     public required string Endpoint { get; set; }

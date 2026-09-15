@@ -1,0 +1,415 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using ComprasMonitor.Collector.Parsing;
+using ComprasMonitor.Domain.Entities;
+using ComprasMonitor.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.Collector;
+
+public readonly record struct ItemIngestResult(Guid ItemId, bool IsNew);
+
+public readonly record struct PropostaIngestResult(int NewCount, int UpdatedCount);
+
+/// <summary>
+/// Núcleo de parsing+upsert do Compras.gov.br, compartilhado pelos dois caminhos de
+/// coleta: o coletor automatizado ao vivo (<see cref="ComprasGovSyncService"/>, pausado —
+/// ver COMPRASGOV_API_MAPEADA.md) e o endpoint de ingestão alimentado pela extensão de
+/// navegador (captura passiva no navegador comum do usuário). Cada método aqui é puro
+/// parse+upsert contra um <see cref="ComprasMonitorDbContext"/> já escopado — nenhuma
+/// dependência de <see cref="ComprasGovClient"/>/Playwright.
+/// </summary>
+public static class ComprasGovIngestion
+{
+    /// <summary>
+    /// Classifica uma URL capturada em um dos tipos de dado conhecidos (ver
+    /// COMPRASGOV_API_MAPEADA.md §4). A ordem importa: os padrões mais específicos de
+    /// "itens/{numero}/..." precisam ser checados antes do "itens" genérico.
+    /// </summary>
+    public static readonly (Regex Pattern, string Kind)[] Classifiers =
+    [
+        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
+        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
+        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
+        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
+        (new Regex(@"/comprasnet-mensagem/v2/chat/[^/?]+"), "ChatPage"),
+    ];
+
+    /// <summary>Classifica uma URL capturada; retorna null quando nada bate.</summary>
+    public static (string Kind, Match Match)? ClassifyUrl(string url)
+    {
+        foreach (var (pattern, kind) in Classifiers)
+        {
+            var match = pattern.Match(url);
+            if (match.Success)
+                return (kind, match);
+        }
+        return null;
+    }
+
+    public static string HashApiKey(string rawKey) => JsonHelpers.Sha256Hex(rawKey);
+
+    public static async Task<IReadOnlyList<ItemIngestResult>> IngestItensAsync(
+        ComprasMonitorDbContext db, Guid processId, string rawBody, CancellationToken cancellationToken = default)
+    {
+        var parsedItems = ItemsParser.Parse(rawBody);
+        var itemIdByIdentificador = new Dictionary<string, Guid>();
+        var results = new List<ItemIngestResult>();
+
+        // Grupos (tipo G) primeiro, para existirem quando um item "S" precisar do ParentItemId.
+        foreach (var parsedItem in parsedItems.OrderBy(i => i.Tipo == "S" ? 1 : 0))
+        {
+            var (itemId, isNew) = await UpsertItemAsync(db, processId, parsedItem, itemIdByIdentificador, cancellationToken);
+            itemIdByIdentificador[parsedItem.Identificador] = itemId;
+            results.Add(new ItemIngestResult(itemId, isNew));
+        }
+
+        return results;
+    }
+
+    public static async Task<Guid?> IngestDetalhamentoAsync(
+        ComprasMonitorDbContext db, Guid processId, int numero, string rawBody, CancellationToken cancellationToken = default)
+    {
+        var existing = await db.ProcessItems.Include(x => x.ParentItem).FirstOrDefaultAsync(
+            x => x.ProcessId == processId && x.Numero == numero, cancellationToken);
+        if (existing is null)
+            return null;
+
+        var baseline = ToParsedItem(existing);
+        var merged = ItemsParser.MergeDetalhamento(baseline, rawBody);
+
+        var itemIdByIdentificador = new Dictionary<string, Guid>();
+        if (existing.ParentItemId is { } parentId)
+        {
+            var parent = await db.ProcessItems.FirstOrDefaultAsync(x => x.Id == parentId, cancellationToken);
+            if (parent is not null)
+                itemIdByIdentificador[parent.Identificador] = parent.Id;
+        }
+
+        var (itemId, _) = await UpsertItemAsync(db, processId, merged, itemIdByIdentificador, cancellationToken);
+        return itemId;
+    }
+
+    public static async Task<PropostaIngestResult> IngestPropostasAsync(
+        ComprasMonitorDbContext db, Guid processId, int numero, string rawBody, CancellationToken cancellationToken = default)
+    {
+        var item = await db.ProcessItems.FirstOrDefaultAsync(
+            x => x.ProcessId == processId && x.Numero == numero, cancellationToken);
+        if (item is null)
+            return new PropostaIngestResult(0, 0);
+
+        var newCount = 0;
+        var updatedCount = 0;
+        foreach (var parsedProposal in PropostasParser.Parse(rawBody))
+        {
+            var participantId = await UpsertParticipantAsync(db, processId, parsedProposal, cancellationToken);
+            var isNew = await UpsertProposalAsync(db, processId, item.Id, participantId, parsedProposal, cancellationToken);
+            if (isNew) newCount++; else updatedCount++;
+        }
+
+        return new PropostaIngestResult(newCount, updatedCount);
+    }
+
+    /// <summary>
+    /// Ingere uma página do chat. <c>PageEmpty</c> distingue "página sem nenhuma mensagem"
+    /// de "página com mensagens, mas nenhuma nova/conhecida" (ex.: chave malformada) — o
+    /// caminho ao vivo (<see cref="ComprasGovSyncService"/>) usa essa distinção para decidir
+    /// quando parar de paginar, igual ao comportamento original.
+    /// </summary>
+    public static async Task<(int NewCount, bool ReachedKnownMessage, bool PageEmpty)> IngestChatPageAsync(
+        ComprasMonitorDbContext db, Guid companyId, Guid processId, string rawBody, CancellationToken cancellationToken = default)
+    {
+        List<ParsedMessage> parsedMessages;
+        try
+        {
+            parsedMessages = ChatParser.Parse(rawBody).ToList();
+        }
+        catch (JsonException)
+        {
+            return (0, false, true);
+        }
+
+        if (parsedMessages.Count == 0)
+            return (0, false, true);
+
+        var newCount = 0;
+        var reachedKnownMessage = false;
+        var novasMensagens = new List<Message>();
+
+        foreach (var parsed in parsedMessages)
+        {
+            if (!Guid.TryParse(parsed.ChaveMensagemOrigem, out var chave))
+                continue;
+
+            var alreadyKnown = await db.Messages.AnyAsync(
+                x => x.ProcessId == processId && x.ChaveMensagemOrigem == chave, cancellationToken);
+            if (alreadyKnown)
+            {
+                reachedKnownMessage = true;
+                continue;
+            }
+
+            var message = new Message
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                ChaveMensagemOrigem = chave,
+                IdentificadorItem = parsed.IdentificadorItem,
+                Texto = parsed.Texto,
+                Categoria = parsed.Categoria,
+                DataHoraPortal = ParseBrasiliaDateTime(parsed.DataHoraTexto),
+                TipoRemetente = parsed.TipoRemetente,
+                IdentificadorRemetente = parsed.IdentificadorRemetente,
+                IdentificadorDestinatario = parsed.IdentificadorDestinatario,
+                CollectedAt = DateTimeOffset.UtcNow,
+            };
+            db.Messages.Add(message);
+            novasMensagens.Add(message);
+            newCount++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await Alerting.AlertEngine.EvaluateNovasMensagensAsync(db, companyId, processId, novasMensagens, cancellationToken);
+
+        return (newCount, reachedKnownMessage, false);
+    }
+
+    public static async Task<int> IngestInformativosAsync(
+        ComprasMonitorDbContext db, Guid processId, string rawBody, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<ParsedInformativo> parsedInformativos;
+        try
+        {
+            parsedInformativos = InformativosParser.Parse(rawBody);
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
+
+        var newCount = 0;
+        foreach (var parsed in parsedInformativos)
+        {
+            var contentHash = JsonHelpers.Sha256Hex(parsed.Mensagem);
+            var alreadyKnown = await db.Informativos.AnyAsync(
+                x => x.ProcessId == processId && x.ContentHash == contentHash, cancellationToken);
+            if (alreadyKnown)
+                continue;
+
+            db.Informativos.Add(new Informativo
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                Tipo = parsed.Tipo,
+                Mensagem = parsed.Mensagem,
+                DataHoraInclusao = ParseIsoDateTime(parsed.DataHoraInclusaoTexto),
+                ContentHash = contentHash,
+                CollectedAt = DateTimeOffset.UtcNow,
+            });
+            newCount++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return newCount;
+    }
+
+    public static async Task RecordApiRequestAsync(
+        ComprasMonitorDbContext db, Guid processId, string service, string endpoint, ApiRequestSource source,
+        int httpStatus, string responseBody, IReadOnlyDictionary<string, string>? responseHeaders,
+        string? xVersionNumber, int responseTimeMs, CancellationToken cancellationToken = default)
+    {
+        db.ApiRequests.Add(new ApiRequest
+        {
+            Id = Guid.NewGuid(),
+            ProcessId = processId,
+            Source = source,
+            Service = service,
+            Endpoint = endpoint,
+            HttpMethod = "GET",
+            HttpStatus = httpStatus,
+            ResponseHeadersJson = responseHeaders is null ? null : JsonSerializer.Serialize(responseHeaders),
+            ResponseBody = responseBody,
+            ResponseHash = JsonHelpers.Sha256Hex(responseBody),
+            XVersionNumber = xVersionNumber,
+            RequestedAt = DateTimeOffset.UtcNow,
+            ResponseTimeMs = responseTimeMs,
+            ParserVersion = ParserVersion.Current,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static async Task<(Guid ItemId, bool IsNew)> UpsertItemAsync(
+        ComprasMonitorDbContext db,
+        Guid processId,
+        ParsedItem parsed,
+        IReadOnlyDictionary<string, Guid> itemIdByIdentificador,
+        CancellationToken cancellationToken)
+    {
+        var existing = await db.ProcessItems.FirstOrDefaultAsync(
+            x => x.ProcessId == processId && x.Numero == parsed.Numero, cancellationToken);
+        var isNew = existing is null;
+
+        var contentHash = JsonHelpers.Sha256Hex(JsonSerializer.Serialize(parsed));
+        Guid? parentItemId = parsed.GrupoIdentificadorPai is { } pai && itemIdByIdentificador.TryGetValue(pai, out var id)
+            ? id
+            : null;
+
+        if (existing is null)
+        {
+            existing = new ProcessItem
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                Numero = parsed.Numero,
+                Tipo = parsed.Tipo,
+                Identificador = parsed.Identificador,
+                ContentHash = contentHash,
+                ParserVersion = ParserVersion.Current,
+                CollectedAt = DateTimeOffset.UtcNow,
+            };
+            db.ProcessItems.Add(existing);
+        }
+
+        existing.Tipo = parsed.Tipo;
+        existing.Identificador = parsed.Identificador;
+        existing.ParentItemId = parentItemId;
+        existing.Descricao = parsed.Descricao;
+        existing.DescricaoDetalhada = parsed.DescricaoDetalhada ?? existing.DescricaoDetalhada;
+        existing.TipoItemCatalogo = parsed.TipoItemCatalogo;
+        existing.Situacao = parsed.Situacao;
+        existing.Fase = parsed.Fase;
+        existing.Homologado = parsed.Homologado;
+        existing.SituacaoEnvioResultado = parsed.SituacaoEnvioResultado;
+        existing.JulgHabEncerrada = parsed.JulgHabEncerrada;
+        existing.NumeroSessaoJulgHab = parsed.NumeroSessaoJulgHab;
+        existing.PossuiDiligenciaFinalizada = parsed.PossuiDiligenciaFinalizada;
+        existing.PossuiOrcamentoSigiloso = parsed.PossuiOrcamentoSigiloso;
+        existing.ExigenciaConteudoNacional = parsed.ExigenciaConteudoNacional;
+        existing.ParticipacaoExclusivaMeEpp = parsed.ParticipacaoExclusivaMeEpp;
+        existing.TipoTratamentoDiferenciadoMeEpp = parsed.TipoTratamentoDiferenciadoMeEpp;
+        existing.UtilizaMargemPreferencia = parsed.UtilizaMargemPreferencia;
+        existing.PriorizarAbertura = parsed.PriorizarAbertura;
+        existing.DisputaPorValorUnitario = parsed.DisputaPorValorUnitario;
+        existing.QtdeItensDoGrupo = parsed.QtdeItensDoGrupo;
+        existing.QuantidadeSolicitada = parsed.QuantidadeSolicitada;
+        existing.UnidadeFornecimento = parsed.UnidadeFornecimento ?? existing.UnidadeFornecimento;
+        existing.ValorEstimado = parsed.ValorEstimado;
+        existing.ValorEstimadoUnitario = parsed.ValorEstimadoUnitario;
+        existing.ValorEstimadoTotal = parsed.ValorEstimadoTotal;
+        existing.TipoVariacaoMinimaEntreLances = parsed.TipoVariacaoMinimaEntreLances ?? existing.TipoVariacaoMinimaEntreLances;
+        existing.VariacaoMinimaEntreLances = parsed.VariacaoMinimaEntreLances ?? existing.VariacaoMinimaEntreLances;
+        existing.ContentHash = contentHash;
+        existing.ParserVersion = ParserVersion.Current;
+        existing.CollectedAt = DateTimeOffset.UtcNow;
+
+        await db.SaveChangesAsync(cancellationToken);
+        return (existing.Id, isNew);
+    }
+
+    internal static async Task<Guid> UpsertParticipantAsync(
+        ComprasMonitorDbContext db, Guid processId, ParsedProposal parsed, CancellationToken cancellationToken)
+    {
+        var existing = await db.Participants.FirstOrDefaultAsync(
+            x => x.ProcessId == processId && x.Identificacao == parsed.ParticipanteIdentificacao, cancellationToken);
+
+        if (existing is null)
+        {
+            existing = new Participant
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                Identificacao = parsed.ParticipanteIdentificacao,
+                Nome = parsed.ParticipanteNome,
+            };
+            db.Participants.Add(existing);
+        }
+
+        existing.Nome = parsed.ParticipanteNome;
+        existing.Tipo = parsed.ParticipanteTipo;
+        existing.Uf = parsed.ParticipanteUf;
+
+        await db.SaveChangesAsync(cancellationToken);
+        return existing.Id;
+    }
+
+    internal static async Task<bool> UpsertProposalAsync(
+        ComprasMonitorDbContext db, Guid processId, Guid processItemId, Guid participantId,
+        ParsedProposal parsed, CancellationToken cancellationToken)
+    {
+        var existing = await db.Proposals.FirstOrDefaultAsync(
+            x => x.ProcessItemId == processItemId && x.ParticipantId == participantId, cancellationToken);
+        var isNew = existing is null;
+
+        var contentHash = JsonHelpers.Sha256Hex(JsonSerializer.Serialize(parsed));
+
+        if (existing is null)
+        {
+            existing = new Proposal
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                ProcessItemId = processItemId,
+                ParticipantId = participantId,
+                ContentHash = contentHash,
+                ParserVersion = ParserVersion.Current,
+                CollectedAt = DateTimeOffset.UtcNow,
+            };
+            db.Proposals.Add(existing);
+        }
+
+        existing.QuantidadeOfertada = parsed.QuantidadeOfertada;
+        existing.MarcaFabricante = parsed.MarcaFabricante;
+        existing.ModeloVersao = parsed.ModeloVersao;
+        existing.ValorInicialInformado = parsed.ValorInicialInformado;
+        existing.ValorInicialUnitario = parsed.ValorInicialUnitario;
+        existing.ValorInicialTotal = parsed.ValorInicialTotal;
+        existing.ValorFinalInformado = parsed.ValorFinalInformado;
+        existing.ValorFinalUnitario = parsed.ValorFinalUnitario;
+        existing.ValorFinalTotal = parsed.ValorFinalTotal;
+        existing.Situacao = parsed.Situacao;
+        existing.Classificacao = parsed.Classificacao;
+        existing.MotivoDesclassificacao = parsed.MotivoDesclassificacao;
+        existing.EmpatadoComoMelhorClassificado = parsed.EmpatadoComoMelhorClassificado;
+        existing.SituacaoFaseFechada = parsed.SituacaoFaseFechada;
+        existing.SituacaoUltimaSolicitacaoAnexos = parsed.SituacaoUltimaSolicitacaoAnexos;
+        existing.SituacaoUltimaDiligencia = parsed.SituacaoUltimaDiligencia;
+        existing.DeclaracaoMeEpp = parsed.DeclaracaoMeEpp;
+        existing.DeclaracaoProgramasIntegridade = parsed.DeclaracaoProgramasIntegridade;
+        existing.DeclaracaoEquidadeGenero = parsed.DeclaracaoEquidadeGenero;
+        existing.DeclaracaoConteudoNacional = parsed.DeclaracaoConteudoNacional;
+        existing.ContentHash = contentHash;
+        existing.ParserVersion = ParserVersion.Current;
+        existing.CollectedAt = DateTimeOffset.UtcNow;
+
+        await db.SaveChangesAsync(cancellationToken);
+        return isNew;
+    }
+
+    private static ParsedItem ToParsedItem(ProcessItem item) => new(
+        item.Numero, item.Tipo, item.Identificador,
+        item.ParentItem?.Identificador,
+        item.Descricao, item.DescricaoDetalhada, item.QtdeItensDoGrupo, item.TipoItemCatalogo,
+        item.Situacao, item.Fase, item.Homologado, item.SituacaoEnvioResultado, item.JulgHabEncerrada,
+        item.NumeroSessaoJulgHab, item.PossuiDiligenciaFinalizada, item.PossuiOrcamentoSigiloso,
+        item.ExigenciaConteudoNacional, item.ParticipacaoExclusivaMeEpp, item.TipoTratamentoDiferenciadoMeEpp,
+        item.UtilizaMargemPreferencia, item.PriorizarAbertura, item.DisputaPorValorUnitario,
+        item.QuantidadeSolicitada, item.UnidadeFornecimento, item.ValorEstimado, item.ValorEstimadoUnitario,
+        item.ValorEstimadoTotal, item.TipoVariacaoMinimaEntreLances, item.VariacaoMinimaEntreLances);
+
+    /// <summary>`dataHora` do chat não declara fuso — assume-se horário de Brasília (ver Message.DataHoraPortal).</summary>
+    private static DateTime ParseBrasiliaDateTime(string text)
+    {
+        if (DateTime.TryParseExact(text, "yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var exact))
+            return exact;
+
+        if (DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var loose))
+            return loose;
+
+        return DateTime.UtcNow;
+    }
+
+    private static DateTime ParseIsoDateTime(string text) =>
+        DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var value)
+            ? value.DateTime
+            : DateTime.UtcNow;
+}

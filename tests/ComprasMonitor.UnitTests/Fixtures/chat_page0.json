@@ -1,0 +1,22 @@
+{
+  "content": [
+    {
+      "chaveMensagemNaOrigem": "3f2e1a10-0000-4000-8000-000000000001",
+      "identificadorItem": "G1",
+      "texto": "Solicitamos o envio dos documentos de habilitação em até 2 horas.",
+      "categoria": "8",
+      "dataHora": "2026-09-15 10:00:00.000",
+      "tipoRemetente": "0",
+      "identificadorRemetente": "927919",
+      "identificadorDestinatario": "11111111000101"
+    },
+    {
+      "chaveMensagemNaOrigem": "3f2e1a10-0000-4000-8000-000000000002",
+      "identificadorItem": "G1",
+      "texto": "Categoria desconhecida - registro de teste para garantir que o raw é preservado mesmo sem tradução.",
+      "categoria": "99",
+      "dataHora": "2026-09-15 10:05:00.000",
+      "tipoRemetente": "1"
+    }
+  ]
+}

@@ -54,4 +54,32 @@ app.MapGet("/health/db", async (ComprasMonitorDbContext db) =>
     return canConnect ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503);
 });
 
+// Alimentado pela extensão de navegador (browser-extension/) — captura passiva no
+// navegador comum do usuário, alternativa ao coletor automatizado permanentemente
+// bloqueado (ver COMPRASGOV_API_MAPEADA.md ADENDO 3). Usa a factory do Collector, não o
+// ComprasMonitorDbContext injetado por DI (esse é escopado pelo cookie de sessão; aqui a
+// empresa vem da chave de API, resolvida antes de existir qualquer CompanyId conhecida).
+app.MapPost("/api/ingest/comprasgov", async (
+    HttpRequest request, IngestRequest payload, IConfiguration config, CancellationToken cancellationToken) =>
+{
+    var apiKey = request.Headers["X-Api-Key"].FirstOrDefault();
+    if (string.IsNullOrEmpty(apiKey) || !apiKey.StartsWith("cme_", StringComparison.Ordinal))
+        return Results.Unauthorized();
+
+    var connectionString = config.GetConnectionString("ComprasMonitor")!;
+    var keyHash = ComprasGovIngestion.HashApiKey(apiKey);
+
+    await using var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty);
+    var key = await lookupDb.ApiKeys.IgnoreQueryFilters()
+        .FirstOrDefaultAsync(k => k.KeyHash == keyHash && k.RevokedAt == null, cancellationToken);
+    if (key is null)
+        return Results.Unauthorized();
+
+    key.LastUsedAt = DateTimeOffset.UtcNow;
+    await lookupDb.SaveChangesAsync(cancellationToken);
+
+    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, key.CompanyId);
+    return await ComprasGovIngestEndpoint.HandleAsync(db, key.CompanyId, payload, cancellationToken);
+});
+
 app.Run();

@@ -1,0 +1,34 @@
+{
+  "grupos": [
+    {
+      "numero": -2,
+      "tipo": "G",
+      "identificador": "G1",
+      "descricao": "Grupo 1 - Material de escritório",
+      "qtdeItensDoGrupo": 2,
+      "homologado": false,
+      "situacao": "1",
+      "fase": "E",
+      "itensGrupo": [
+        { "numero": 1, "tipo": "S", "identificador": "1", "descricao": "Papel A4" },
+        { "numero": 2, "tipo": "S", "identificador": "2", "descricao": "Caneta esferográfica" }
+      ]
+    },
+    {
+      "numero": -1,
+      "tipo": "G",
+      "identificador": "G2",
+      "descricao": "Grupo 2 - Informática",
+      "qtdeItensDoGrupo": 1,
+      "homologado": true,
+      "situacao": "1",
+      "fase": "AE",
+      "itensGrupo": [
+        { "numero": 3, "tipo": "S", "identificador": "1", "descricao": "Notebook" }
+      ]
+    }
+  ],
+  "itens": [
+    { "numero": 19, "tipo": "I", "identificador": "19", "descricao": "Item avulso - Impressora", "situacao": "1", "fase": "E" }
+  ]
+}

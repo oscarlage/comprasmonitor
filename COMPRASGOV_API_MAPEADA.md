@@ -120,6 +120,27 @@ Front-end observado: `x-version-number: 6.4.0`
 > API oficial com credencial, acordo com o órgão, ou outro provedor de
 > dados.
 
+> **ADENDO 4 — 15/09/2026 — Caminho de coleta adotado: extensão de navegador
+> (captura passiva, sem automação).**
+>
+> Dos caminhos listados no Adendo 1/3, o adotado não é nenhum deles
+> diretamente: é uma extensão de navegador (Manifest V3, `browser-extension/`)
+> que roda no Chrome comum do usuário — zero Playwright, zero CDP — e observa
+> passivamente as respostas que a própria SPA do portal já recebe enquanto o
+> humano navega organicamente nos certames que acompanha. A extensão nunca
+> dispara requisição própria nem resolve/reproduz o captcha; só faz *tee* das
+> respostas já recebidas e as repassa para um novo endpoint de ingestão
+> (`POST /api/ingest/comprasgov`, ver `ComprasMonitor.Web`), que reaproveita o
+> parsing/upsert já construído para o coletor (`ComprasGovIngestion.cs`).
+>
+> Diferença de filosofia em relação ao coletor: não há sincronização sob
+> demanda nem cobertura garantida — só chega dado do que o usuário efetivamente
+> visitou no portal. Isso é aceito como trade-off: ganho incremental sobre
+> "zero coleta automatizada", não paridade funcional com o coletor original.
+>
+> Certame sem `Process` cadastrado na empresa é ignorado silenciosamente (sem
+> autocriar) — decisão de produto, não limitação técnica.
+
 ---
 
 ## 0. AMOSTRAS QUE SUSTENTAM ESTE DOCUMENTO

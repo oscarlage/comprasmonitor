@@ -1,0 +1,17 @@
+{
+  "tipo": "A",
+  "quantidade": 2,
+  "permitirInclusao": false,
+  "informativos": [
+    {
+      "tipo": "A",
+      "dataHoraInclusao": "2026-09-14T18:30:00.123456",
+      "mensagem": "Sessão pública reaberta para prosseguimento do julgamento."
+    },
+    {
+      "tipo": "A",
+      "dataHoraInclusao": "2026-09-14T19:00:00.654321",
+      "mensagem": "Prazo recursal prorrogado em 24 horas, conforme despacho técnico."
+    }
+  ]
+}

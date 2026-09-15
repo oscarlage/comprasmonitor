@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>ComprasMonitor - Captura Passiva</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
+      label { display: block; margin-top: 1rem; font-weight: 600; }
+      input { width: 100%; padding: 0.5rem; margin-top: 0.25rem; box-sizing: border-box; }
+      button { margin-top: 1.5rem; padding: 0.5rem 1.25rem; }
+      #status { margin-top: 1.5rem; font-size: 0.9rem; }
+      .ok { color: #1a7f37; }
+      .err { color: #c0392b; }
+      p.hint { color: #555; font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <h2>ComprasMonitor — Captura Passiva</h2>
+    <p class="hint">
+      Sem automação: essa extensão só observa o que a sua navegação normal no
+      Compras.gov.br já recebe, e envia para o ComprasMonitor.
+    </p>
+
+    <label for="baseUrl">URL do ComprasMonitor</label>
+    <input id="baseUrl" type="text" placeholder="https://monitor.3ipcloud.com.br" />
+
+    <label for="apiKey">Chave de API</label>
+    <input id="apiKey" type="text" placeholder="cme_..." />
+
+    <button id="save">Salvar</button>
+
+    <div id="status"></div>
+
+    <script src="options.js"></script>
+  </body>
+</html>

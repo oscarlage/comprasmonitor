@@ -1,0 +1,47 @@
+{
+  "propostasItem": [
+    {
+      "participante": { "identificacao": "11111111000101", "nome": "Fornecedor Alfa Ltda", "tipo": "J", "endereco": { "uf": "SP" } },
+      "quantidadeOfertada": 100,
+      "marcaFabricante": "MarcaX",
+      "modeloVersao": "V1",
+      "valores": {
+        "valorPropostaInicial": { "valorInformado": 10.5, "valorCalculado": { "valorUnitario": 10.5, "valorTotal": 1050.0 } },
+        "valorPropostaInicialOuLances": { "valorInformado": 9.8, "valorCalculado": { "valorUnitario": 9.8, "valorTotal": 980.0 } }
+      },
+      "situacao": "6",
+      "classificacao": 1,
+      "empatadoComoMelhorClassificado": false,
+      "declaracaoMeEpp": true,
+      "declaracaoProgramasIntegridade": false,
+      "declaracaoEquidadeGenero": "N",
+      "declaracaoConteudoNacional": true
+    },
+    {
+      "participante": { "identificacao": "22222222000102", "nome": "Fornecedor Beta ME", "tipo": "J", "endereco": { "uf": "RJ" } },
+      "quantidadeOfertada": 100,
+      "valores": {
+        "valorPropostaInicial": { "valorInformado": 11.0, "valorCalculado": { "valorUnitario": 11.0, "valorTotal": 1100.0 } }
+      },
+      "situacao": "2",
+      "motivoDesclassificacao": "Amostra reprovada tecnicamente pelo pregoeiro.",
+      "declaracaoMeEpp": true,
+      "declaracaoProgramasIntegridade": false,
+      "declaracaoEquidadeGenero": "O",
+      "declaracaoConteudoNacional": false
+    },
+    {
+      "participante": { "identificacao": "33333333000103", "nome": "Fornecedor Gama S.A.", "tipo": "J", "endereco": { "uf": "MG" } },
+      "quantidadeOfertada": 100,
+      "valores": {
+        "valorPropostaInicial": { "valorInformado": 12.3, "valorCalculado": { "valorUnitario": 12.3, "valorTotal": 1230.0 } }
+      },
+      "situacao": "1",
+      "motivoDesclassificacao": "Itens do grupo sem proposta.",
+      "declaracaoMeEpp": false,
+      "declaracaoProgramasIntegridade": false,
+      "declaracaoEquidadeGenero": "N",
+      "declaracaoConteudoNacional": false
+    }
+  ]
+}

@@ -28,6 +28,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<Informativo> Informativos => Set<Informativo>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<DomainValue> DomainValues => Set<DomainValue>();
     public DbSet<EndpointDefinition> EndpointDefinitions => Set<EndpointDefinition>();
@@ -122,7 +123,16 @@ public sealed class ComprasMonitorDbContext(
         modelBuilder.Entity<ApiRequest>(b =>
         {
             b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Source).HasConversion<string>();
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ApiKey>(b =>
+        {
+            b.HasIndex(x => x.KeyHash).IsUnique();
+            b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<SyncRun>(b =>

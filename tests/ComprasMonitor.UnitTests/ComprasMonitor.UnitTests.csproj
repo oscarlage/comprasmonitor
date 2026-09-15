@@ -13,6 +13,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +24,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ComprasMonitor.Domain\ComprasMonitor.Domain.csproj" />
     <ProjectReference Include="..\..\src\ComprasMonitor.Persistence\ComprasMonitor.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\ComprasMonitor.Collector\ComprasMonitor.Collector.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
