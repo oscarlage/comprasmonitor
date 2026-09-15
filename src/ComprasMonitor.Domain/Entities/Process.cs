@@ -76,4 +76,8 @@ public sealed class Process
     public ICollection<Participant> Participants { get; set; } = new List<Participant>();
     public ICollection<Message> Messages { get; set; } = new List<Message>();
     public ICollection<Informativo> Informativos { get; set; } = new List<Informativo>();
+
+    /// <summary>Identidades externas deste processo por portal — ver ProcessSource e
+    /// docs/ARQUITETURA_CONECTORES.md. Coexiste, por ora, com ComprasGovId/Pncp* acima.</summary>
+    public ICollection<ProcessSource> Sources { get; set; } = new List<ProcessSource>();
 }

@@ -1,4 +1,6 @@
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Connectors;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -214,7 +216,14 @@ public static class ComprasGovIngestEndpoint
             resultados.Add(new IngestResultado(captura.Url, kind, true, novos));
         }
 
-        if (resultados.Any(r => r.Processado)) process.LastSyncAt = DateTimeOffset.UtcNow;
+        if (resultados.Any(r => r.Processado))
+        {
+            process.LastSyncAt = DateTimeOffset.UtcNow;
+            await ProcessSourceUpsert.EnsureAsync(
+                db, process.Id, companyId, PortalIds.ComprasGov, ConnectorIds.ComprasGovBrowser,
+                payload.ComprasGovId, ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(payload.ComprasGovId),
+                process.LastSyncAt, cancellationToken);
+        }
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

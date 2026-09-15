@@ -1,0 +1,89 @@
+# Arquitetura multiportal: Portal e Connector (fase 1)
+
+## Contexto
+
+O ComprasMonitor está migrando de "cadastro manual de licitação vinculada só ao Compras.gov"
+para uma arquitetura multiportal: cada `Process` pode ter identidade em um ou mais **portais**
+externos, cada um acessado por um ou mais **conectores** (implementações técnicas de captura de
+dado). Este documento cobre a fase 1 dessa migração — a camada básica de dados/abstração — não
+o conjunto completo do documento de arquitetura original (que também prevê descoberta
+automática, login assistido via Gov.br, motor de eventos, agenda e alertas críticos por menção
+de CNPJ).
+
+## Portal vs. Connector
+
+- **Portal**: o ambiente externo onde o certame acontece (`comprasgov`, `pncp`, e no futuro
+  `licitanet`, `bll`, etc.). Ver `ComprasMonitor.Domain.Connectors.PortalIds`.
+- **Connector**: a implementação técnica usada para obter dado daquele portal. Um portal pode
+  ter mais de um conector — hoje o `comprasgov` tem dois:
+  - `comprasgov.opendata` — API pública de dados abertos (`ComprasApiClient`), sem autenticação,
+    cobre itens e resultado final.
+  - `comprasgov.browser` — captura passiva via extensão de navegador (`browser-extension/` +
+    `ComprasGovIngestEndpoint`/`ComprasGovIngestion`), cobre mensagens, participantes, propostas
+    e itens.
+  - O `pncp` tem um conector, `pncp.api` (`PncpClient`), usado hoje para descoberta manual de
+    oportunidades.
+
+Ver `ComprasMonitor.Domain.Connectors.ConnectorIds` e a interface `IPortalConnector` (mesmo
+namespace) — cada conector expõe suas `ConnectorCapabilities` (o que ele sabe fazer) e
+`GetProcessUrl(externalId)` (nunca hardcoded fora do conector). O catálogo concreto está em
+`ComprasMonitor.Collector.Connectors.ConnectorCatalog`.
+
+## Identidade externa: `ProcessSource`
+
+Antes desta fase, `Process` misturava colunas de portais diferentes na mesma tabela
+(`ComprasGovId` para o cnetmobile, bloco `Pncp*` para o PNCP) — um mesmo processo já podia ter
+os dois simultaneamente. A tabela `ProcessSource` (migration `AddProcessSources`) formaliza isso
+como uma relação 1:N: um `Process` pode ter uma linha por portal em `ProcessSources`, cada uma
+com `Portal`, `Connector`, `ExternalProcessId`, `ExternalUrl` e `LastSyncAt` próprios.
+
+**As colunas legadas (`ComprasGovId`, `Pncp*`) continuam existindo em `Process` e são, por ora,
+a fonte de verdade para os fluxos que já funcionam** — em especial a resolução de `Process` pelo
+`ComprasGovId` no endpoint `POST /api/ingest/comprasgov`, que não foi alterada. `ProcessSource`
+é mantida em **escrita dupla**: sempre que `ComprasGovId`/`PncpId`/`LastSyncAt` são gravados
+(ver `ComprasGovIngestEndpoint.HandleAsync`, `PncpImportService.ImportAsync`,
+`ComprasGovIngestion.IngestResponsavelOperacaoAsync`, `Pages/Processos/Create.cshtml.cs`), uma
+linha correspondente em `ProcessSource` é criada/atualizada via
+`ComprasMonitor.Collector.Connectors.ProcessSourceUpsert.EnsureAsync`.
+
+Isso é intencional e temporário: a limpeza (parar de gravar as colunas legadas e migrar os
+poucos leitores que ainda restarem para `ProcessSource`) fica para uma fase futura, só depois de
+validar `ProcessSource` em produção.
+
+## O que foi implementado nesta fase
+
+- Tabela `ProcessSource` + migration com backfill dos processos já existentes.
+- `IPortalConnector` / `ConnectorCapabilities` / `ConnectorInfo` (`ComprasMonitor.Domain.Connectors`).
+- `ConnectorCatalog` com os 3 conectores reais de hoje (`ComprasMonitor.Collector.Connectors`).
+- Escrita dupla de `ProcessSource` nos pontos onde a identidade externa é gravada hoje.
+- Badge de portal e link "Abrir no portal" (via `connector.GetProcessUrl(...)`) em
+  `Pages/Processos/Index` e `Pages/Processos/Details`.
+
+## O que foi deliberadamente adiado (e por quê)
+
+- **Reorganização física de pastas** (`/connectors/<portal>/<conector>`): `ComprasGovClient`,
+  `ComprasApiClient`, `PncpClient`, `ComprasGovIngestion` e os parsers continuam onde estão.
+  Movê-los agora tocaria muitos arquivos que já funcionam (inclusive testes com fixtures) sem
+  benefício imediato — só a interface nova (`IPortalConnector`) e o catálogo foram criados. Fica
+  para quando um novo portal real (ex.: Comprasnet legado) for implementado e a pressão para
+  isolar o código por pasta ficar concreta.
+- **Métodos maiores de conector** (`discoverProcesses`, `syncProcess`, `getMessages`,
+  `getParticipants`, `getProposals`, `getEvents`, `getDocuments`, `checkSession`, etc.): não têm
+  implementação real hoje, então não foram adicionados à interface — evita capability/método
+  "fake" que promete algo que não existe. Ver seção 47 do documento de arquitetura original
+  ("não implementar fake").
+- **Browser Connector com login assistido Gov.br**: hoje a extensão só faz captura passiva
+  (nunca autentica, nunca envia cookies) — nada muda nesta fase.
+- **Motor de eventos, agenda, alertas críticos por menção de CNPJ, modo sessão ao vivo, feature
+  flags, novos portais (Licitanet, BLL, ...)**: fora de escopo desta fase, ficam para depois que
+  esta base for validada em produção.
+
+## Como adicionar um portal/conector novo (quando chegar a hora)
+
+1. Adicionar a constante em `PortalIds`/`ConnectorIds`.
+2. Implementar `IPortalConnector` (mínimo: `Info` com capabilities reais e `GetProcessUrl`).
+3. Registrar no `ConnectorCatalog.All`.
+4. Se o novo portal grava um identificador em algum fluxo de ingestão, chamar
+   `ProcessSourceUpsert.EnsureAsync` no ponto correspondente.
+5. Nenhuma mudança de schema é necessária para um portal novo — `ProcessSource.Portal` é string
+   livre, não enum.

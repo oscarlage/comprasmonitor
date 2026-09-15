@@ -21,6 +21,10 @@
             <p class="page-subtitle">@Model.Processo.OrgaoNome</p>
         }
         <div class="mt-2 d-flex gap-2 flex-wrap align-items-center">
+            @foreach (var badge in ComprasMonitor.Web.Infrastructure.ProcessPortalLinks.For(Model.Processo))
+            {
+                <partial name="_PortalBadge" model="@badge" />
+            }
             <partial name="_StatusBadge" model="@Model.Processo.MonitoringStatus" />
             <span class="cm-status @(Model.Processo.MonitoringEnabled ? "status-success" : "status-encerrado")">
                 <span class="cm-dot @(Model.Processo.MonitoringEnabled ? "cm-dot-on" : "cm-dot-off")"></span>
@@ -96,7 +100,7 @@
     </div>
     <div class="cm-summary-item">
         <div class="cm-summary-label">Última sincronização</div>
-        <div class="cm-summary-value">@(Model.Processo.LastSyncAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca")</div>
+        <div class="cm-summary-value">@(Model.Processo.LastSyncAt is { } ls ? DetailsModel.HoraBrasilia(ls.UtcDateTime) : "Nunca")</div>
     </div>
     @if (Model.Processo.ComprasGovId is not null)
     {

@@ -1,0 +1,20 @@
+@using ComprasMonitor.Domain.Connectors
+@model ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel
+@{
+    var (cssClass, label) = Model.Portal switch
+    {
+        PortalIds.ComprasGov => ("portal-comprasgov", "Compras.gov"),
+        PortalIds.Pncp => ("portal-pncp", "PNCP"),
+        _ => ("portal-desconhecido", Model.Portal),
+    };
+}
+@if (Model.Url is not null)
+{
+    <a href="@Model.Url" target="_blank" rel="noopener noreferrer" class="cm-portal @cssClass" title="Abrir no @label">
+        @label <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+    </a>
+}
+else
+{
+    <span class="cm-portal @cssClass cm-portal-disabled" title="Sem vínculo com @label">@label</span>
+}

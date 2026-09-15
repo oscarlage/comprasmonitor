@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using ComprasMonitor.Collector.Connectors;
 using ComprasMonitor.Domain;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -58,6 +60,9 @@ public class CreateModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         };
 
         db.Processes.Add(processo);
+        await ProcessSourceUpsert.EnsureAsync(
+            db, processo.Id, currentCompany.CompanyId, PortalIds.ComprasGov, ConnectorIds.ComprasGovBrowser,
+            comprasGovId, ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(comprasGovId), null);
         await db.SaveChangesAsync();
 
         return RedirectToPage("Details", new { id = processo.Id });

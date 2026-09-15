@@ -58,6 +58,7 @@ else
             <table class="table cm-table align-middle mb-0" id="cm-processos-tabela">
                 <thead>
                     <tr>
+                        <th>Portal</th>
                         <th>Processo</th>
                         <th>Órgão</th>
                         <th>Origem</th>
@@ -75,6 +76,14 @@ else
                             : "Sem título");
                         <tr class="cm-filtro-linha" data-texto="@($"{identificador} {processo.OrgaoNome} {titulo}".ToLowerInvariant())" data-status="@processo.MonitoringStatus" data-origem="@processo.Origin">
                             <td>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    @foreach (var badge in ComprasMonitor.Web.Infrastructure.ProcessPortalLinks.For(processo))
+                                    {
+                                        <partial name="_PortalBadge" model="@badge" />
+                                    }
+                                </div>
+                            </td>
+                            <td>
                                 <a asp-page="Details" asp-route-id="@processo.Id" class="cm-row-link">
                                     <div class="cm-id-strong">@titulo</div>
                                     <div class="cm-id-muted">@identificador</div>
@@ -83,7 +92,7 @@ else
                             <td>@(processo.OrgaoNome ?? "—")</td>
                             <td>@processo.Origin</td>
                             <td><partial name="_StatusBadge" model="@processo.MonitoringStatus" /></td>
-                            <td class="cm-meta">@(processo.LastSyncAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca sincronizado")</td>
+                            <td class="cm-meta">@(processo.LastSyncAt is { } ls ? IndexModel.HoraBrasilia(ls.UtcDateTime) : "Nunca sincronizado")</td>
                             <td class="text-end">
                                 <div class="dropdown">
                                     <button class="btn btn-icon btn-ghost" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Ações do processo">

@@ -298,7 +298,12 @@ public static class ComprasGovIngestion
             var colide = await db.Processes.AnyAsync(
                 x => x.PncpId == parsed.NumeroControlePncp && x.Id != processId, cancellationToken);
             if (!colide)
+            {
                 process.PncpId = parsed.NumeroControlePncp;
+                await Connectors.ProcessSourceUpsert.EnsureAsync(
+                    db, process.Id, process.CompanyId, Domain.Connectors.PortalIds.Pncp, Domain.Connectors.ConnectorIds.PncpApi,
+                    parsed.NumeroControlePncp, null, null, cancellationToken);
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);

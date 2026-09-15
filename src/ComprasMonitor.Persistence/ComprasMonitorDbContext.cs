@@ -21,6 +21,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Process> Processes => Set<Process>();
+    public DbSet<ProcessSource> ProcessSources => Set<ProcessSource>();
     public DbSet<ProcessItem> ProcessItems => Set<ProcessItem>();
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
@@ -63,6 +64,14 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.PncpId).HasMaxLength(40);
             b.HasIndex(x => new { x.CompanyId, x.PncpId }).IsUnique();
             b.HasOne(x => x.Company).WithMany(x => x.Processes).HasForeignKey(x => x.CompanyId);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ProcessSource>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.Portal, x.ExternalProcessId }).IsUnique();
+            b.HasIndex(x => new { x.ProcessId, x.Portal }).IsUnique();
+            b.HasOne(x => x.Process).WithMany(x => x.Sources).HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 

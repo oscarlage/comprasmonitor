@@ -1,4 +1,6 @@
+using ComprasMonitor.Collector.Connectors;
 using ComprasMonitor.Domain;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +36,11 @@ public sealed class PncpImportService(ComprasMonitorDbContext db, ICurrentCompan
             db.Entry(process).State = EntityState.Detached;
             return await db.Processes.Where(p => p.PncpId == compra.NumeroControlePNCP).Select(p => p.Id).SingleAsync(ct);
         }
+
+        await ProcessSourceUpsert.EnsureAsync(
+            db, process.Id, company.CompanyId, PortalIds.Pncp, ConnectorIds.PncpApi,
+            process.PncpId, process.PncpUrl, process.PncpConsultadoEm, ct);
+        await db.SaveChangesAsync(ct);
         return process.Id;
     }
 }
