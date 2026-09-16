@@ -2,8 +2,9 @@ using System.Text.Json;
 
 namespace ComprasMonitor.Collector.Parsing;
 
-/// <summary>Aviso do quadro informativo (ver COMPRASGOV_API_MAPEADA.md §5.4).</summary>
-public sealed record ParsedInformativo(string? Tipo, string DataHoraInclusaoTexto, string Mensagem);
+/// <summary>Aviso do quadro informativo (ver COMPRASGOV_API_MAPEADA.md §5.4). `Resposta` só
+/// existe em esclarecimentos/impugnações — avisos não têm.</summary>
+public sealed record ParsedInformativo(string? Tipo, string DataHoraInclusaoTexto, string Mensagem, string? Resposta);
 
 /// <summary>Resposta: {{ tipo, quantidade, permitirInclusao, informativos[] }} (§4.6).</summary>
 public static class InformativosParser
@@ -27,7 +28,8 @@ public static class InformativosParser
             results.Add(new ParsedInformativo(
                 Tipo: i.GetString("tipo"),
                 DataHoraInclusaoTexto: i.GetString("dataHoraInclusao") ?? string.Empty,
-                Mensagem: mensagem));
+                Mensagem: mensagem,
+                Resposta: i.GetString("resposta")));
         }
 
         return results;

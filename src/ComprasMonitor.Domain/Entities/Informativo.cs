@@ -16,6 +16,11 @@ public sealed class Informativo
     /// <summary>Texto longo; quebras de linha preservadas.</summary>
     public required string Mensagem { get; set; }
 
+    /// <summary>Resposta do órgão, quando houver (esclarecimentos/impugnações do quadro
+    /// informativo). Pode chegar depois da mensagem original — nesse caso é preenchida numa
+    /// captura seguinte, sem duplicar o registro (dedup é por Mensagem via ContentHash).</summary>
+    public string? Resposta { get; set; }
+
     public required string ContentHash { get; set; }
     public DateTimeOffset CollectedAt { get; set; }
 }

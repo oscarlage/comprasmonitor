@@ -211,6 +211,33 @@ public class ComprasGovIngestionTests
     }
 
     [Fact]
+    public async Task IngestInformativosAsync_EsclarecimentoRespostaChegandoDepois_CompletaRegistroExistente()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        const string pergunta = """{"tipo":"E","quantidade":1,"permitirInclusao":false,"informativos":[{"tipo":"E","dataHoraInclusao":"2026-09-08T14:20:20.748601","mensagem":"Pode usar controladora dedicada?"}]}""";
+        var novos = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, pergunta);
+        Assert.Equal(1, novos);
+        Assert.Null((await factory.Db.Informativos.SingleAsync()).Resposta);
+
+        const string comResposta = """{"tipo":"E","quantidade":1,"permitirInclusao":false,"informativos":[{"tipo":"E","dataHoraInclusao":"2026-09-08T14:20:20.748601","mensagem":"Pode usar controladora dedicada?","resposta":"CORRETO O ENTENDIMENTO"}]}""";
+        novos = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, comResposta);
+        Assert.Equal(0, novos);
+
+        var registro = await factory.Db.Informativos.SingleAsync();
+        Assert.Equal("CORRETO O ENTENDIMENTO", registro.Resposta);
+    }
+
+    [Theory]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/quadro-informativo/esclarecimentos?captcha=xyz&tamanhoPagina=10&pagina=0", "Informativos")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/quadro-informativo/impugnacoes?captcha=xyz", "Informativos")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-fase-externa/public/v1/compras/92791905000192026/quadro-informativo/avisos?captcha=xyz", "Informativos")]
+    public void ClassifyUrl_RecognizesQuadroInformativoSubTipos(string url, string expectedKind)
+        => Assert.Equal(expectedKind, ComprasGovIngestion.ClassifyUrl(url)?.Kind);
+
+    [Fact]
     public async Task IngestResponsavelOperacaoAsync_UpdatesProcessFields_AndSetsPncpIdOnlyWhenEmpty()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());

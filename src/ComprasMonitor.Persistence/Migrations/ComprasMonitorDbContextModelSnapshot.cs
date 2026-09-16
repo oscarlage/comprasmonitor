@@ -438,6 +438,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<Guid>("ProcessId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Resposta")
+                        .HasColumnType("text");
+
                     b.Property<string>("Tipo")
                         .HasColumnType("text");
 

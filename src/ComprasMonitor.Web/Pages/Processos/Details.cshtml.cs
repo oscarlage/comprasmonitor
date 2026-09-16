@@ -23,6 +23,7 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
     public IList<Proposal> Propostas { get; set; } = [];
     public IList<Message> Mensagens { get; set; } = [];
     public IList<ItemOficial> ItensOficiais { get; set; } = [];
+    public IList<Informativo> Informativos { get; set; } = [];
     public Dictionary<Guid, int> PropostasPorItem { get; set; } = [];
     public Dictionary<Guid, List<Proposal>> TodasPropostasPorItem { get; set; } = [];
     public int TotalPropostas { get; set; }
@@ -78,6 +79,8 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
             .ToListAsync();
         ItensOficiais = await db.ItensOficiais.AsNoTracking().Where(i => i.ProcessId == id)
             .OrderBy(i => i.NumeroGrupo).ThenBy(i => i.NumeroItemCompra).ToListAsync();
+        Informativos = await db.Informativos.AsNoTracking().Where(i => i.ProcessId == id)
+            .OrderByDescending(i => i.DataHoraInclusao).ToListAsync();
 
         await CarregarResponsaveisAsync(id);
 

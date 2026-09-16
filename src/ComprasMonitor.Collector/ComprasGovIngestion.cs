@@ -32,6 +32,7 @@ public static class ComprasGovIngestion
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
+        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
         (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
         (new Regex(@"/comprasnet-mensagem/v2/chat/[^/?]+"), "ChatPage"),
         (new Regex(@"/comprasnet-fase-externa/v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
@@ -242,10 +243,16 @@ public static class ComprasGovIngestion
         foreach (var parsed in parsedInformativos)
         {
             var contentHash = JsonHelpers.Sha256Hex(parsed.Mensagem);
-            var alreadyKnown = await db.Informativos.AnyAsync(
+            var existing = await db.Informativos.FirstOrDefaultAsync(
                 x => x.ProcessId == processId && x.ContentHash == contentHash, cancellationToken);
-            if (alreadyKnown)
+            if (existing is not null)
+            {
+                // A resposta de um esclarecimento/impugnação costuma chegar numa captura
+                // posterior à pergunta — completa o registro existente em vez de duplicá-lo.
+                if (existing.Resposta is null && parsed.Resposta is not null)
+                    existing.Resposta = parsed.Resposta;
                 continue;
+            }
 
             db.Informativos.Add(new Informativo
             {
@@ -253,6 +260,7 @@ public static class ComprasGovIngestion
                 ProcessId = processId,
                 Tipo = parsed.Tipo,
                 Mensagem = parsed.Mensagem,
+                Resposta = parsed.Resposta,
                 DataHoraInclusao = ParseIsoDateTime(parsed.DataHoraInclusaoTexto),
                 ContentHash = contentHash,
                 CollectedAt = DateTimeOffset.UtcNow,

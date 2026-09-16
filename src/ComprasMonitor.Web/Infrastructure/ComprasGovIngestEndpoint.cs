@@ -215,8 +215,9 @@ public static class ComprasGovIngestEndpoint
 
                 case "Informativos":
                     await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-fase-externa", "informativos", ApiRequestSource.Extensao,
-                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        db, process.Id, "comprasnet-fase-externa",
+                        match.Groups["subtipo"] is { Success: true } subtipo ? $"quadro-informativo/{subtipo.Value}" : "informativos",
+                        ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                     novos = await ComprasGovIngestion.IngestInformativosAsync(db, process.Id, captura.Body, cancellationToken);
                     break;
 

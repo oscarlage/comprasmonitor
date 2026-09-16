@@ -273,6 +273,48 @@
     }
 </section>
 
+<section class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Quadro informativo</h2>
+            <p class="cm-card-subtitle">Avisos, esclarecimentos e impugnações · Mais recentes primeiro · @Model.Informativos.Count registro(s).</p>
+        </div>
+    </div>
+    @if (Model.Informativos.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "megaphone",
+            Title: "Nenhum registro do quadro informativo ainda",
+            Description: "Avisos, esclarecimentos e impugnações aparecerão aqui. Abra o quadro informativo do certame com a extensão ativa."))" />
+    }
+    else
+    {
+        @foreach (var info in Model.Informativos)
+        {
+            var (tipoLabel, tipoBadge) = info.Tipo switch
+            {
+                "A" => ("Aviso", "bg-info text-dark"),
+                "E" => ("Esclarecimento", "bg-primary"),
+                "I" => ("Impugnação", "bg-danger"),
+                _ => (info.Tipo ?? "—", "bg-secondary"),
+            };
+            <article class="card mb-2"><div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                    <strong>@info.DataHoraInclusao.ToString("dd/MM/yyyy HH:mm")</strong>
+                    <span class="badge @tipoBadge">@tipoLabel</span>
+                </div>
+                <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@info.Mensagem</div>
+                @if (info.Resposta is not null)
+                {
+                    <hr />
+                    <div class="small text-muted mb-1">Resposta do órgão</div>
+                    <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@info.Resposta</div>
+                }
+            </div></article>
+        }
+    }
+</section>
+
 <div class="cm-card mb-4">
     <div class="cm-card-header">
         <div>
