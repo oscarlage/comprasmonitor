@@ -75,6 +75,65 @@ public class MeusCanaisModel(ComprasMonitorDbContext db) : PageModel
         return RedirectToPage();
     }
 
+    /// <summary>
+    /// Cria um alerta crítico de mentira, só para o usuário confirmar que o alerta visual/
+    /// sonoro do canal Sistema está funcionando (ver seção 22 do documento de arquitetura:
+    /// botão "Testar alerta"). Precisa de um processo já cadastrado para anexar o alerta —
+    /// Alert.ProcessId não é opcional.
+    /// </summary>
+    public async Task<IActionResult> OnPostTestarAlertaAsync()
+    {
+        var canalSistema = await db.NotificationChannels.FirstOrDefaultAsync(
+            c => c.UserId == CurrentUserId && c.Tipo == NotificationChannelType.Sistema);
+        if (canalSistema is null)
+        {
+            StatusMessage = "Canal Sistema não encontrado para o seu usuário.";
+            await CarregarAsync();
+            return Page();
+        }
+
+        var processo = await db.Processes.FirstOrDefaultAsync();
+        if (processo is null)
+        {
+            StatusMessage = "Cadastre pelo menos um processo antes de testar o alerta.";
+            await CarregarAsync();
+            return Page();
+        }
+
+        var alert = new Alert
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = processo.CompanyId,
+            ProcessId = processo.Id,
+            Evento = "teste_alerta",
+            Severidade = AlertSeverity.Critico,
+            Titulo = "Alerta de teste",
+            Corpo = "Este é um alerta de teste — se você está vendo isto com som e a tela pulsando, o canal Sistema está funcionando. Clique em Reconhecer para fechar.",
+            OrigemTipo = "teste",
+            OrigemId = Guid.NewGuid(),
+            DedupKey = $"teste_alerta:{Guid.NewGuid()}",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        db.Alerts.Add(alert);
+
+        db.AlertDeliveries.Add(new AlertDelivery
+        {
+            Id = Guid.NewGuid(),
+            AlertId = alert.Id,
+            UserId = CurrentUserId,
+            ChannelId = canalSistema.Id,
+            TipoCanal = NotificationChannelType.Sistema,
+            EnderecoMascarado = "",
+            Status = AlertDeliveryStatus.Pendente,
+            TokenReconhecimento = Guid.NewGuid().ToString("N"),
+        });
+        await db.SaveChangesAsync();
+
+        StatusMessage = "Alerta de teste criado — aparece na tela em até ~5 segundos.";
+        await CarregarAsync();
+        return Page();
+    }
+
     private async Task CarregarAsync() =>
         Canais = await db.NotificationChannels.Where(c => c.UserId == CurrentUserId)
             .OrderBy(c => c.Tipo).ToListAsync();

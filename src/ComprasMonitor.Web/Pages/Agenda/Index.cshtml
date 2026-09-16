@@ -8,8 +8,42 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">Agenda</h1>
-        <p class="page-subtitle">Reaberturas de sessão detectadas automaticamente nas mensagens dos certames.</p>
+        <p class="page-subtitle">Reaberturas de sessão detectadas automaticamente + eventos criados manualmente.</p>
     </div>
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.StatusMessage, false))" />
+
+<div class="cm-card mb-4" style="max-width: 720px;">
+    <h2 class="cm-card-title">Novo evento</h2>
+    <form method="post" asp-page-handler="Criar" class="row g-2">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="col-md-5">
+            <label asp-for="Input.ProcessId" class="form-label"></label>
+            <select asp-for="Input.ProcessId" class="form-select">
+                <option value="">Selecione...</option>
+                @foreach (var processo in Model.ProcessosDisponiveis)
+                {
+                    <option value="@processo.Id">@(processo.Title ?? processo.ComprasGovId ?? processo.PncpId ?? "Processo")</option>
+                }
+            </select>
+            <span asp-validation-for="Input.ProcessId" class="text-danger"></span>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Input.DataHora" class="form-label"></label>
+            <input asp-for="Input.DataHora" type="datetime-local" class="form-control" />
+            <span asp-validation-for="Input.DataHora" class="text-danger"></span>
+            <span class="cm-meta">Horário de Brasília</span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.Descricao" class="form-label"></label>
+            <input asp-for="Input.Descricao" class="form-control" placeholder="ex.: Reunião de alinhamento com o pregoeiro" />
+            <span asp-validation-for="Input.Descricao" class="text-danger"></span>
+        </div>
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar à agenda</button>
+        </div>
+    </form>
 </div>
 
 @if (Model.Itens.Count == 0)
@@ -18,7 +52,7 @@
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
             Icon: "calendar-event",
             Title: "Nenhum evento agendado",
-            Description: "Quando uma mensagem anunciar a reabertura de uma sessão com data e hora, ela aparece aqui automaticamente."))" />
+            Description: "Quando uma mensagem anunciar a reabertura de uma sessão com data e hora, ela aparece aqui automaticamente — ou adicione um evento manualmente acima."))" />
     </div>
 }
 else
@@ -33,6 +67,7 @@ else
                         <th>Evento</th>
                         <th>Quando</th>
                         <th>Origem</th>
+                        <th class="text-end">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -65,10 +100,19 @@ else
                                 }
                             </td>
                             <td class="cm-meta" style="max-width: 320px; white-space: normal;">"@item.Evento.TrechoOriginal"</td>
+                            <td class="text-end">
+                                <form method="post" asp-page-handler="Cancelar" asp-route-id="@item.Evento.Id" onsubmit="return confirm('Cancelar este evento da agenda?')">
+                                    <button type="submit" class="btn btn-sm btn-danger-soft">Cancelar</button>
+                                </form>
+                            </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
     </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
 }

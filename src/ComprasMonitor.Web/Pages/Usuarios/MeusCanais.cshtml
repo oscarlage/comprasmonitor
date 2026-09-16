@@ -12,6 +12,8 @@
     </div>
 </div>
 
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.StatusMessage, false))" />
+
 <div class="cm-card mb-4" style="max-width: 640px;">
     <h2 class="cm-card-title">Sistema (dentro do app)</h2>
     <p class="cm-meta">
@@ -19,6 +21,12 @@
         canal com envio real hoje. Os demais abaixo salvam o endereço, mas o envio de verdade
         ainda não está configurado.
     </p>
+    <form method="post" asp-page-handler="TestarAlerta">
+        <button type="submit" class="btn btn-warning">
+            <i class="bi bi-bell-fill" aria-hidden="true"></i> Testar alerta
+        </button>
+        <span class="cm-meta ms-2">Cria um alerta de teste para você conferir o som e o aviso na tela.</span>
+    </form>
 </div>
 
 <div class="cm-card mb-4" style="max-width: 640px;">

@@ -14,11 +14,16 @@ public enum AgendaEventoStatus
 public static class AgendaEventoTipos
 {
     public const string SessionReopening = "SESSION_REOPENING";
+
+    /// <summary>Evento criado manualmente pelo usuário, sem mensagem de origem.</summary>
+    public const string Manual = "MANUAL";
 }
 
 /// <summary>
-/// Evento extraído de uma mensagem do chat com data/hora reconhecível (ver
-/// SessaoEventoExtractor). Nunca apagado ao ser reagendado — o registro antigo vira
+/// Evento de agenda de um processo — extraído automaticamente de uma mensagem do chat (ver
+/// SessaoEventoExtractor, <see cref="OrigemMensagemId"/> preenchido) ou criado manualmente
+/// pelo usuário (<see cref="OrigemMensagemId"/> nulo, <see cref="TrechoOriginal"/> guarda a
+/// descrição digitada). Nunca apagado ao ser reagendado — o registro antigo vira
 /// <see cref="AgendaEventoStatus.Reagendado"/> e aponta para o novo via
 /// <see cref="SubstituidoPorId"/>, preservando o histórico.
 /// </summary>
@@ -32,8 +37,14 @@ public sealed class AgendaEvento
     public DateTimeOffset DataHoraEvento { get; set; }
     public required string TrechoOriginal { get; set; }
 
-    public Guid OrigemMensagemId { get; set; }
+    /// <summary>Nulo para eventos criados manualmente.</summary>
+    public Guid? OrigemMensagemId { get; set; }
     public Message? OrigemMensagem { get; set; }
+
+    /// <summary>Preenchido quando o evento foi criado manualmente (não pela detecção
+    /// automática) — quem criou.</summary>
+    public Guid? CriadoPorUserId { get; set; }
+    public User? CriadoPorUser { get; set; }
 
     public AgendaEventoStatus Status { get; set; }
     public Guid? SubstituidoPorId { get; set; }

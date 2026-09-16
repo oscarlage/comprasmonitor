@@ -133,6 +133,7 @@ public sealed class ComprasMonitorDbContext(
             b.HasIndex(x => x.OrigemMensagemId).IsUnique();
             b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.OrigemMensagem).WithMany().HasForeignKey(x => x.OrigemMensagemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.CriadoPorUser).WithMany().HasForeignKey(x => x.CriadoPorUserId).OnDelete(DeleteBehavior.Restrict);
             b.Property(x => x.Status).HasConversion<string>();
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
         });

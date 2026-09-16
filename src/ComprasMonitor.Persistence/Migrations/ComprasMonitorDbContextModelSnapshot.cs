@@ -31,10 +31,13 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CriadoPorUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("DataHoraEvento")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("OrigemMensagemId")
+                    b.Property<Guid?>("OrigemMensagemId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ProcessId")
@@ -56,6 +59,8 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CriadoPorUserId");
 
                     b.HasIndex("OrigemMensagemId")
                         .IsUnique();
@@ -1281,17 +1286,23 @@ namespace ComprasMonitor.Persistence.Migrations
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.AgendaEvento", b =>
                 {
+                    b.HasOne("ComprasMonitor.Domain.Entities.User", "CriadoPorUser")
+                        .WithMany()
+                        .HasForeignKey("CriadoPorUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ComprasMonitor.Domain.Entities.Message", "OrigemMensagem")
                         .WithMany()
                         .HasForeignKey("OrigemMensagemId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
                         .WithMany()
                         .HasForeignKey("ProcessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CriadoPorUser");
 
                     b.Navigation("OrigemMensagem");
 
