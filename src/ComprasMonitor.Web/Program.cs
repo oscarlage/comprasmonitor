@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/Dashboard");
+    options.Conventions.AuthorizeFolder("/Agenda");
     options.Conventions.AuthorizeFolder("/Processos");
     options.Conventions.AuthorizeFolder("/Oportunidades");
     options.Conventions.AuthorizeFolder("/Empresa");

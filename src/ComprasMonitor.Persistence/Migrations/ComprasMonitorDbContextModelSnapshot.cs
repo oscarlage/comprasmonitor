@@ -22,6 +22,49 @@ namespace ComprasMonitor.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AgendaEvento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DataHoraEvento")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrigemMensagemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("SubstituidoPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TrechoOriginal")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrigemMensagemId")
+                        .IsUnique();
+
+                    b.HasIndex("ProcessId", "Status");
+
+                    b.ToTable("AgendaEventos");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Alert", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1177,6 +1220,25 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AgendaEvento", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Message", "OrigemMensagem")
+                        .WithMany()
+                        .HasForeignKey("OrigemMensagemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithMany()
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OrigemMensagem");
+
+                    b.Navigation("Process");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Alert", b =>

@@ -27,6 +27,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Proposal> Proposals => Set<Proposal>();
     public DbSet<ProposalHistory> ProposalHistories => Set<ProposalHistory>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<AgendaEvento> AgendaEventos => Set<AgendaEvento>();
     public DbSet<Informativo> Informativos => Set<Informativo>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
@@ -122,6 +123,16 @@ public sealed class ComprasMonitorDbContext(
         {
             b.HasIndex(x => new { x.ProcessId, x.ChaveMensagemOrigem }).IsUnique();
             b.HasOne(x => x.Process).WithMany(x => x.Messages).HasForeignKey(x => x.ProcessId);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<AgendaEvento>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.Status });
+            b.HasIndex(x => x.OrigemMensagemId).IsUnique();
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.OrigemMensagem).WithMany().HasForeignKey(x => x.OrigemMensagemId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Status).HasConversion<string>();
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
         });
 

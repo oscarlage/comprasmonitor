@@ -222,6 +222,7 @@ public static class ComprasGovIngestion
 
         await db.SaveChangesAsync(cancellationToken);
         await Alerting.AlertEngine.EvaluateNovasMensagensAsync(db, companyId, processId, novasMensagens, cancellationToken);
+        await Alerting.AgendaEngine.EvaluateNovasMensagensAsync(db, processId, novasMensagens, cancellationToken);
 
         return (newCount, reachedKnownMessage, false);
     }

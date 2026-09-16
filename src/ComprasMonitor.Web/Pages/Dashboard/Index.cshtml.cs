@@ -13,6 +13,7 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
     public int SemSincronizacaoRecente { get; set; }
     public int MensagensUltimas24h { get; set; }
     public int AlertasUltimos7Dias { get; set; }
+    public int SessoesAgendadasProximas { get; set; }
 
     public Dictionary<MonitoringStatus, int> PorStatus { get; set; } = new();
     public int ComprasGovCount { get; set; }
@@ -37,6 +38,8 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
         SemSincronizacaoRecente = await monitorados.CountAsync(p => p.LastSyncAt == null || p.LastSyncAt < limiteEstagnacao);
         MensagensUltimas24h = await db.Messages.CountAsync(m => m.CollectedAt >= agora.AddHours(-24));
         AlertasUltimos7Dias = await db.Alerts.CountAsync(a => a.CreatedAt >= agora.AddDays(-7));
+        SessoesAgendadasProximas = await db.AgendaEventos.CountAsync(e =>
+            e.Status == AgendaEventoStatus.Agendado && e.DataHoraEvento >= agora && e.DataHoraEvento < agora.AddHours(72));
 
         PorStatus = await monitorados
             .GroupBy(p => p.MonitoringStatus)

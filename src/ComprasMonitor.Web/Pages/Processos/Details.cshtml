@@ -273,6 +273,37 @@
     }
 </section>
 
+@if (Model.EventosAgenda.Count > 0)
+{
+    <section class="cm-card mb-4">
+        <div class="cm-card-header">
+            <div>
+                <h2 class="cm-card-title">Agenda</h2>
+                <p class="cm-card-subtitle">Eventos detectados automaticamente nas mensagens do certame.</p>
+            </div>
+        </div>
+        @foreach (var evento in Model.EventosAgenda)
+        {
+            var (label, badge) = evento.Status switch
+            {
+                ComprasMonitor.Domain.Entities.AgendaEventoStatus.Agendado => ("Agendado", "status-success"),
+                ComprasMonitor.Domain.Entities.AgendaEventoStatus.Reagendado => ("Reagendado", "status-encerrado"),
+                ComprasMonitor.Domain.Entities.AgendaEventoStatus.Realizado => ("Realizado", "status-encerrado"),
+                _ => ("Cancelado", "status-encerrado"),
+            };
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2 pb-2 border-bottom">
+                <div>
+                    <strong class="@(evento.Status == ComprasMonitor.Domain.Entities.AgendaEventoStatus.Reagendado ? "text-decoration-line-through text-muted" : "")">
+                        @ComprasMonitor.Web.Pages.Agenda.IndexModel.TipoLabel(evento.Tipo) — @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(evento.DataHoraEvento, "dd/MM/yyyy HH:mm")
+                    </strong>
+                    <div class="cm-meta">"@evento.TrechoOriginal"</div>
+                </div>
+                <span class="cm-status @badge">@label</span>
+            </div>
+        }
+    </section>
+}
+
 <section class="cm-card mb-4">
     <div class="cm-card-header">
         <div>

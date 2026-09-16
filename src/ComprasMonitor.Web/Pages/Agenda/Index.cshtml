@@ -1,0 +1,74 @@
+@page
+@model ComprasMonitor.Web.Pages.Agenda.IndexModel
+
+@{
+    ViewData["Title"] = "Agenda";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Agenda</h1>
+        <p class="page-subtitle">Reaberturas de sessão detectadas automaticamente nas mensagens dos certames.</p>
+    </div>
+</div>
+
+@if (Model.Itens.Count == 0)
+{
+    <div class="cm-card">
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "calendar-event",
+            Title: "Nenhum evento agendado",
+            Description: "Quando uma mensagem anunciar a reabertura de uma sessão com data e hora, ela aparece aqui automaticamente."))" />
+    </div>
+}
+else
+{
+    <div class="cm-card p-0">
+        <div class="table-responsive">
+            <table class="table cm-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Portal</th>
+                        <th>Processo</th>
+                        <th>Evento</th>
+                        <th>Quando</th>
+                        <th>Origem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Itens)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    @foreach (var badge in ComprasMonitor.Web.Infrastructure.ProcessPortalLinks.For(item.Processo))
+                                    {
+                                        <partial name="_PortalBadge" model="@badge" />
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <a asp-page="/Processos/Details" asp-route-id="@item.Processo.Id" class="cm-row-link">
+                                    @(item.Processo.Title ?? item.Processo.ComprasGovId ?? item.Processo.PncpId ?? "Processo")
+                                </a>
+                                <div class="cm-id-muted">@(item.Processo.OrgaoNome ?? "—")</div>
+                            </td>
+                            <td>@ComprasMonitor.Web.Pages.Agenda.IndexModel.TipoLabel(item.Evento.Tipo)</td>
+                            <td>
+                                <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(item.Evento.DataHoraEvento, "dd/MM/yyyy HH:mm")</strong>
+                                @if (item.HorarioAnterior is not null)
+                                {
+                                    <div class="cm-meta text-decoration-line-through">
+                                        @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(item.HorarioAnterior.DataHoraEvento, "dd/MM/yyyy HH:mm")
+                                    </div>
+                                    <div class="cm-meta">Reagendado</div>
+                                }
+                            </td>
+                            <td class="cm-meta" style="max-width: 320px; white-space: normal;">"@item.Evento.TrechoOriginal"</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
