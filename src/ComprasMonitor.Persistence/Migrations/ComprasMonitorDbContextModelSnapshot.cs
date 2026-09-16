@@ -369,6 +369,59 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("Companies");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.CompanyNotificationSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SmtpHost")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("SmtpPorta")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SmtpRemetente")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SmtpSenhaProtegida")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("SmtpUsarSsl")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SmtpUsuario")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TelegramBotTokenProtegido")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TelegramBotUsuario")
+                        .HasColumnType("text");
+
+                    b.Property<string>("WhatsAppAccessTokenProtegido")
+                        .HasColumnType("text");
+
+                    b.Property<string>("WhatsAppBusinessAccountId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("WhatsAppPhoneNumberId")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique();
+
+                    b.ToTable("CompanyNotificationSettings");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.DomainValue", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1337,6 +1390,17 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Process");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.CompanyNotificationSettings", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Informativo", b =>

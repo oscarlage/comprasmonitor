@@ -39,6 +39,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<ProcessAssignment> ProcessAssignments => Set<ProcessAssignment>();
     public DbSet<NotificationChannel> NotificationChannels => Set<NotificationChannel>();
     public DbSet<AlertRule> AlertRules => Set<AlertRule>();
+    public DbSet<CompanyNotificationSettings> CompanyNotificationSettings => Set<CompanyNotificationSettings>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
 
@@ -205,6 +206,13 @@ public sealed class ComprasMonitorDbContext(
             b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             b.Property(x => x.Tipo).HasConversion<string>();
             b.HasQueryFilter(x => x.User!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<CompanyNotificationSettings>(b =>
+        {
+            b.HasIndex(x => x.CompanyId).IsUnique();
+            b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<AlertRule>(b =>

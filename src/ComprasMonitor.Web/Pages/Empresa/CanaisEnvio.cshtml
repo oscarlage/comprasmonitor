@@ -1,0 +1,119 @@
+@page
+@model ComprasMonitor.Web.Pages.Empresa.CanaisEnvioModel
+@{
+    ViewData["Title"] = "Canais de envio";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Empresa</h1>
+        <p class="page-subtitle">Credenciais usadas para enviar alertas por e-mail, Telegram e WhatsApp.</p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Configuracoes">Configurações</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="ChavesApi">Chaves de API</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Conexoes">Conexões</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="CanaisEnvio">Canais de envio</a></li>
+</ul>
+
+<div class="alert alert-light border">
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+    Esta tela só guarda a configuração. <strong>O envio real ainda não está implementado</strong> —
+    assim que as credenciais forem preenchidas e o código de envio for construído, os alertas
+    passam a sair de verdade por esses canais. Até lá, o alerta crítico continua funcionando
+    normalmente dentro do próprio Monitor (canal Sistema).
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.StatusMessage, false))" />
+
+<form method="post">
+    <div asp-validation-summary="All" class="text-danger"></div>
+
+    <div class="cm-card mb-4" style="max-width: 640px;">
+        <div class="cm-card-header">
+            <h2 class="cm-card-title mb-0">E-mail (SMTP)</h2>
+            <span class="cm-status @(Model.SmtpConfigurado ? "status-success" : "status-encerrado")">@(Model.SmtpConfigurado ? "Configurado" : "Não configurado")</span>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-8">
+                <label asp-for="Input.SmtpHost" class="form-label"></label>
+                <input asp-for="Input.SmtpHost" class="form-control" placeholder="smtp.seuprovedor.com" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.SmtpPorta" class="form-label"></label>
+                <input asp-for="Input.SmtpPorta" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Input.SmtpUsuario" class="form-label"></label>
+                <input asp-for="Input.SmtpUsuario" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Input.SmtpSenha" class="form-label"></label>
+                <input asp-for="Input.SmtpSenha" class="form-control" placeholder="@(Model.SmtpConfigurado ? "•••••• (deixe em branco para manter)" : "")" />
+            </div>
+            <div class="col-md-8">
+                <label asp-for="Input.SmtpRemetente" class="form-label"></label>
+                <input asp-for="Input.SmtpRemetente" class="form-control" placeholder="alertas@suaempresa.com" />
+                <span asp-validation-for="Input.SmtpRemetente" class="text-danger"></span>
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check">
+                    <input asp-for="Input.SmtpUsarSsl" class="form-check-input" />
+                    <label asp-for="Input.SmtpUsarSsl" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cm-card mb-4" style="max-width: 640px;">
+        <div class="cm-card-header">
+            <h2 class="cm-card-title mb-0">Telegram</h2>
+            <span class="cm-status @(Model.TelegramConfigurado ? "status-success" : "status-encerrado")">@(Model.TelegramConfigurado ? "Configurado" : "Não configurado")</span>
+        </div>
+        <p class="cm-meta">Crie um bot com o <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@@BotFather</a> no Telegram para obter o token.</p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Input.TelegramBotUsuario" class="form-label"></label>
+                <input asp-for="Input.TelegramBotUsuario" class="form-control" placeholder="@@ComprasMonitorBot" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Input.TelegramBotToken" class="form-label"></label>
+                <input asp-for="Input.TelegramBotToken" class="form-control" placeholder="@(Model.TelegramConfigurado ? "•••••• (deixe em branco para manter)" : "")" />
+            </div>
+        </div>
+    </div>
+
+    <div class="cm-card mb-4" style="max-width: 640px;">
+        <div class="cm-card-header">
+            <h2 class="cm-card-title mb-0">WhatsApp</h2>
+            <span class="cm-status @(Model.WhatsAppConfigurado ? "status-success" : "status-encerrado")">@(Model.WhatsAppConfigurado ? "Configurado" : "Não configurado")</span>
+        </div>
+        <p class="cm-meta">
+            Campos da <strong>WhatsApp Cloud API</strong> oficial da Meta (ou de um provedor homologado
+            como Twilio/Zenvia/360dialog) — nunca use um cliente não oficial (ex.: Evolution API,
+            Baileys): viola os termos do WhatsApp e arrisca banir o número.
+        </p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Input.WhatsAppPhoneNumberId" class="form-label"></label>
+                <input asp-for="Input.WhatsAppPhoneNumberId" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Input.WhatsAppBusinessAccountId" class="form-label"></label>
+                <input asp-for="Input.WhatsAppBusinessAccountId" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Input.WhatsAppAccessToken" class="form-label"></label>
+                <input asp-for="Input.WhatsAppAccessToken" class="form-control" placeholder="@(Model.WhatsAppConfigurado ? "•••••• (deixe em branco para manter)" : "")" />
+            </div>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Salvar</button>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
