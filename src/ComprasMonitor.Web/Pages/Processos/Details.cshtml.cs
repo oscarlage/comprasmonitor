@@ -31,8 +31,7 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
     public int PaginasPropostas => Math.Max(1, (int)Math.Ceiling(TotalPropostas / 25d));
     public int PaginasMensagens => Math.Max(1, (int)Math.Ceiling(TotalMensagens / 25d));
     public static string Moeda(decimal? value) => value?.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "Não informado";
-    public static string HoraBrasilia(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(
-        DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).ToString("dd/MM/yyyy HH:mm:ss");
+    public static string HoraBrasilia(DateTime utc) => ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(utc, "dd/MM/yyyy HH:mm:ss");
     public string ParticipanteNome(string? document) => string.IsNullOrEmpty(document) ? "Não informado"
         : Processo.Participants.FirstOrDefault(p => p.Identificacao == document)?.Nome is { } name ? $"{name} ({document})" : document;
 

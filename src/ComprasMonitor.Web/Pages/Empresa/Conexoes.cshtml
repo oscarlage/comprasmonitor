@@ -1,0 +1,86 @@
+@page
+@model ComprasMonitor.Web.Pages.Empresa.ConexoesModel
+@using ComprasMonitor.Domain.Connectors
+@{
+    ViewData["Title"] = "Conexões";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Empresa</h1>
+        <p class="page-subtitle">Status dos portais e conectores usados para coletar seus processos.</p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Configuracoes">Configurações</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="ChavesApi">Chaves de API</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="Conexoes">Conexões</a></li>
+</ul>
+
+<div class="cm-card mb-4" style="max-width: 640px;">
+    <div class="cm-card-header">
+        <div class="d-flex align-items-center gap-2">
+            <partial name="_PortalBadge" model="@(new ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel(PortalIds.ComprasGov, null))" />
+            <h2 class="cm-card-title mb-0">Compras.gov</h2>
+        </div>
+    </div>
+
+    <div class="cm-field-grid mb-3">
+        <div>
+            <div class="cm-field-label">API pública (Open Data)</div>
+            <div class="cm-field-value"><span class="cm-dot cm-dot-on"></span>Disponível</div>
+        </div>
+        <div>
+            <div class="cm-field-label">Browser Connector</div>
+            <div class="cm-field-value">
+                @if (Model.Status.BrowserConnectorOnline)
+                {
+                    <span class="cm-dot cm-dot-on"></span> <text>Conectado</text>
+                }
+                else if (Model.Status.ChavesAtivas > 0)
+                {
+                    <span class="cm-dot cm-dot-off"></span> <text>Offline</text>
+                }
+                else
+                {
+                    <span class="cm-dot cm-dot-off"></span> <text>Não configurado</text>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="cm-field-grid">
+        <div>
+            <div class="cm-field-label">Última comunicação da extensão</div>
+            <div class="cm-field-value">@(Model.Status.UltimaComunicacao is { } uc ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(uc) : "Nunca")</div>
+        </div>
+        <div>
+            <div class="cm-field-label">Última sincronização com sucesso</div>
+            <div class="cm-field-value">@(Model.Status.UltimaSincronizacaoComSucesso is { } us ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(us) : "Nunca")</div>
+        </div>
+    </div>
+
+    @if (Model.Status.ChavesAtivas == 0)
+    {
+        <div class="alert alert-light border mt-3 mb-0">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            Nenhuma chave de API ativa. <a asp-page="ChavesApi">Gere uma chave</a> e configure a
+            extensão de navegador para começar a receber capturas.
+        </div>
+    }
+    else
+    {
+        <p class="cm-meta mt-3 mb-0"><a asp-page="ChavesApi">Gerenciar chaves de API →</a></p>
+    }
+</div>
+
+<div class="cm-card" style="max-width: 640px;">
+    <div class="cm-card-header">
+        <div class="d-flex align-items-center gap-2">
+            <partial name="_PortalBadge" model="@(new ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel(PortalIds.Pncp, null))" />
+            <h2 class="cm-card-title mb-0">PNCP</h2>
+        </div>
+    </div>
+    <div class="cm-field-value"><span class="cm-dot cm-dot-on"></span>Disponível</div>
+</div>

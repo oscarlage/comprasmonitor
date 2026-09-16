@@ -20,8 +20,7 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
 
     public IList<UltimaAtualizacao> UltimasAtualizacoes { get; set; } = [];
 
-    public static string HoraBrasilia(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(
-        DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).ToString("dd/MM/yyyy HH:mm");
+    public static string HoraBrasilia(DateTime utc) => ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(utc);
 
     public sealed record UltimaAtualizacao(Guid ProcessId, string Titulo, string? OrgaoNome, string? ComprasGovId, string? PncpId, DateTimeOffset Quando, string Evento);
 
