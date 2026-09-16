@@ -6,6 +6,10 @@ public sealed class Company
     public required string Name { get; set; }
     public required string Document { get; set; }
 
+    /// <summary>Nomes fantasia/variações pelas quais a empresa pode ser citada no chat do
+    /// certame, além da razão social (Name) e do CNPJ (Document) — ver MencaoDetector.</summary>
+    public string[] Aliases { get; set; } = [];
+
     public ICollection<User> Users { get; set; } = new List<User>();
     public ICollection<Process> Processes { get; set; } = new List<Process>();
 }

@@ -19,6 +19,7 @@ public static class DefaultAlertRules
     public static readonly IReadOnlyList<Definition> Catalog =
     [
         new("convocacao_dirigida", AlertSeverity.Critico, true, true, ["telegram", "email"], true),
+        new("mencao_empresa", AlertSeverity.Critico, true, true, ["sistema", "telegram", "email"], true),
         new("prazo_proximo", AlertSeverity.Critico, true, true, ["telegram", "email"], true),
         new("mensagem_dirigida", AlertSeverity.Alto, true, true, ["telegram", "email"], false),
         new("nossa_desclassificacao", AlertSeverity.Alto, true, true, ["telegram", "email"], false),

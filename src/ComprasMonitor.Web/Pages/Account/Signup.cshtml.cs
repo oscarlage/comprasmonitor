@@ -76,6 +76,17 @@ public class SignupModel(ComprasMonitorDbContext db) : PageModel
         db.Companies.Add(company);
         db.Users.Add(user);
 
+        db.NotificationChannels.Add(new NotificationChannel
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            Tipo = NotificationChannelType.Sistema,
+            Endereco = "",
+            Verificado = true,
+            Ativo = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
         foreach (var rule in DefaultAlertRules.Catalog)
         {
             db.AlertRules.Add(new AlertRule

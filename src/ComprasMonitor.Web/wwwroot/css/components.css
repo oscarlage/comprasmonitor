@@ -52,6 +52,53 @@
 .status-success { background: var(--cm-success-light); color: var(--cm-success); }
 .status-danger { background: var(--cm-danger-light); color: var(--cm-danger); }
 
+/* ---- Alerta crítico (menção à empresa) ---- */
+.cm-ativar-alertas-btn {
+  position: fixed;
+  bottom: var(--cm-space-4);
+  right: var(--cm-space-4);
+  z-index: 1040;
+  background: var(--cm-warning);
+  color: #1a1a1a;
+  border: none;
+  border-radius: var(--cm-radius);
+  padding: 10px 16px;
+  font-weight: 600;
+  box-shadow: var(--cm-shadow-md, 0 4px 12px rgba(0,0,0,.2));
+  cursor: pointer;
+}
+
+.cm-alerta-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  padding: var(--cm-space-4);
+}
+
+.cm-alerta-box {
+  background: var(--cm-danger, #c0392b);
+  color: #fff;
+  border-radius: var(--cm-radius-lg);
+  padding: var(--cm-space-5);
+  max-width: 520px;
+  width: 100%;
+  text-align: center;
+  animation: cm-alerta-pulse 1.5s ease-in-out infinite;
+}
+
+.cm-alerta-icon { font-size: 40px; line-height: 1; margin-bottom: var(--cm-space-2); }
+
+/* Pulsação lenta (1.5s) e de baixo contraste de opacidade — nunca strobe, para não
+   representar risco a pessoas fotossensíveis. */
+@keyframes cm-alerta-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(192, 57, 41, 0.7); }
+  50% { box-shadow: 0 0 0 18px rgba(192, 57, 41, 0); }
+}
+
 /* ---- Badges de portal (arquitetura multiportal) ---- */
 .cm-portal {
   display: inline-flex;

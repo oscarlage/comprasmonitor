@@ -1,0 +1,97 @@
+@page
+@model ComprasMonitor.Web.Pages.Usuarios.MeusCanaisModel
+@using ComprasMonitor.Domain.Entities
+@{
+    ViewData["Title"] = "Meus Canais";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Meus canais de notificação</h1>
+        <p class="page-subtitle">Onde você recebe alertas críticos, como menção da sua empresa no chat de um certame.</p>
+    </div>
+</div>
+
+<div class="cm-card mb-4" style="max-width: 640px;">
+    <h2 class="cm-card-title">Sistema (dentro do app)</h2>
+    <p class="cm-meta">
+        Alerta visual e sonoro nesta tela enquanto você estiver com o Monitor aberto — é o único
+        canal com envio real hoje. Os demais abaixo salvam o endereço, mas o envio de verdade
+        ainda não está configurado.
+    </p>
+</div>
+
+<div class="cm-card mb-4" style="max-width: 640px;">
+    <h2 class="cm-card-title">Adicionar canal</h2>
+    <form method="post" asp-page-handler="Adicionar" class="row g-2 align-items-end">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="col-auto">
+            <label asp-for="Input.Tipo" class="form-label"></label>
+            <select asp-for="Input.Tipo" class="form-select">
+                <option value="@NotificationChannelType.Email">E-mail</option>
+                <option value="@NotificationChannelType.WhatsApp">WhatsApp</option>
+                <option value="@NotificationChannelType.Telegram">Telegram</option>
+            </select>
+        </div>
+        <div class="col">
+            <label asp-for="Input.Endereco" class="form-label"></label>
+            <input asp-for="Input.Endereco" class="form-control" placeholder="ex.: nome@empresa.com, +55 11 99999-9999 ou @@usuario" />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar</button>
+        </div>
+    </form>
+</div>
+
+<div class="cm-card p-0">
+    <div class="table-responsive">
+        <table class="table cm-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Tipo</th>
+                    <th>Endereço</th>
+                    <th>Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var canal in Model.Canais)
+                {
+                    <tr>
+                        <td>@canal.Tipo</td>
+                        <td>@(canal.Tipo == NotificationChannelType.Sistema ? "—" : canal.Endereco)</td>
+                        <td>
+                            @if (canal.Ativo)
+                            {
+                                <span class="cm-status status-success">Ativo</span>
+                            }
+                            else
+                            {
+                                <span class="cm-status status-encerrado">Inativo</span>
+                            }
+                            @if (canal.Tipo != NotificationChannelType.Sistema)
+                            {
+                                <span class="cm-meta ms-1">(envio real ainda não configurado)</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <form method="post" asp-page-handler="AlternarAtivo" asp-route-id="@canal.Id" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-ghost">@(canal.Ativo ? "Desativar" : "Ativar")</button>
+                            </form>
+                            @if (canal.Tipo != NotificationChannelType.Sistema)
+                            {
+                                <form method="post" asp-page-handler="Remover" asp-route-id="@canal.Id" class="d-inline" onsubmit="return confirm('Remover este canal?')">
+                                    <button type="submit" class="btn btn-sm btn-danger-soft">Remover</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -30,6 +30,10 @@
             <div class="cm-topbar-spacer"></div>
             <div class="cm-topbar-user">
                 <span class="cm-user-name d-none d-sm-inline">@User.Identity!.Name</span>
+                <a asp-page="/Usuarios/MeusCanais" class="btn btn-ghost btn-sm" title="Meus canais de notificação">
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                    <span class="d-none d-sm-inline">Meus Canais</span>
+                </a>
                 <form method="post" asp-page="/Account/Logout">
                     <button type="submit" class="btn btn-ghost btn-sm">
                         <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
@@ -58,6 +62,22 @@
                 @RenderBody()
             </main>
         </div>
+
+        <button type="button" id="cm-ativar-alertas" class="cm-ativar-alertas-btn" hidden>
+            <i class="bi bi-bell-fill" aria-hidden="true"></i> Ativar alertas sonoros
+        </button>
+
+        <div id="cm-alerta-critico-overlay" class="cm-alerta-overlay" hidden>
+            <div class="cm-alerta-box">
+                <div class="cm-alerta-icon">🚨</div>
+                <h2 id="cm-alerta-titulo"></h2>
+                <p id="cm-alerta-corpo"></p>
+                <div class="d-flex gap-2 justify-content-center mt-3 flex-wrap">
+                    <a id="cm-alerta-abrir-processo" href="#" class="btn btn-light" target="_blank" rel="noopener noreferrer">Abrir processo</a>
+                    <button type="button" id="cm-alerta-reconhecer" class="btn btn-danger">Reconhecer</button>
+                </div>
+            </div>
+        </div>
     }
     else
     {
@@ -70,6 +90,10 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/layout.js" asp-append-version="true"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <script src="~/js/alertas-criticos.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

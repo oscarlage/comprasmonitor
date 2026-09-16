@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ComprasMonitor.Collector;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Persistence;
@@ -100,5 +101,19 @@ app.MapGet("/api/ingest/comprasgov/fila", async (
     await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
     return await ComprasGovIngestEndpoint.HandleFilaAsync(db, cancellationToken);
 });
+
+// Alerta crítico em tempo real (polling) — sustentado pelo canal Sistema, autenticado por
+// cookie (usuário logado no navegador). Ver AlertasEndpoint e _Layout.cshtml.
+app.MapGet("/api/alertas/pendentes", async (ComprasMonitorDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken) =>
+{
+    var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    return await AlertasEndpoint.HandlePendentesAsync(db, userId, cancellationToken);
+}).RequireAuthorization();
+
+app.MapPost("/api/alertas/{deliveryId:guid}/reconhecer", async (Guid deliveryId, ComprasMonitorDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken) =>
+{
+    var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    return await AlertasEndpoint.HandleReconhecerAsync(db, userId, deliveryId, cancellationToken);
+}).RequireAuthorization();
 
 app.Run();

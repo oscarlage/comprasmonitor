@@ -9,9 +9,9 @@ namespace ComprasMonitor.Collector.Alerting;
 /// Alert/AlertDelivery. Roda só sobre registros novos/alterados daquela execução —
 /// nunca varre a base inteira (ver módulo de alertas §6).
 ///
-/// Esta primeira versão cobre apenas `convocacao_dirigida` (checkpoint 4 da ordem de
-/// construção). Os demais eventos do catálogo (DefaultAlertRules) entram depois,
-/// reusando ResolveDestinatariosAsync/CriarAlertaAsync.
+/// Cobre `convocacao_dirigida` (destinatário exato) e `mencao_empresa` (CNPJ/razão
+/// social/alias em qualquer mensagem — ver MencaoDetector). Os demais eventos do catálogo
+/// (DefaultAlertRules) entram depois, reusando ResolveDestinatariosAsync/CriarEntregasAsync.
 /// </summary>
 public static class AlertEngine
 {
@@ -21,50 +21,63 @@ public static class AlertEngine
         if (novasMensagens.Count == 0)
             return;
 
-        var rule = await db.AlertRules.FirstOrDefaultAsync(
-            r => r.CompanyId == companyId && r.Evento == "convocacao_dirigida" && r.Ativo, cancellationToken);
-        if (rule is null)
-            return;
-
         var company = await db.Companies.FirstAsync(c => c.Id == companyId, cancellationToken);
+        var convocacaoRule = await db.AlertRules.FirstOrDefaultAsync(
+            r => r.CompanyId == companyId && r.Evento == "convocacao_dirigida" && r.Ativo, cancellationToken);
+        var mencaoRule = await db.AlertRules.FirstOrDefaultAsync(
+            r => r.CompanyId == companyId && r.Evento == "mencao_empresa" && r.Ativo, cancellationToken);
+
+        if (convocacaoRule is null && mencaoRule is null)
+            return;
 
         foreach (var mensagem in novasMensagens)
         {
             // "8" = convocação (ver COMPRASGOV_API_MAPEADA.md §6.7). Só dirigida à
             // nossa empresa quando o CNPJ destinatário bate com o da empresa.
-            if (mensagem.Categoria != "8")
-                continue;
-            if (mensagem.IdentificadorDestinatario != company.Document)
-                continue;
-
-            var dedupKey = $"convocacao_dirigida:{processId}:{mensagem.Id}";
-            var jaExiste = await db.Alerts.AnyAsync(a => a.CompanyId == companyId && a.DedupKey == dedupKey, cancellationToken);
-            if (jaExiste)
-                continue;
-
-            var prazo = DeadlineExtractor.Extract(mensagem.Texto);
-
-            var alert = new Alert
+            if (convocacaoRule is not null && mensagem.Categoria == "8" && mensagem.IdentificadorDestinatario == company.Document)
             {
-                Id = Guid.NewGuid(),
-                CompanyId = companyId,
-                ProcessId = processId,
-                Evento = rule.Evento,
-                Severidade = rule.Severidade,
-                Titulo = "Convocação dirigida à empresa",
-                Corpo = mensagem.Texto,
-                PrazoEm = prazo?.PrazoEm,
-                TrechoOriginal = prazo?.TrechoOriginal,
-                OrigemTipo = "message",
-                OrigemId = mensagem.Id,
-                DedupKey = dedupKey,
-                CreatedAt = DateTimeOffset.UtcNow,
-            };
-            db.Alerts.Add(alert);
-            await db.SaveChangesAsync(cancellationToken);
+                var prazo = DeadlineExtractor.Extract(mensagem.Texto);
+                await CriarAlertaSeNovoAsync(db, convocacaoRule, companyId, processId, mensagem,
+                    "Convocação dirigida à empresa", prazo?.PrazoEm, prazo?.TrechoOriginal, cancellationToken);
+            }
 
-            await CriarEntregasAsync(db, alert, rule, cancellationToken);
+            if (mencaoRule is not null && MencaoDetector.Detecta(mensagem.Texto, company))
+            {
+                await CriarAlertaSeNovoAsync(db, mencaoRule, companyId, processId, mensagem,
+                    "Empresa mencionada no chat do certame", prazoEm: null, trechoOriginal: null, cancellationToken);
+            }
         }
+    }
+
+    private static async Task CriarAlertaSeNovoAsync(
+        ComprasMonitorDbContext db, AlertRule rule, Guid companyId, Guid processId, Message mensagem,
+        string titulo, DateTimeOffset? prazoEm, string? trechoOriginal, CancellationToken cancellationToken)
+    {
+        var dedupKey = $"{rule.Evento}:{processId}:{mensagem.Id}";
+        var jaExiste = await db.Alerts.AnyAsync(a => a.CompanyId == companyId && a.DedupKey == dedupKey, cancellationToken);
+        if (jaExiste)
+            return;
+
+        var alert = new Alert
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            ProcessId = processId,
+            Evento = rule.Evento,
+            Severidade = rule.Severidade,
+            Titulo = titulo,
+            Corpo = mensagem.Texto,
+            PrazoEm = prazoEm,
+            TrechoOriginal = trechoOriginal,
+            OrigemTipo = "message",
+            OrigemId = mensagem.Id,
+            DedupKey = dedupKey,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        db.Alerts.Add(alert);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await CriarEntregasAsync(db, alert, rule, cancellationToken);
     }
 
     private static async Task CriarEntregasAsync(ComprasMonitorDbContext db, Alert alert, AlertRule rule, CancellationToken cancellationToken)

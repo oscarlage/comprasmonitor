@@ -33,6 +33,11 @@
             <input asp-for="Input.Document" class="form-control" placeholder="00.000.000/0000-00" />
             <span asp-validation-for="Input.Document" class="text-danger"></span>
         </div>
+        <div class="form-group mb-3">
+            <label asp-for="Input.Aliases" class="form-label"></label>
+            <textarea asp-for="Input.Aliases" class="form-control" rows="4" placeholder="SEGER COMERCIAL&#10;SEGER"></textarea>
+            <span class="cm-meta">Nomes fantasia/variações pelas quais a empresa pode ser citada no chat do certame — usados para detectar menção crítica. A razão social e o CNPJ acima já são checados automaticamente, não repita aqui.</span>
+        </div>
 
         <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Salvar</button>
     </form>

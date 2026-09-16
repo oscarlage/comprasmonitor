@@ -4,7 +4,11 @@ public enum NotificationChannelType
 {
     Telegram,
     Email,
-    WhatsApp
+    WhatsApp,
+    /// <summary>In-app — sustenta o alerta crítico visual/sonoro na própria tela (ver
+    /// AlertasEndpoint e wwwroot/js/alertas-criticos.js). Único canal com envio real hoje;
+    /// os demais só têm a configuração salva, sem envio de verdade ainda.</summary>
+    Sistema,
 }
 
 /// <summary>Onde falar com um usuário. Um usuário pode ter vários canais simultâneos.</summary>

@@ -24,6 +24,7 @@ public class ConfiguracoesModel(ComprasMonitorDbContext db, ICurrentCompanyAcces
         {
             Name = company.Name,
             Document = company.Document,
+            Aliases = string.Join('\n', company.Aliases),
         };
         return Page();
     }
@@ -53,6 +54,9 @@ public class ConfiguracoesModel(ComprasMonitorDbContext db, ICurrentCompanyAcces
 
         company.Name = Input.Name.Trim();
         company.Document = document;
+        company.Aliases = (Input.Aliases ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToArray();
         await db.SaveChangesAsync();
 
         StatusMessage = "Dados da empresa atualizados com sucesso.";
@@ -68,5 +72,8 @@ public class ConfiguracoesModel(ComprasMonitorDbContext db, ICurrentCompanyAcces
         [Required(ErrorMessage = "Informe o CNPJ.")]
         [Display(Name = "CNPJ")]
         public string Document { get; set; } = string.Empty;
+
+        [Display(Name = "Aliases (um por linha)")]
+        public string? Aliases { get; set; }
     }
 }

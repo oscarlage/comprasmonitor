@@ -349,6 +349,10 @@ namespace ComprasMonitor.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("Aliases")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("Document")
                         .IsRequired()
                         .HasColumnType("text");

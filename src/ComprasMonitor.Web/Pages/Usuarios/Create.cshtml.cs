@@ -51,6 +51,16 @@ public class CreateModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, Input.Password);
 
         db.Users.Add(user);
+        db.NotificationChannels.Add(new NotificationChannel
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            Tipo = NotificationChannelType.Sistema,
+            Endereco = "",
+            Verificado = true,
+            Ativo = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
         await db.SaveChangesAsync();
 
         return RedirectToPage("Index");
