@@ -96,6 +96,33 @@ projeto, pois serve para mapear outros endpoints ainda desconhecidos no futuro:
   comprasGovId, colisão de PncpId com outro processo, origem inválida, entrada malformada) —
   usa a amostra real capturada como fixture.
 
+### Enriquecimento via PNCP (Título, modalidade por extenso, UF/unidade, prazos)
+
+A listagem de participações não traz Título nem o nome da modalidade por extenso — só o
+código numérico (`modalidade: 5`). Como o processo criado quase sempre tem `chaveCompraPncp`,
+`ParticipacoesEndpoint` busca os detalhes na API pública do PNCP (mesma chamada de
+`PncpImportService.ImportAsync`, sem captcha) logo após criar o processo, preenchendo `Title`
+(`"{ModalidadeNome} {NumeroCompra}/{AnoCompra}"`), `Object`, `OrgaoNome`,
+`PncpUnidadeCodigo`/`PncpUf`/`PncpNumeroCompra`/`PncpModalidadeNome`, prazos de proposta e
+`PncpUrl`. Best-effort: se o PNCP estiver fora do ar ou der rate limit, o processo ainda é
+criado normalmente, só sem esse detalhamento — nunca bloqueia a descoberta.
+
+**Autocura em redescoberta:** um processo já existente com `Origin = Agente` e `Title` vazio
+(ex.: descoberto antes deste enriquecimento existir, ou numa tentativa em que o PNCP estava
+indisponível) é completado automaticamente se a empresa navegar de novo até a listagem de
+participações — nunca toca processos `Origin = Manual`, mesmo sem Título.
+
+Nota: `PncpClient.FromChaveCompraPncp` converte a chave compacta que a listagem devolve (25
+dígitos, `{cnpj}1{sequencial}{ano}`) para o identificador canônico
+(`{cnpj}-1-{sequencial}/{ano}`) antes de qualquer uso — um bug de produção (21/09/2026) gravou
+a chave compacta direto em `Process.PncpId`, o que derrubava `/Processos` inteira ao montar o
+link (`ConnectorCatalog.GetProcessUrl` lançava `ValidationException`). Corrigido, com teste de
+regressão (`ProcessPortalLinksTests`) garantindo que `ProcessPortalLinks.For` nunca mais
+propaga essa exceção, e os 3 registros já corrompidos em produção foram corrigidos via SQL.
+O Título exibido não é idêntico ao texto oficial do Compras.gov (ex.: "Pregão Eletrônico N°
+90031/2026 (SRP) (Lei 14.133/2021)") — usa a composição do PNCP, mais curta. Replicar o texto
+exato exigiria capturar o endpoint que o gera no próprio Compras.gov (não mapeado ainda).
+
 ## O que ainda não foi feito
 
 - Confirmar o significado exato de `filtro=1` vs `filtro=2` (não bloqueia a captura, mas pode

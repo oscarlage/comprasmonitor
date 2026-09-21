@@ -31,11 +31,18 @@ public sealed record ParticipacoesResponse(List<ParticipacaoResultado> Processos
 /// cadastro manual): origem <see cref="ProcessOrigin.Agente"/>, monitoramento ligado por
 /// padrão. Nunca sobrescreve um processo já existente (mesma regra de nunca perder dado já
 /// confirmado manualmente usada em IngestResponsavelOperacaoAsync).
+///
+/// Quando o processo tem vínculo PNCP (via <c>chaveCompraPncp</c>), busca os detalhes na API
+/// pública do PNCP (mesma chamada de <see cref="ComprasMonitor.Collector.PncpImportService.ImportAsync"/>,
+/// sem captcha) para preencher Título, modalidade por extenso, UF/unidade e prazos — dado que
+/// a listagem de participações não traz. Best-effort: falha na chamada (rede, rate limit do
+/// PNCP) nunca impede a descoberta do processo em si, só deixa esses campos vazios.
 /// </summary>
 public static class ParticipacoesEndpoint
 {
     public static async Task<IResult> HandleAsync(
-        ComprasMonitorDbContext db, Guid companyId, ParticipacoesIngestRequest payload, CancellationToken cancellationToken)
+        ComprasMonitorDbContext db, Guid companyId, ParticipacoesIngestRequest payload,
+        PncpClient pncpClient, CancellationToken cancellationToken)
     {
         if (payload.Capturas is null || payload.Capturas.Count == 0)
             return Results.BadRequest(new { error = "Nenhuma captura informada." });
@@ -88,6 +95,17 @@ public static class ParticipacoesEndpoint
                 var existing = await db.Processes.FirstOrDefaultAsync(p => p.ComprasGovId == comprasGovId, cancellationToken);
                 if (existing is not null)
                 {
+                    // Autocura oportunista: um processo descoberto antes do enriquecimento
+                    // via PNCP existir (ou numa tentativa anterior em que o PNCP estava fora
+                    // do ar) fica sem Título/modalidade por extenso — se a empresa navegar de
+                    // novo até a listagem, aproveita pra completar. Só toca processos vindos
+                    // deste próprio fluxo (Origin=Agente) e só quando ainda falta o Título —
+                    // nunca sobrescreve nada que o usuário possa ter preenchido manualmente.
+                    if (existing.Origin == ProcessOrigin.Agente && existing.Title is null && existing.PncpId is not null)
+                    {
+                        await EnrichFromPncpAsync(existing, pncpClient, cancellationToken);
+                        await db.SaveChangesAsync(cancellationToken);
+                    }
                     resultados.Add(new ParticipacaoResultado(comprasGovId, orgaoNome, false));
                     continue;
                 }
@@ -135,9 +153,10 @@ public static class ParticipacoesEndpoint
                     comprasGovId, connector.GetProcessUrl(comprasGovId), null, cancellationToken);
                 if (process.PncpId is not null)
                 {
+                    await EnrichFromPncpAsync(process, pncpClient, cancellationToken);
                     await ProcessSourceUpsert.EnsureAsync(
                         db, process.Id, companyId, PortalIds.Pncp, ConnectorIds.PncpApi,
-                        process.PncpId, null, null, cancellationToken);
+                        process.PncpId, process.PncpUrl, process.PncpConsultadoEm, cancellationToken);
                 }
                 await db.SaveChangesAsync(cancellationToken);
 
@@ -146,6 +165,31 @@ public static class ParticipacoesEndpoint
         }
 
         return Results.Ok(new ParticipacoesResponse(resultados));
+    }
+
+    private static async Task EnrichFromPncpAsync(Process process, PncpClient pncpClient, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var compra = await pncpClient.GetCompraAsync(process.PncpId!, cancellationToken);
+            process.Title = $"{compra.ModalidadeNome} {compra.NumeroCompra}/{compra.AnoCompra}";
+            process.Object = compra.ObjetoCompra ?? process.Object;
+            process.OrgaoNome = compra.OrgaoEntidade.RazaoSocial ?? process.OrgaoNome;
+            process.PncpUnidadeCodigo = compra.UnidadeOrgao.CodigoUnidade;
+            process.PncpUf = compra.UnidadeOrgao.UfSigla;
+            process.PncpNumeroCompra = compra.NumeroCompra;
+            process.PncpModalidadeNome = compra.ModalidadeNome;
+            process.PncpAberturaProposta = compra.DataAberturaProposta;
+            process.PncpEncerramentoProposta = compra.DataEncerramentoProposta;
+            process.PncpConsultadoEm = DateTimeOffset.UtcNow;
+            process.PncpUrl = compra.PortalUrl;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException
+            or System.ComponentModel.DataAnnotations.ValidationException or TaskCanceledException)
+        {
+            // Best-effort — ver comentário na classe. Os campos básicos já vieram da listagem
+            // de participações; só o detalhamento rico fica ausente até a próxima tentativa.
+        }
     }
 
     private static bool TryGetInt(JsonElement obj, string propertyName, out int value)

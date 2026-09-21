@@ -123,7 +123,7 @@ app.MapPost("/api/ingest/comprasgov/diagnostico", async (
 // docs/descoberta-processos-empresa.md). Diferente dos dois endpoints acima, não exige
 // Process cadastrado: cria um Process por entrada ainda não conhecida. Ver ParticipacoesEndpoint.
 app.MapPost("/api/ingest/comprasgov/participacoes", async (
-    HttpRequest request, ParticipacoesIngestRequest payload, IConfiguration config, CancellationToken cancellationToken) =>
+    HttpRequest request, ParticipacoesIngestRequest payload, IConfiguration config, PncpClient pncpClient, CancellationToken cancellationToken) =>
 {
     var connectionString = config.GetConnectionString("ComprasMonitor")!;
     var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
@@ -131,7 +131,7 @@ app.MapPost("/api/ingest/comprasgov/participacoes", async (
         return Results.Unauthorized();
 
     await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
-    return await ParticipacoesEndpoint.HandleAsync(db, companyId.Value, payload, cancellationToken);
+    return await ParticipacoesEndpoint.HandleAsync(db, companyId.Value, payload, pncpClient, cancellationToken);
 });
 
 // Alerta crítico em tempo real (polling) — sustentado pelo canal Sistema, autenticado por
