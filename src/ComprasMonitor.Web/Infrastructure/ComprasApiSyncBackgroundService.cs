@@ -28,7 +28,10 @@ namespace ComprasMonitor.Web.Infrastructure;
 public sealed class ComprasApiSyncBackgroundService(IConfiguration config, ILogger<ComprasApiSyncBackgroundService> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Intervalo = TimeSpan.FromHours(6);
+    // 1h — resultado final (fornecedor vencedor) é o dado mais sensível ao tempo aqui; a API
+    // é pública/de dados abertos, sem limite de taxa documentado (diferente do PNCP, que já
+    // mostrou reset de conexão sob buscas mais frequentes — ver PncpClient.SearchCacheTtl).
+    private static readonly TimeSpan Intervalo = TimeSpan.FromHours(1);
     private static readonly TimeSpan AtrasoEntreProcessos = TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
