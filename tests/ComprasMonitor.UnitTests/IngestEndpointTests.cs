@@ -56,6 +56,37 @@ public class IngestEndpointTests
     }
 
     [Fact]
+    public async Task HandleCoberturaAsync_ListaItensPendentesEUltimaCapturaDeChatEInformativos()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var itens = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}",
+            """{"grupos":[],"itens":[{"numero":1,"tipo":"I","identificador":"1","descricao":"Item avulso"}]}""");
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [itens]), default);
+
+        var coberturaInicial = Assert.IsType<Ok<CoberturaResponse>>(
+            await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.Null(coberturaInicial.ChatUltimaCapturaEm);
+        Assert.Null(coberturaInicial.InformativosUltimaCapturaEm);
+        var pendente = Assert.Single(coberturaInicial.ItensPendentes);
+        Assert.True(pendente.FaltaDetalhamento);
+        Assert.True(pendente.FaltaPropostas);
+
+        var detalhamento = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}/itens/1/detalhamento",
+            """{"numero":1,"tipo":"I","identificador":"1","descricao":"Item avulso","unidadeFornecimento":"UN"}""");
+        var propostas = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}/itens/1/propostas", "[]");
+        var chat = Capture($"/comprasnet-mensagem/v2/chat/{Compra}?page=0", "[]");
+        var informativos = Capture($"/comprasnet-fase-externa/public/v1/compras/{Compra}/informativos", "[]");
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [detalhamento, propostas, chat, informativos]), default);
+
+        var coberturaFinal = Assert.IsType<Ok<CoberturaResponse>>(
+            await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.Empty(coberturaFinal.ItensPendentes);
+        Assert.NotNull(coberturaFinal.ChatUltimaCapturaEm);
+        Assert.NotNull(coberturaFinal.InformativosUltimaCapturaEm);
+    }
+
+    [Fact]
     public async Task OtherProcess_IsRejectedWithoutWrites()
     {
         using var f = new TestDbContextFactory(Guid.NewGuid());

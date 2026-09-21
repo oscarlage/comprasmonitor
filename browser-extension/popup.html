@@ -13,13 +13,19 @@
       .titulo { font-weight: 600; font-size: 0.85rem; }
       .meta { color: #777; font-size: 0.75rem; margin-top: 0.15rem; }
       button.abrir { margin-top: 0.35rem; font-size: 0.78rem; padding: 0.25rem 0.6rem; cursor: pointer; }
+      button.detalhes { margin-top: 0.35rem; margin-left: 0.35rem; font-size: 0.78rem; padding: 0.25rem 0.6rem; cursor: pointer; background: none; border: 1px solid #ccc; border-radius: 3px; }
+      .cobertura { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #ddd; display: none; }
+      .cobertura.aberta { display: block; }
+      .cobertura-linha { font-size: 0.75rem; color: #444; margin-bottom: 0.2rem; }
+      .cobertura-item { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; padding: 0.15rem 0; }
+      .cobertura-item button { font-size: 0.72rem; padding: 0.1rem 0.4rem; cursor: pointer; }
       #status { font-size: 0.8rem; color: #777; margin-top: 0.5rem; }
       a.opcoes { font-size: 0.78rem; }
     </style>
   </head>
   <body>
     <h2>Certames a revisar</h2>
-    <p class="hint">Clique para abrir — a extensão só captura o que você já vê navegando, nunca abre nada sozinha.</p>
+    <p class="hint">Clique para abrir — a extensão só captura o que você já vê navegando, nunca abre nada sozinha. "O que falta" mostra exatamente quais partes do certame ainda não foram capturadas.</p>
     <ul id="lista"></ul>
     <div id="status"></div>
     <p><a class="opcoes" href="#" id="abrir-opcoes">Configurar chave de API</a></p>

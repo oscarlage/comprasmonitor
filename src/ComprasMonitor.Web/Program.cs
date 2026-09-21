@@ -102,6 +102,20 @@ app.MapGet("/api/ingest/comprasgov/fila", async (
     return await ComprasGovIngestEndpoint.HandleFilaAsync(db, cancellationToken);
 });
 
+// Cobertura de captura de um certame específico (chat/informativos/itens pendentes) — o
+// painel da extensão usa isso pra mostrar exatamente o que falta abrir, ver popup.js.
+app.MapGet("/api/ingest/comprasgov/cobertura/{comprasGovId}", async (
+    string comprasGovId, HttpRequest request, IConfiguration config, CancellationToken cancellationToken) =>
+{
+    var connectionString = config.GetConnectionString("ComprasMonitor")!;
+    var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
+    if (companyId is null)
+        return Results.Unauthorized();
+
+    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
+    return await ComprasGovIngestEndpoint.HandleCoberturaAsync(db, comprasGovId, cancellationToken);
+});
+
 // Alimentado pelo "modo diagnóstico" (opt-in) da extensão de navegador — captura bruta de
 // áreas do Compras.gov ainda não mapeadas (ex.: listagem de processos vinculados à empresa
 // via login gov.br), sem exigir Process cadastrado. Ver DiagnosticCaptureEndpoint e

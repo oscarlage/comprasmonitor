@@ -22,6 +22,16 @@ public sealed record IngestResponse(Guid? ProcessId, List<IngestResultado> Resul
 /// <summary>Item da fila de certames cadastrados, do mais para o menos desatualizado.</summary>
 public sealed record FilaItem(string ComprasGovId, string? Title, string? OrgaoNome, DateTimeOffset? LastSyncAt);
 
+/// <summary>Item/grupo cuja captura (detalhamento e/ou propostas) está ausente ou nunca
+/// aconteceu — ver HandleCoberturaAsync.</summary>
+public sealed record ItemPendente(int Numero, string Identificador, string? Descricao, bool FaltaDetalhamento, bool FaltaPropostas);
+
+/// <summary>Cobertura de captura de um certame: quando cada área foi vista pela última vez
+/// e quais itens ainda faltam — usado pelo painel da extensão pra indicar exatamente o que
+/// falta abrir, em vez do usuário adivinhar (ver popup.js).</summary>
+public sealed record CoberturaResponse(
+    string ComprasGovId, DateTimeOffset? ChatUltimaCapturaEm, DateTimeOffset? InformativosUltimaCapturaEm, List<ItemPendente> ItensPendentes);
+
 /// <summary>
 /// Lógica do POST /api/ingest/comprasgov — alimentado pela extensão de navegador (captura
 /// passiva no navegador comum do usuário, ver COMPRASGOV_API_MAPEADA.md ADENDO 3 e
@@ -72,6 +82,48 @@ public static class ComprasGovIngestEndpoint
             .ToListAsync(cancellationToken);
 
         return Results.Ok(fila);
+    }
+
+    /// <summary>
+    /// Cobertura de captura de um certame — quando chat/informativos foram vistos pela
+    /// última vez e quais itens/grupos ainda não tiveram detalhamento e/ou propostas
+    /// capturados. Usado pelo painel da extensão pra listar exatamente o que falta abrir no
+    /// portal em vez do usuário ter que adivinhar (ver popup.js) — a extensão continua sem
+    /// disparar nenhuma navegação sozinha.
+    /// </summary>
+    public static async Task<IResult> HandleCoberturaAsync(
+        ComprasMonitorDbContext db, string comprasGovId, CancellationToken cancellationToken)
+    {
+        var process = await db.Processes.Include(p => p.Items)
+            .FirstOrDefaultAsync(p => p.ComprasGovId == comprasGovId, cancellationToken);
+        if (process is null)
+            return Results.NotFound();
+
+        var endpoints = await db.ApiRequests
+            .Where(r => r.ProcessId == process.Id)
+            .Select(r => new { r.Endpoint, r.RequestedAt })
+            .ToListAsync(cancellationToken);
+
+        DateTimeOffset? UltimaCapturaQueBate(Func<string, bool> combina) =>
+            endpoints.Where(e => combina(e.Endpoint)).Select(e => (DateTimeOffset?)e.RequestedAt).OrderByDescending(x => x).FirstOrDefault();
+
+        var chatUltimaCapturaEm = UltimaCapturaQueBate(e => e.StartsWith("chat?page=", StringComparison.Ordinal));
+        var informativosUltimaCapturaEm = UltimaCapturaQueBate(
+            e => e == "informativos" || e.StartsWith("quadro-informativo/", StringComparison.Ordinal));
+
+        var itensPendentes = process.Items
+            .Where(i => i.Tipo != "G")
+            .Select(i => new
+            {
+                Item = i,
+                FaltaDetalhamento = !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/detalhamento"),
+                FaltaPropostas = !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/propostas"),
+            })
+            .Where(x => x.FaltaDetalhamento || x.FaltaPropostas)
+            .Select(x => new ItemPendente(x.Item.Numero, x.Item.Identificador, x.Item.Descricao, x.FaltaDetalhamento, x.FaltaPropostas))
+            .ToList();
+
+        return Results.Ok(new CoberturaResponse(comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes));
     }
 
     public static async Task<IResult> HandleAsync(
@@ -167,10 +219,12 @@ public static class ComprasGovIngestEndpoint
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                     var itens = await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
                     novos = itens.Count(r => r.IsNew);
-                    var itensAlterados = await db.ProcessItems
-                        .Where(i => itens.Where(r => r.WasChanged).Select(r => r.ItemId).Contains(i.Id))
-                        .ToListAsync(cancellationToken);
-                    await ComprasMonitor.Collector.Alerting.AlertEngine.EvaluateItensAlteradosAsync(db, companyId, process.Id, itensAlterados, cancellationToken);
+                    var idsAlterados = itens.Where(r => r.WasChanged).Select(r => r.ItemId).ToList();
+                    if (idsAlterados.Count > 0)
+                    {
+                        var itensAlterados = await db.ProcessItems.Where(i => idsAlterados.Contains(i.Id)).ToListAsync(cancellationToken);
+                        await ComprasMonitor.Collector.Alerting.AlertEngine.EvaluateItensAlteradosAsync(db, companyId, process.Id, itensAlterados, cancellationToken);
+                    }
                     break;
 
                 case "Detalhamento":
