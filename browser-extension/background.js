@@ -19,6 +19,13 @@ const DIAG_KEY = "pending:diagnostico";
 const DIAG_ALARM = FLUSH_ALARM_PREFIX + "diagnostico";
 const DIAG_MAX_PENDENTES = 300; // limite local — ferramenta de mapeamento, não storage geral
 
+// Listagem "minhas participações" (descoberta de processos vinculados à empresa via login
+// gov.br — mapeada em docs/descoberta-processos-empresa.md) — endpoint conhecido desde
+// 21/09/2026, tem fila e destino próprios, nunca passa pelo diagnóstico.
+const PARTICIPACOES_KEY = "pending:participacoes";
+const PARTICIPACOES_ALARM = FLUSH_ALARM_PREFIX + "participacoes";
+const PARTICIPACOES_URL_PATTERN = /\/compras\/participacoes(?:[/?]|$)/;
+
 function pendingKey(comprasGovId) {
   return `pending:${comprasGovId}`;
 }
@@ -92,42 +99,43 @@ async function flush(comprasGovId) {
   }
 }
 
-function enqueueDiagnostico(captura) {
+// Par genérico usado pelas duas filas "achatadas" (sem comprasGovId): diagnóstico e
+// participações. Cada uma tem sua própria storage key, alarme e endpoint — nunca misturadas.
+function enqueueFlat(storageKey, alarmName, captura, maxPendentes) {
   writeChain = writeChain
     .then(async () => {
-      const stored = await chrome.storage.local.get(DIAG_KEY);
-      const capturas = stored[DIAG_KEY] || [];
+      const stored = await chrome.storage.local.get(storageKey);
+      const capturas = stored[storageKey] || [];
       capturas.push(captura);
-      // Descarta as mais antigas em vez de crescer sem limite — ferramenta de mapeamento
-      // temporária (ver DiagnosticCaptureEndpoint.MaxCapturasPorEmpresa, mesmo espírito).
-      while (capturas.length > DIAG_MAX_PENDENTES) capturas.shift();
-      await chrome.storage.local.set({ [DIAG_KEY]: capturas });
-      await chrome.alarms.create(DIAG_ALARM, { delayInMinutes: FLUSH_DELAY_MINUTES });
+      // Descarta as mais antigas em vez de crescer sem limite.
+      while (capturas.length > maxPendentes) capturas.shift();
+      await chrome.storage.local.set({ [storageKey]: capturas });
+      await chrome.alarms.create(alarmName, { delayInMinutes: FLUSH_DELAY_MINUTES });
     })
-    .catch((err) => console.debug("[ComprasMonitor] falha ao enfileirar captura de diagnóstico:", err));
+    .catch((err) => console.debug(`[ComprasMonitor] falha ao enfileirar captura (${storageKey}):`, err));
   return writeChain;
 }
 
-async function flushDiagnostico() {
-  const stored = await chrome.storage.local.get(DIAG_KEY);
-  const capturas = stored[DIAG_KEY];
+async function flushFlat(storageKey, endpointPath, logLabel) {
+  const stored = await chrome.storage.local.get(storageKey);
+  const capturas = stored[storageKey];
   if (!capturas || capturas.length === 0) return;
-  await chrome.storage.local.remove(DIAG_KEY);
+  await chrome.storage.local.remove(storageKey);
 
-  console.debug("[ComprasMonitor] enviando lote de diagnóstico:", capturas.length, "captura(s)");
+  console.debug(`[ComprasMonitor] enviando lote (${logLabel}):`, capturas.length, "captura(s)");
 
   const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
   if (!baseUrl || !apiKey) return;
 
   try {
-    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov/diagnostico`, {
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}${endpointPath}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
       body: JSON.stringify({ capturas }),
     });
-    console.debug("[ComprasMonitor] resposta do backend (diagnóstico):", response.status, await response.text());
+    console.debug(`[ComprasMonitor] resposta do backend (${logLabel}):`, response.status, await response.text());
   } catch (err) {
-    console.debug("[ComprasMonitor] erro de rede ao enviar lote de diagnóstico:", err);
+    console.debug(`[ComprasMonitor] erro de rede ao enviar lote (${logLabel}):`, err);
   }
 }
 
@@ -154,13 +162,24 @@ chrome.runtime.onMessage.addListener((message) => {
     return;
   }
 
+  if (PARTICIPACOES_URL_PATTERN.test(message.url)) {
+    console.debug("[ComprasMonitor] captura da listagem de participações:", message.url);
+    enqueueFlat(PARTICIPACOES_KEY, PARTICIPACOES_ALARM, {
+      url: message.url,
+      httpStatus: message.httpStatus,
+      body: message.body,
+      capturedAt: message.capturedAt,
+    }, DIAG_MAX_PENDENTES);
+    return;
+  }
+
   console.debug("[ComprasMonitor] captura sem comprasGovId reconhecível, indo para diagnóstico:", message.url);
-  enqueueDiagnostico({
+  enqueueFlat(DIAG_KEY, DIAG_ALARM, {
     url: message.url,
     httpStatus: message.httpStatus,
     body: message.body,
     capturedAt: message.capturedAt,
-  });
+  }, DIAG_MAX_PENDENTES);
 });
 
 // Badge com a contagem de certames desatualizados (>2 dias sem captura, ou nunca
@@ -197,7 +216,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     return;
   }
   if (alarm.name === DIAG_ALARM) {
-    flushDiagnostico();
+    flushFlat(DIAG_KEY, "/api/ingest/comprasgov/diagnostico", "diagnóstico");
+    return;
+  }
+  if (alarm.name === PARTICIPACOES_ALARM) {
+    flushFlat(PARTICIPACOES_KEY, "/api/ingest/comprasgov/participacoes", "participações");
     return;
   }
   if (alarm.name.startsWith(FLUSH_ALARM_PREFIX)) {

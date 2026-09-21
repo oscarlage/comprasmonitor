@@ -140,16 +140,20 @@ porque a máquina de desenvolvimento local não suporta rodar Docker Desktop.
   produção. Ver "Problemas conhecidos" abaixo — **não tentar reativar sem
   entender o bloqueio de captcha primeiro**.
 
-### Descoberta de processos vinculados à empresa (via login gov.br) — **fase de mapeamento**
-- "Modo diagnóstico" opt-in na extensão de navegador (`browser-extension/options.html`) +
-  `POST /api/ingest/comprasgov/diagnostico` + `Pages/Empresa/Descoberta`: captura passiva de
-  chamadas de API do Compras.gov ainda não mapeadas, para descobrir o endpoint real que lista
-  todos os processos vinculados ao CNPJ da empresa (visível no Compras.gov depois do login
-  gov.br) — sem esse mapeamento, não é possível escrever o parser/discovery automático de
-  verdade (ver regra do projeto contra capability fake). Detalhes e como usar:
+### Descoberta de processos vinculados à empresa (via login gov.br)
+- A extensão observa `/comprasnet-fase-externa/v1/compras/participacoes` (a listagem de
+  processos vinculados ao CNPJ da empresa, visível no Compras.gov depois do login gov.br) e
+  envia para `POST /api/ingest/comprasgov/participacoes` (`ParticipacoesEndpoint`), que cria
+  automaticamente um `Process` (`Origin = Agente`, monitoramento ligado por padrão) para cada
+  processo ainda não cadastrado, com dedup por `comprasGovId` e vínculo PNCP automático quando
+  possível. Sem confirmação manual — decisão explícita do usuário.
+- "Modo diagnóstico" opt-in na extensão (`browser-extension/options.html`) +
+  `POST /api/ingest/comprasgov/diagnostico` + `Pages/Empresa/Descoberta` continuam existindo
+  como ferramenta de mapeamento para o **próximo** endpoint desconhecido — foi assim que este
+  aqui foi mapeado antes de virar parser de verdade (ver regra do projeto contra capability
+  fake). Detalhes, amostra real capturada e o que ainda falta (paginação, significado de
+  `filtro=1` vs `filtro=2`):
   [docs/descoberta-processos-empresa.md](docs/descoberta-processos-empresa.md).
-- **Ainda não implementado:** o próprio parser/discovery (depende da evidência coletada pela
-  fase de mapeamento acima).
 
 ### Alertas e responsáveis
 Módulo para notificar (Telegram/e-mail/WhatsApp) as pessoas certas quando

@@ -1,94 +1,109 @@
 # Descoberta automática de processos vinculados à empresa (via login gov.br)
 
-> **ADENDO — 21/09/2026 — Endpoint real localizado, corpo ainda não capturado.**
->
-> Primeira sessão de mapeamento (antes até de ligar o modo diagnóstico) já revelou a URL real:
-> ```
-> GET /comprasnet-fase-externa/v1/compras/participacoes?captcha={token}&tamanhoPagina=10&pagina=0&filtro={1|2}
-> ```
-> Autenticada (`/v1/`, não `/public/v1/`), paginada (`tamanhoPagina`/`pagina`) e com `filtro`
-> variando entre pelo menos `1` e `2` (hipótese: abas tipo "participando" vs. "todas" — não
-> confirmado). É exatamente a listagem "minhas participações" citada como fora do MVP em
-> `COMPRASGOV_API_MAPEADA.md`.
->
-> **Bug encontrado e corrigido no mesmo dia:** essa URL contém a substring `comprasnet-fase-
-> externa`, então já batia no prefiltro "conhecida" de `page-hook.js` mesmo sem o modo
-> diagnóstico ligado — mas `background.js` tentava extrair um `comprasGovId` do padrão
-> `/compras/{id}`, falhava (é `/compras/participacoes`, sem ID nenhum), e **descartava a
-> captura em silêncio** em vez de cair no diagnóstico. Corrigido: agora, sempre que a extração
-> de `comprasGovId` falha, a captura vai para o diagnóstico, independente do motivo de ter sido
-> considerada relevante. Ver `browser-extension/background.js`.
->
-> **Ainda falta:** o corpo da resposta (não foi capturado na primeira sessão, por causa do bug
-> acima). Repetir a navegação até essa tela com a extensão atualizada (recarregar a extensão
-> em `chrome://extensions`) deve fazer o corpo aparecer em `/Empresa/Descoberta`.
+> **Status (21/09/2026): implementado e em produção.** Endpoint mapeado, parser/upsert escrito
+> e testado, extensão atualizada para rotear a captura pro fluxo certo automaticamente — sem
+> precisar do "modo diagnóstico" ligado. Ver "O que foi implementado" abaixo.
 
 ## Objetivo
 
-Hoje o cadastro de `Process` é manual (identificador Compras.gov informado/gerado à mão) ou
-via importação pontual de oportunidades PNCP (`/Oportunidades`). O pedido desta frente é: usar
-a sessão gov.br que o usuário já tem no navegador (o mesmo "login assistido" mencionado em
+Até aqui o cadastro de `Process` era manual (identificador Compras.gov informado/gerado à mão)
+ou via importação pontual de oportunidades PNCP (`/Oportunidades`). Esta frente usa a sessão
+gov.br que o usuário já tem no navegador (o "login assistido" mencionado em
 `docs/ARQUITETURA_CONECTORES.md`, linha "Browser Connector com login assistido Gov.br") para
-descobrir **todos** os processos vinculados ao CNPJ da empresa no Compras.gov, sem exigir que o
-usuário cadastre cada um manualmente.
+descobrir automaticamente **todos** os processos vinculados ao CNPJ da empresa no Compras.gov,
+sem exigir cadastro manual de cada um.
 
-## Por que isso não foi implementado de uma vez
+## O endpoint real
 
-O restante do coletor (`COMPRASGOV_API_MAPEADA.md`) só existe porque cada endpoint foi mapeado
-a partir de captura real de tráfego (DevTools/extensão) antes de qualquer parser ser escrito —
-nunca o contrário. O endpoint que lista "todos os processos vinculados à minha empresa" (a
-área do fornecedor logado, distinta do acompanhamento público de um certame específico) **nunca
-foi capturado**: não há evidência de qual é a URL, o formato da resposta, nem se ela exige
-paginação, CNPJ como parâmetro, ou outra coisa. Escrever um parser sem essa evidência violaria
-a regra do projeto de nunca implementar uma capability sem suporte real (ver seção "O que foi
-deliberadamente adiado" em `docs/ARQUITETURA_CONECTORES.md`).
+```
+GET /comprasnet-fase-externa/v1/compras/participacoes?captcha={token}&tamanhoPagina=10&pagina=0&filtro={1|2}
+```
 
-## O que foi implementado nesta fase (mapeamento)
+Autenticado (`/v1/`, não `/public/v1/`), paginado (`tamanhoPagina`/`pagina`). O parâmetro
+`filtro` varia entre pelo menos `1` e `2` — hipótese: abas tipo "participando" vs. "todas"
+(não confirmado, sem efeito na captura: qualquer valor observado é aceito). Resposta: array de
+objetos, cada um com uma `compra` aninhada:
 
-Infraestrutura de captura para obter essa evidência a partir da navegação normal do próprio
-usuário, sem automatizar nada (mesmo princípio do resto da extensão — ver
-`browser-extension/page-hook.js`):
+```json
+[{
+  "compra": {
+    "numeroUasg": 926790, "modalidade": 5, "numero": 90007, "ano": 2025,
+    "chaveCompraPncp": "0716169900011010000402025",
+    "nomeUasg": "...", "nomeOrgao": "...", "objetoCompra": "...",
+    "situacaoCompraFaseExterna": "PD", "faseCompraFaseExterna": "4",
+    "homologada": false, "dataHoraAbertura": "2026-06-22T10:00:05.873494", "...": "..."
+  },
+  "situacaoUltimaNegociacao": "E", "possuiDiligenciaEmAndamento": false, "...": "..."
+}]
+```
+
+`numeroUasg` + `modalidade` + `numero` + `ano` derivam o `comprasGovId` pela mesma fórmula já
+usada no cadastro manual (`ComprasGovIdentifier.Build` — UASG(6) + modalidade(2) + número(5) +
+ano(4) = 17 dígitos), confirmado com uma amostra real capturada em produção. `chaveCompraPncp`
+é o identificador PNCP da mesma contratação — usado para vincular os dois portais
+automaticamente, igual ao que `IngestResponsavelOperacaoAsync` já faz a partir de outro
+endpoint.
+
+## Como essa evidência foi obtida (histórico)
+
+Como o restante do coletor (`COMPRASGOV_API_MAPEADA.md`), este endpoint só foi implementado
+depois de mapeado a partir de captura real de tráfego — nunca escrevendo um parser especulativo
+primeiro (regra do projeto: nunca implementar capability sem suporte real, ver "O que foi
+deliberadamente adiado" em `docs/ARQUITETURA_CONECTORES.md`). A infraestrutura usada para obter
+essa evidência (sem automatizar nada — mesmo princípio do resto da extensão) continua no
+projeto, pois serve para mapear outros endpoints ainda desconhecidos no futuro:
 
 - **Modo diagnóstico** na extensão (`browser-extension/options.html`, opt-in, desligado por
-  padrão). Quando ligado, `page-hook.js` amplia a observação de "só os dois serviços já
-  mapeados" (`comprasnet-fase-externa`, `comprasnet-mensagem`) para qualquer chamada que pareça
-  API do Compras.gov (`/comprasnet-*` ou `/v1//v2/`, excluindo assets estáticos). Continua sendo
-  só observação passiva do que a SPA já recebeu — nunca dispara requisição própria, nunca envia
-  cookies/credenciais.
-- Essas capturas vão para uma fila separada em `background.js` (nunca misturada com a fila por
-  certame) e são enviadas para `POST /api/ingest/comprasgov/diagnostico`
-  (`DiagnosticCaptureEndpoint`), que **não exige `Process` cadastrado** — ao contrário de
-  `POST /api/ingest/comprasgov`, cujo propósito é justamente o oposto (só aceita captura de um
-  processo já conhecido).
-- As capturas ficam na tabela `DiagnosticCaptures` (migration `AddDiagnosticCaptures`), limitada
-  a 500 por empresa (mais antigas descartadas) — ferramenta de mapeamento temporária, não
-  storage permanente. Nunca contém o token `captcha` (removido antes de persistir, mesma
-  blindagem do endpoint de ingestão normal).
-- Painel de leitura em `Pages/Empresa/Descoberta` — lista as capturas brutas para inspeção
-  manual. Nenhum parsing automático acontece aqui.
+  padrão). Quando ligado, `page-hook.js` amplia a observação de "só os serviços já mapeados"
+  para qualquer chamada que pareça API do Compras.gov, sempre só observando o que a SPA já
+  recebeu (nunca dispara requisição própria, nunca envia cookies/credenciais).
+- Capturas sem destino conhecido vão para `POST /api/ingest/comprasgov/diagnostico`
+  (`DiagnosticCaptureEndpoint`), armazenadas em `DiagnosticCaptures` (limite de 500 por
+  empresa, mais antigas descartadas — ferramenta de mapeamento, não storage permanente; nunca
+  guarda o token `captcha`). Painel de leitura em `Pages/Empresa/Descoberta`.
+- **Bug encontrado e corrigido durante o mapeamento:** a URL de `participacoes` contém a
+  substring `comprasnet-fase-externa`, então já batia no prefiltro "conhecida" de
+  `page-hook.js` mesmo sem o modo diagnóstico ligado — mas `background.js` tentava extrair um
+  `comprasGovId` do padrão `/compras/{id}`, falhava (é `/compras/participacoes`, sem ID
+  nenhum), e descartava a captura em silêncio. Corrigido: agora qualquer captura relevante sem
+  `comprasGovId` reconhecível vai para o diagnóstico (ou, depois do mapeamento, para o fluxo
+  dedicado abaixo) em vez de ser descartada.
 
-## Como usar para mapear o endpoint real
+## O que foi implementado (fluxo definitivo)
 
-1. Gerar uma chave de API em `/Empresa/ChavesApi` e configurar a extensão
-   (`browser-extension/options.html`) com ela, se ainda não estiver configurada.
-2. Ligar o "Modo diagnóstico" nas opções da extensão.
-3. Fazer login gov.br normalmente no Compras.gov (`cnetmobile.estaleiro.serpro.gov.br`) e
-   navegar até a tela que lista os processos/participações vinculados à empresa (nome exato da
-   tela ainda não confirmado — provavelmente algo como "Minhas participações" ou um painel do
-   fornecedor).
-4. Aguardar alguns minutos (a extensão envia em lote, via `chrome.alarms`) e conferir
-   `/Empresa/Descoberta` — a URL, status e corpo da resposta real aparecem ali.
-5. Desligar o modo diagnóstico.
+- `browser-extension/background.js`: a URL de `participacoes` tem uma fila e um destino
+  próprios (`PARTICIPACOES_KEY`/`PARTICIPACOES_ALARM`), roteados **antes** do fallback pro
+  diagnóstico — não depende mais do modo diagnóstico estar ligado. `enqueueFlat`/`flushFlat`
+  generalizam o par que antes só existia para diagnóstico.
+- `POST /api/ingest/comprasgov/participacoes` (`ParticipacoesEndpoint`) — não exige `Process`
+  cadastrado (ao contrário do endpoint normal): para cada `compra` da listagem, calcula o
+  `comprasGovId`, verifica duplicidade (mesmo índice único `(CompanyId, ComprasGovId)` do
+  cadastro manual) e cria um `Process` novo para cada um ainda não conhecido pela empresa —
+  **automático, sem confirmação** (decisão explícita do usuário). Cada processo novo:
+  - `Origin = ProcessOrigin.Agente` (valor que já existia no enum, nunca usado até agora);
+  - `MonitoringEnabled = true`, `MonitoringStatus = Interesse` (mesmo padrão do cadastro
+    manual/PNCP);
+  - `PncpId` preenchido a partir de `chaveCompraPncp`, exceto se já pertencer a outro processo
+    da empresa (evita violar o índice único `(CompanyId, PncpId)` — mesma regra defensiva de
+    `IngestResponsavelOperacaoAsync`);
+  - `ProcessSource` criado para `comprasgov` sempre, e para `pncp` quando o vínculo acima foi
+    possível.
+  - Corrida entre duas capturas quase simultâneas descobrindo o mesmo processo é tratada como
+    "já conhecido" (`UniqueViolation` capturado), nunca derruba o restante do lote.
+- `ComprasGovBrowserConnector.Info.Capabilities` agora declara `ProcessDiscovery: true` — a
+  capability deixou de ser fake.
+- Testes: `ParticipacoesEndpointTests` (processo novo com vínculo PNCP, dedup por
+  comprasGovId, colisão de PncpId com outro processo, origem inválida, entrada malformada) —
+  usa a amostra real capturada como fixture.
 
-## O que falta (fase 2, depende da evidência da fase 1)
+## O que ainda não foi feito
 
-- Confirmar a URL real, formato da resposta (provavelmente uma lista com identificador por
-  processo) e se ela exige paginação/parâmetros.
-- Adicionar o classificador correspondente em `ComprasGovIngestion.Classifiers` (ou um
-  parser dedicado, se o formato for muito diferente dos já existentes).
-- Decidir e implementar o fluxo de upsert: criar `Process` (+ `ProcessSource`) automaticamente
-  para cada identificador descoberto que a empresa ainda não tenha cadastrado — com
-  deduplicação (mesmo princípio já usado na importação PNCP), e provavelmente como confirmação
-  do usuário antes de criar em massa, não silenciosa.
-- Decidir se a listagem também pode alimentar a tela de discovery contínua (ex.: badge na
-  extensão) ou se fica só como cadastro inicial.
+- Confirmar o significado exato de `filtro=1` vs `filtro=2` (não bloqueia a captura, mas pode
+  significar que só uma aba cobre "todos os processos" e a outra é um subconjunto).
+- Paginação: só a primeira página (`pagina=0`, `tamanhoPagina=10`) foi observada até agora. Se
+  a empresa tiver mais de 10 processos, as páginas seguintes ainda não são capturadas
+  automaticamente (a extensão só observa o que a SPA pede — se o usuário não rolar/paginar na
+  tela, a extensão não vê as páginas seguintes).
+- Nenhuma tela mostra "processos descobertos automaticamente" separado dos cadastrados
+  manualmente — hoje eles aparecem juntos em `/Processos`, diferenciáveis só pelo campo
+  `Origin` (sem badge na interface ainda).

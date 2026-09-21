@@ -20,7 +20,7 @@ public sealed class ComprasGovBrowserConnector : IPortalConnector
 {
     public ConnectorInfo Info { get; } = new(
         PortalIds.ComprasGov, ConnectorIds.ComprasGovBrowser, "Compras.gov — Browser Connector (captura passiva)",
-        new ConnectorCapabilities(Messages: true, Participants: true, Proposals: true, Items: true));
+        new ConnectorCapabilities(ProcessDiscovery: true, Messages: true, Participants: true, Proposals: true, Items: true));
 
     public string GetProcessUrl(string externalProcessId) => ComprasGovUrls.AcompanhamentoCompra(externalProcessId);
 }
