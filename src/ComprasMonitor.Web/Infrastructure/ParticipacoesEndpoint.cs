@@ -91,21 +91,32 @@ public static class ParticipacoesEndpoint
                 // separadores) — precisa ser convertida pro identificador canônico que o
                 // resto do app espera (ver PncpClient.FromChaveCompraPncp).
                 var chaveCompraPncp = PncpClient.FromChaveCompraPncp(TryGetString(compra, "chaveCompraPncp"));
+                var statusInicial = MapFaseExterna(TryGetString(compra, "faseCompraFaseExterna"));
 
                 var existing = await db.Processes.FirstOrDefaultAsync(p => p.ComprasGovId == comprasGovId, cancellationToken);
                 if (existing is not null)
                 {
-                    // Autocura oportunista: um processo descoberto antes do enriquecimento
-                    // via PNCP existir (ou numa tentativa anterior em que o PNCP estava fora
-                    // do ar) fica sem Título/modalidade por extenso — se a empresa navegar de
-                    // novo até a listagem, aproveita pra completar. Só toca processos vindos
-                    // deste próprio fluxo (Origin=Agente) e só quando ainda falta o Título —
-                    // nunca sobrescreve nada que o usuário possa ter preenchido manualmente.
-                    if (existing.Origin == ProcessOrigin.Agente && existing.Title is null && existing.PncpId is not null)
+                    // Autocura oportunista: um processo descoberto antes de algum
+                    // enriquecimento existir (ou numa tentativa em que o PNCP estava fora do
+                    // ar) fica com Título/status vazios — se a empresa navegar de novo até a
+                    // listagem, aproveita pra completar. Só toca processos vindos deste
+                    // próprio fluxo (Origin=Agente) e só o que ainda está no valor padrão
+                    // (nunca sobrescreve nada que o usuário possa ter mudado manualmente).
+                    var mudou = false;
+                    if (existing.Origin == ProcessOrigin.Agente)
                     {
-                        await EnrichFromPncpAsync(existing, pncpClient, cancellationToken);
-                        await db.SaveChangesAsync(cancellationToken);
+                        if (existing.Title is null && existing.PncpId is not null)
+                        {
+                            await EnrichFromPncpAsync(existing, pncpClient, cancellationToken);
+                            mudou = true;
+                        }
+                        if (existing.MonitoringStatus == MonitoringStatus.Interesse && statusInicial is { } novoStatus)
+                        {
+                            existing.MonitoringStatus = novoStatus;
+                            mudou = true;
+                        }
                     }
+                    if (mudou) await db.SaveChangesAsync(cancellationToken);
                     resultados.Add(new ParticipacaoResultado(comprasGovId, orgaoNome, false));
                     continue;
                 }
@@ -129,7 +140,7 @@ public static class ParticipacoesEndpoint
                     OrgaoNome = orgaoNome,
                     PncpId = pncpColide ? null : chaveCompraPncp,
                     Origin = ProcessOrigin.Agente,
-                    MonitoringStatus = MonitoringStatus.Interesse,
+                    MonitoringStatus = statusInicial ?? MonitoringStatus.Interesse,
                     MonitoringEnabled = true,
                 };
                 db.Processes.Add(process);
@@ -166,6 +177,21 @@ public static class ParticipacoesEndpoint
 
         return Results.Ok(new ParticipacoesResponse(resultados));
     }
+
+    /// <summary>
+    /// Mapeia o código bruto de fase (<c>compra.faseCompraFaseExterna</c>) para
+    /// <see cref="MonitoringStatus"/> — só o código "4" está confirmado até agora (batido
+    /// contra o texto exibido pelo próprio Compras.gov, "Contratação na etapa de seleção de
+    /// fornecedores", num processo real em 21/09/2026). Deliberadamente retorna null pra
+    /// qualquer código ainda não confirmado, em vez de adivinhar — o processo fica com o
+    /// status padrão (Interesse) até alguém confirmar o significado do código contra a
+    /// interface real do portal. Ver docs/descoberta-processos-empresa.md.
+    /// </summary>
+    private static MonitoringStatus? MapFaseExterna(string? faseCompraFaseExterna) => faseCompraFaseExterna switch
+    {
+        "4" => MonitoringStatus.Disputa,
+        _ => null,
+    };
 
     private static async Task EnrichFromPncpAsync(Process process, PncpClient pncpClient, CancellationToken cancellationToken)
     {

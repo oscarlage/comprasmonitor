@@ -25,6 +25,10 @@ public class ParticipacoesEndpointTests
         [{"compra":{"numeroUasg":926790,"modalidade":5,"numero":90007,"ano":2025,"chaveCompraPncp":"0716169900011010000402025","nomeUasg":"HOSPITAL X","nomeOrgao":"HOSPITAL X","objetoCompra":"Objeto teste"}}]
         """;
 
+    private static string SampleBodyComFase(string fase) =>
+        "[{\"compra\":{\"numeroUasg\":926790,\"modalidade\":5,\"numero\":90007,\"ano\":2025,"
+        + "\"faseCompraFaseExterna\":\"" + fase + "\",\"nomeOrgao\":\"HOSPITAL X\"}}]";
+
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(respond(request));
@@ -142,6 +146,67 @@ public class ParticipacoesEndpointTests
         await ParticipacoesEndpoint.HandleAsync(f.Db, f.CompanyId, new([Capture(SampleBody)]), UnavailablePncpClient(), default);
 
         Assert.Null((await f.Db.Processes.SingleAsync()).Title);
+    }
+
+    /// <summary>Único código de fase confirmado até agora (ver MapFaseExterna) — batido
+    /// contra o texto real exibido pelo Compras.gov num processo em produção.</summary>
+    [Fact]
+    public async Task NewEntry_WithFase4_IsCreatedAsDisputa()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+
+        await ParticipacoesEndpoint.HandleAsync(f.Db, f.CompanyId, new([Capture(SampleBodyComFase("4"))]), UnavailablePncpClient(), default);
+
+        Assert.Equal(MonitoringStatus.Disputa, (await f.Db.Processes.SingleAsync()).MonitoringStatus);
+    }
+
+    /// <summary>Código de fase não confirmado nunca deve virar um chute — fica no padrão.</summary>
+    [Fact]
+    public async Task NewEntry_WithUnmappedFase_KeepsDefaultInteresse()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+
+        await ParticipacoesEndpoint.HandleAsync(f.Db, f.CompanyId, new([Capture(SampleBodyComFase("99"))]), UnavailablePncpClient(), default);
+
+        Assert.Equal(MonitoringStatus.Interesse, (await f.Db.Processes.SingleAsync()).MonitoringStatus);
+    }
+
+    [Fact]
+    public async Task ExistingAgenteProcessAtDefaultStatus_IsBackfilledOnRediscovery()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        f.Db.Processes.Add(new Process
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, ComprasGovId = "92679005900072025",
+            Origin = ProcessOrigin.Agente, MonitoringStatus = MonitoringStatus.Interesse,
+        });
+        await f.Db.SaveChangesAsync();
+
+        await ParticipacoesEndpoint.HandleAsync(f.Db, f.CompanyId, new([Capture(SampleBodyComFase("4"))]), UnavailablePncpClient(), default);
+
+        Assert.Equal(MonitoringStatus.Disputa, (await f.Db.Processes.SingleAsync()).MonitoringStatus);
+    }
+
+    /// <summary>Um status que o usuário já mudou manualmente (fora de Interesse) nunca deve
+    /// ser sobrescrito pela redescoberta — só o valor padrão é candidato à autocura.</summary>
+    [Fact]
+    public async Task ExistingAgenteProcessWithUserChangedStatus_IsNeverTouched()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        f.Db.Processes.Add(new Process
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, ComprasGovId = "92679005900072025",
+            Origin = ProcessOrigin.Agente, MonitoringStatus = MonitoringStatus.Encerrado,
+        });
+        await f.Db.SaveChangesAsync();
+
+        await ParticipacoesEndpoint.HandleAsync(f.Db, f.CompanyId, new([Capture(SampleBodyComFase("4"))]), UnavailablePncpClient(), default);
+
+        Assert.Equal(MonitoringStatus.Encerrado, (await f.Db.Processes.SingleAsync()).MonitoringStatus);
     }
 
     [Fact]

@@ -119,9 +119,22 @@ a chave compacta direto em `Process.PncpId`, o que derrubava `/Processos` inteir
 link (`ConnectorCatalog.GetProcessUrl` lançava `ValidationException`). Corrigido, com teste de
 regressão (`ProcessPortalLinksTests`) garantindo que `ProcessPortalLinks.For` nunca mais
 propaga essa exceção, e os 3 registros já corrompidos em produção foram corrigidos via SQL.
-O Título exibido não é idêntico ao texto oficial do Compras.gov (ex.: "Pregão Eletrônico N°
-90031/2026 (SRP) (Lei 14.133/2021)") — usa a composição do PNCP, mais curta. Replicar o texto
-exato exigiria capturar o endpoint que o gera no próprio Compras.gov (não mapeado ainda).
+O Título gerado por este enriquecimento (`"{ModalidadeNome} {NumeroCompra}/{AnoCompra}"`) não é
+idêntico ao texto oficial do Compras.gov (ex.: "Pregão Eletrônico N° 90031/2026 (SRP) (Lei
+14.133/2021)") — é mais curto. Replicar o texto exato exigiria capturar o endpoint que o gera
+no próprio Compras.gov (não mapeado ainda); até lá, nada impede edição manual do Título pela
+tela de detalhes do processo, que nunca é sobrescrita por este fluxo (autocura só toca Título
+nulo).
+
+### Status inicial (MonitoringStatus) a partir da fase externa
+
+`compra.faseCompraFaseExterna` (presente na listagem de participações) foi cruzado contra o
+texto que a própria tela "Acompanhar Contratação" do Compras.gov mostra — confirmado até agora
+só o código `"4"` = "Contratação na etapa de seleção de fornecedores", mapeado para
+`MonitoringStatus.Disputa`. Qualquer outro código fica no padrão (`Interesse`) em vez de um
+chute — ver `ParticipacoesEndpoint.MapFaseExterna`. Mesma autocura em redescoberta do Título:
+só atualiza um processo `Origin = Agente` cujo status ainda está no padrão, nunca sobrescreve
+uma mudança manual do usuário.
 
 ## O que ainda não foi feito
 
