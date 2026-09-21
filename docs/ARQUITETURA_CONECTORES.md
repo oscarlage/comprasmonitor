@@ -73,7 +73,10 @@ validar `ProcessSource` em produção.
   "fake" que promete algo que não existe. Ver seção 47 do documento de arquitetura original
   ("não implementar fake").
 - **Browser Connector com login assistido Gov.br**: hoje a extensão só faz captura passiva
-  (nunca autentica, nunca envia cookies) — nada muda nesta fase.
+  (nunca autentica, nunca envia cookies) — nada muda nesta fase. A fase de *mapeamento* do
+  endpoint de descoberta (listar processos vinculados à empresa a partir da sessão gov.br já
+  logada no navegador do usuário) começou depois — ver
+  `docs/descoberta-processos-empresa.md`.
 - **Motor de eventos, agenda, alertas críticos por menção de CNPJ, modo sessão ao vivo, feature
   flags, novos portais (Licitanet, BLL, ...)**: fora de escopo desta fase, ficam para depois que
   esta base for validada em produção.

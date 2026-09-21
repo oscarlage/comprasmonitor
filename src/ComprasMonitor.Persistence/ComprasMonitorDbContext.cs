@@ -31,6 +31,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Informativo> Informativos => Set<Informativo>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<DiagnosticCapture> DiagnosticCaptures => Set<DiagnosticCapture>();
     public DbSet<ItemOficial> ItensOficiais => Set<ItemOficial>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<DomainValue> DomainValues => Set<DomainValue>();
@@ -157,6 +158,13 @@ public sealed class ComprasMonitorDbContext(
             b.HasIndex(x => x.KeyHash).IsUnique();
             b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<DiagnosticCapture>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.RecordedAt });
+            b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 

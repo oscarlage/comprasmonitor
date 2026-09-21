@@ -12,6 +12,13 @@
 const FLUSH_DELAY_MINUTES = 0.5; // mínimo prático para alarms de curto prazo no MV3
 const FLUSH_ALARM_PREFIX = "flush:";
 
+// Capturas do modo diagnóstico (ver page-hook.js/options.html) não pertencem a um certame
+// conhecido — vão para uma fila própria, achatada num único lote, nunca misturada com as
+// filas por comprasGovId abaixo.
+const DIAG_KEY = "pending:diagnostico";
+const DIAG_ALARM = FLUSH_ALARM_PREFIX + "diagnostico";
+const DIAG_MAX_PENDENTES = 300; // limite local — ferramenta de mapeamento, não storage geral
+
 function pendingKey(comprasGovId) {
   return `pending:${comprasGovId}`;
 }
@@ -85,17 +92,70 @@ async function flush(comprasGovId) {
   }
 }
 
+function enqueueDiagnostico(captura) {
+  writeChain = writeChain
+    .then(async () => {
+      const stored = await chrome.storage.local.get(DIAG_KEY);
+      const capturas = stored[DIAG_KEY] || [];
+      capturas.push(captura);
+      // Descarta as mais antigas em vez de crescer sem limite — ferramenta de mapeamento
+      // temporária (ver DiagnosticCaptureEndpoint.MaxCapturasPorEmpresa, mesmo espírito).
+      while (capturas.length > DIAG_MAX_PENDENTES) capturas.shift();
+      await chrome.storage.local.set({ [DIAG_KEY]: capturas });
+      await chrome.alarms.create(DIAG_ALARM, { delayInMinutes: FLUSH_DELAY_MINUTES });
+    })
+    .catch((err) => console.debug("[ComprasMonitor] falha ao enfileirar captura de diagnóstico:", err));
+  return writeChain;
+}
+
+async function flushDiagnostico() {
+  const stored = await chrome.storage.local.get(DIAG_KEY);
+  const capturas = stored[DIAG_KEY];
+  if (!capturas || capturas.length === 0) return;
+  await chrome.storage.local.remove(DIAG_KEY);
+
+  console.debug("[ComprasMonitor] enviando lote de diagnóstico:", capturas.length, "captura(s)");
+
+  const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
+  if (!baseUrl || !apiKey) return;
+
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov/diagnostico`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
+      body: JSON.stringify({ capturas }),
+    });
+    console.debug("[ComprasMonitor] resposta do backend (diagnóstico):", response.status, await response.text());
+  } catch (err) {
+    console.debug("[ComprasMonitor] erro de rede ao enviar lote de diagnóstico:", err);
+  }
+}
+
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type !== "CAPTURE") return;
 
+  // Tenta sempre o caminho por certame primeiro, mesmo vindo do prefiltro "conhecida" — uma
+  // URL pode bater num dos dois serviços já mapeados (comprasnet-fase-externa/
+  // comprasnet-mensagem) sem conter um comprasGovId no formato esperado (ex.: a listagem
+  // "/compras/participacoes", sem ID nenhum na URL). Isso já aconteceu e a captura era
+  // descartada em silêncio em vez de cair no diagnóstico — nunca descartar aqui: se não dá
+  // pra rotear por certame, sempre vai para o diagnóstico (com ou sem o modo diagnóstico
+  // ligado, já que só chegou até aqui porque passou pelo prefiltro de relevância do
+  // page-hook).
   const comprasGovId = extractComprasGovId(message.url);
-  if (!comprasGovId) {
-    console.debug("[ComprasMonitor] URL capturada mas sem comprasGovId reconhecível:", message.url);
+  if (comprasGovId) {
+    console.debug("[ComprasMonitor] captura recebida para certame", comprasGovId, ":", message.url);
+    enqueue(comprasGovId, {
+      url: message.url,
+      httpStatus: message.httpStatus,
+      body: message.body,
+      capturedAt: message.capturedAt,
+    });
     return;
   }
-  console.debug("[ComprasMonitor] captura recebida para certame", comprasGovId, ":", message.url);
 
-  enqueue(comprasGovId, {
+  console.debug("[ComprasMonitor] captura sem comprasGovId reconhecível, indo para diagnóstico:", message.url);
+  enqueueDiagnostico({
     url: message.url,
     httpStatus: message.httpStatus,
     body: message.body,
@@ -134,6 +194,10 @@ chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 30 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === BADGE_ALARM_NAME) {
     atualizarBadge();
+    return;
+  }
+  if (alarm.name === DIAG_ALARM) {
+    flushDiagnostico();
     return;
   }
   if (alarm.name.startsWith(FLUSH_ALARM_PREFIX)) {

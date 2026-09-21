@@ -102,6 +102,22 @@ app.MapGet("/api/ingest/comprasgov/fila", async (
     return await ComprasGovIngestEndpoint.HandleFilaAsync(db, cancellationToken);
 });
 
+// Alimentado pelo "modo diagnóstico" (opt-in) da extensão de navegador — captura bruta de
+// áreas do Compras.gov ainda não mapeadas (ex.: listagem de processos vinculados à empresa
+// via login gov.br), sem exigir Process cadastrado. Ver DiagnosticCaptureEndpoint e
+// docs/descoberta-processos-empresa.md.
+app.MapPost("/api/ingest/comprasgov/diagnostico", async (
+    HttpRequest request, DiagnosticIngestRequest payload, IConfiguration config, CancellationToken cancellationToken) =>
+{
+    var connectionString = config.GetConnectionString("ComprasMonitor")!;
+    var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
+    if (companyId is null)
+        return Results.Unauthorized();
+
+    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
+    return await DiagnosticCaptureEndpoint.HandleAsync(db, companyId.Value, payload, cancellationToken);
+});
+
 // Alerta crítico em tempo real (polling) — sustentado pelo canal Sistema, autenticado por
 // cookie (usuário logado no navegador). Ver AlertasEndpoint e _Layout.cshtml.
 app.MapGet("/api/alertas/pendentes", async (ComprasMonitorDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken) =>

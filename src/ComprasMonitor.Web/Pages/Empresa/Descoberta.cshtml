@@ -1,0 +1,67 @@
+@page
+@model ComprasMonitor.Web.Pages.Empresa.DescobertaModel
+@{
+    ViewData["Title"] = "Descoberta";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Empresa</h1>
+        <p class="page-subtitle">Capturas do modo diagnóstico da extensão — mapeamento de endpoints ainda não conhecidos.</p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Configuracoes">Configurações</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="ChavesApi">Chaves de API</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Conexoes">Conexões</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="CanaisEnvio">Canais de envio</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="Descoberta">Descoberta</a></li>
+</ul>
+
+<div class="alert alert-light border mb-4">
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+    Esta tela mostra o que o <strong>modo diagnóstico</strong> da extensão captura quando ligado
+    (desligado por padrão — ver <code>browser-extension/options.html</code>). Objetivo: mapear o
+    endpoint que lista todos os processos vinculados à sua empresa no Compras.gov (visível depois
+    do login gov.br), para então implementar a descoberta automática de verdade. Nenhum
+    processamento automático acontece aqui — é leitura bruta para análise manual. Ligue o modo
+    diagnóstico, navegue até a tela "minhas participações"/painel do fornecedor no Compras.gov
+    logado, e as capturas aparecerão aqui em poucos minutos. Desligue o modo diagnóstico depois.
+</div>
+
+@if (Model.Capturas.Count == 0)
+{
+    <p class="cm-meta">Nenhuma captura de diagnóstico recebida ainda.</p>
+}
+else
+{
+    <div class="cm-card">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Capturado em</th>
+                    <th>Status</th>
+                    <th>URL</th>
+                    <th>Corpo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var captura in Model.Capturas)
+                {
+                    <tr>
+                        <td class="text-nowrap">@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(captura.CapturedAt)</td>
+                        <td>@captura.HttpStatus</td>
+                        <td><code style="word-break: break-all;">@captura.Url</code></td>
+                        <td>
+                            <details>
+                                <summary class="cm-meta">@captura.Body.Length caracteres</summary>
+                                <pre class="mt-2" style="max-height: 300px; overflow: auto; white-space: pre-wrap;">@captura.Body</pre>
+                            </details>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

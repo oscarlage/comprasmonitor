@@ -1,16 +1,19 @@
 const baseUrlInput = document.getElementById("baseUrl");
 const apiKeyInput = document.getElementById("apiKey");
+const diagnosticModeInput = document.getElementById("diagnosticMode");
 const statusEl = document.getElementById("status");
 
 async function load() {
-  const { baseUrl, apiKey, lastSuccess, lastError } = await chrome.storage.local.get([
+  const { baseUrl, apiKey, diagnosticMode, lastSuccess, lastError } = await chrome.storage.local.get([
     "baseUrl",
     "apiKey",
+    "diagnosticMode",
     "lastSuccess",
     "lastError",
   ]);
   baseUrlInput.value = baseUrl ?? "";
   apiKeyInput.value = apiKey ?? "";
+  diagnosticModeInput.checked = !!diagnosticMode;
   renderStatus(lastSuccess, lastError);
 }
 
@@ -46,7 +49,7 @@ document.getElementById("save").addEventListener("click", async () => {
     return;
   }
 
-  await chrome.storage.local.set({ baseUrl, apiKey });
+  await chrome.storage.local.set({ baseUrl, apiKey, diagnosticMode: diagnosticModeInput.checked });
   statusEl.innerHTML = '<div class="ok">Configuração salva.</div>';
 });
 

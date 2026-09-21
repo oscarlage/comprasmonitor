@@ -427,6 +427,43 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("CompanyNotificationSettings");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.DiagnosticCapture", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("BodyHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("HttpStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "RecordedAt");
+
+                    b.ToTable("DiagnosticCaptures");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.DomainValue", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1404,6 +1441,17 @@ namespace ComprasMonitor.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.CompanyNotificationSettings", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.DiagnosticCapture", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
                         .WithMany()

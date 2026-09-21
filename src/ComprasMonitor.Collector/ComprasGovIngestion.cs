@@ -52,6 +52,10 @@ public static class ComprasGovIngestion
 
     public static string HashApiKey(string rawKey) => JsonHelpers.Sha256Hex(rawKey);
 
+    /// <summary>Wrapper público de <see cref="JsonHelpers"/> (internal ao projeto) — usado por
+    /// outros projetos que precisam do mesmo hash de conteúdo (ex.: DiagnosticCaptureEndpoint).</summary>
+    public static string Sha256Hex(string content) => JsonHelpers.Sha256Hex(content);
+
     public static async Task<int> IngestPropostasParticipanteAsync(ComprasMonitorDbContext db, Guid processId,
         int grupoNumero, string participante, string body, CancellationToken ct = default)
     {

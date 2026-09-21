@@ -140,6 +140,17 @@ porque a máquina de desenvolvimento local não suporta rodar Docker Desktop.
   produção. Ver "Problemas conhecidos" abaixo — **não tentar reativar sem
   entender o bloqueio de captcha primeiro**.
 
+### Descoberta de processos vinculados à empresa (via login gov.br) — **fase de mapeamento**
+- "Modo diagnóstico" opt-in na extensão de navegador (`browser-extension/options.html`) +
+  `POST /api/ingest/comprasgov/diagnostico` + `Pages/Empresa/Descoberta`: captura passiva de
+  chamadas de API do Compras.gov ainda não mapeadas, para descobrir o endpoint real que lista
+  todos os processos vinculados ao CNPJ da empresa (visível no Compras.gov depois do login
+  gov.br) — sem esse mapeamento, não é possível escrever o parser/discovery automático de
+  verdade (ver regra do projeto contra capability fake). Detalhes e como usar:
+  [docs/descoberta-processos-empresa.md](docs/descoberta-processos-empresa.md).
+- **Ainda não implementado:** o próprio parser/discovery (depende da evidência coletada pela
+  fase de mapeamento acima).
+
 ### Alertas e responsáveis
 Módulo para notificar (Telegram/e-mail/WhatsApp) as pessoas certas quando
 algo relevante acontece num certame monitorado.

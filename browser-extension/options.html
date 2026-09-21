@@ -27,6 +27,18 @@
     <label for="apiKey">Chave de API</label>
     <input id="apiKey" type="text" placeholder="cme_..." />
 
+    <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+      <input id="diagnosticMode" type="checkbox" style="width: auto; margin: 0;" />
+      Modo diagnóstico
+    </label>
+    <p class="hint">
+      Desligado por padrão. Quando ligado, a extensão passa a observar (sempre da mesma forma
+      passiva — nunca automatiza nada) chamadas de API em qualquer parte do Compras.gov, não só
+      as já mapeadas, e envia essas capturas separadamente para ajudar a mapear endpoints novos
+      (ex.: a listagem de processos vinculados à sua empresa via login gov.br). Ligue só enquanto
+      navega pela tela que você quer mapear, depois desligue.
+    </p>
+
     <button id="save">Salvar</button>
 
     <div id="status"></div>
