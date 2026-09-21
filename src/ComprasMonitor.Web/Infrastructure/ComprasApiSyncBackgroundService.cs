@@ -10,14 +10,21 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// real). NÃO cobre propostas de todos os participantes nem mensagens — essas continuam
 /// exclusivas da extensão (ver ItemOficial).
 ///
-/// PAUSADO EM 15/09/2026: o mapeamento entre o código de modalidade do cnetmobile
-/// (Process.ModalidadeCodigo, ex. "05"=Pregão Eletrônico) e o `codigoModalidade` desta API
-/// não está confirmado — testado 1 a 14 contra uma UASG real, só o código 6 retornou dado
-/// ("Dispensa"), nenhum achou o Pregão Eletrônico em disputa que sabíamos existir. Também
-/// não está confirmado se este dataset reflete contratações em disputa ativa ou só as já
-/// avançadas/homologadas (os únicos resultados encontrados já tinham existeResultado=true).
-/// Execução é inofensiva (SyncAsync retorna null e não escreve nada quando a contratação não
-/// é encontrada), mas hoje não traz valor real — investigar antes de reativar/publicar.
+/// CORRIGIDO EM 21/09/2026 (estava quebrado desde sempre, nunca "pausado" de fato — o
+/// registro como hospedado no Program.cs sempre rodou a cada 6h, só que toda tentativa
+/// falhava em silêncio). Duas causas reais, confirmadas contra a API em produção:
+/// 1. `ComprasApiClient.BuscarContratacaoAsync` pedia uma janela de datas de ~730 dias
+///    (`ano-1` a `ano+1`) — a API rejeita qualquer janela maior que 365 dias com HTTP 400,
+///    sempre, em toda chamada. A investigação de 15/09/2026 que concluiu "nenhum código de
+///    modalidade retornou o Pregão Eletrônico esperado" testou contra esse mesmo bug (a
+///    causa não era o código de modalidade — `codigoModalidade=5` bate exatamente com
+///    Process.ModalidadeCodigo, confirmado contra um processo real).
+/// 2. A data de publicação no PNCP pode ficar bem depois do "ano" do identificador (um
+///    processo real, numerado .../2025, só apareceu nesta API em maio de 2026) — por isso
+///    `BuscarContratacaoAsync` agora varre janelas de 365 dias sequenciais desde meados do
+///    ano anterior até hoje, não uma janela única.
+/// Execução é inofensiva quando a contratação não é encontrada (`SyncAsync` retorna null e
+/// não escreve nada), mas antes desta correção **nunca** encontrava nada.
 public sealed class ComprasApiSyncBackgroundService(IConfiguration config, ILogger<ComprasApiSyncBackgroundService> logger)
     : BackgroundService
 {

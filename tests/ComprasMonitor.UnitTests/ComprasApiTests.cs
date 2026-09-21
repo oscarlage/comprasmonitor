@@ -53,6 +53,49 @@ public class ComprasApiTests
         Assert.Equal(123456, contratacao!.IdCompra);
     }
 
+    /// <summary>
+    /// Regressão do bug de 21/09/2026: a versão anterior pedia uma janela de ~730 dias
+    /// (ano-1 a ano+1), que a API sempre rejeita com HTTP 400 — a sincronização nunca
+    /// funcionava de verdade. Nenhuma janela solicitada pode passar de 365 dias.
+    /// </summary>
+    [Fact]
+    public async Task BuscarContratacaoAsync_NeverRequestsWindowLargerThan365Days()
+    {
+        using var http = new HttpClient(new Handler(request =>
+        {
+            var query = request.RequestUri!.Query.TrimStart('?').Split('&')
+                .Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => p[1]);
+            var inicio = DateOnly.Parse(query["dataPublicacaoPncpInicial"]);
+            var fim = DateOnly.Parse(query["dataPublicacaoPncpFinal"]);
+            Assert.True(fim.DayNumber - inicio.DayNumber <= 365, $"Janela de {inicio} a {fim} excede 365 dias.");
+            return Json("""{"resultado":[]}""");
+        }));
+
+        await new ComprasApiClient(http).BuscarContratacaoAsync(927919, 6, 19, 2026);
+    }
+
+    /// <summary>
+    /// A data de publicação no PNCP pode ficar bem depois do "ano" do identificador (caso
+    /// real observado em produção: contratação numerada .../2025 só publicada em 05/2026) —
+    /// uma janela única de 365 dias em torno do ano pode não bastar; a busca precisa varrer
+    /// janelas seguintes até encontrar ou esgotar o intervalo até hoje.
+    /// </summary>
+    [Fact]
+    public async Task BuscarContratacaoAsync_ScansLaterWindows_WhenNotFoundInFirst()
+    {
+        var chamadas = 0;
+        using var http = new HttpClient(new Handler(_ =>
+        {
+            chamadas++;
+            return chamadas == 1 ? Json("""{"resultado":[]}""") : Json(ContratacaoBody);
+        }));
+
+        var contratacao = await new ComprasApiClient(http).BuscarContratacaoAsync(927919, 6, 19, 2026);
+
+        Assert.True(chamadas >= 2, "Deveria ter tentado mais de uma janela.");
+        Assert.NotNull(contratacao);
+    }
+
     [Fact]
     public async Task BuscarContratacaoAsync_ReturnsNull_WhenNumeroOrAnoDontMatch()
     {

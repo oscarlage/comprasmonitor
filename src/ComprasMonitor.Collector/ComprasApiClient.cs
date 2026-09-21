@@ -54,20 +54,48 @@ public sealed class ComprasApiClient(HttpClient http)
     /// <summary>
     /// Busca a contratação correspondente ao processo (por UASG+modalidade, filtrando o
     /// resultado por número+ano) — a API não tem um filtro direto por número/ano, então
-    /// consulta uma janela ampla e filtra do lado do cliente.
+    /// consulta por janela de data e filtra do lado do cliente.
+    ///
+    /// Duas descobertas de 21/09/2026 (testado contra processos reais em produção), que
+    /// corrigem a suposição original desta busca:
+    /// 1. <c>dataPublicacaoPncpInicial</c>/<c>Final</c> não aceita janela maior que 365 dias —
+    ///    a versão anterior pedia ~730 dias (<c>ano-1</c> a <c>ano+1</c>) e SEMPRE recebia
+    ///    HTTP 400 (nunca funcionou; era registrado como "falha", não "sem dado").
+    /// 2. A data de publicação no PNCP pode ficar bem depois do "ano" do identificador —
+    ///    um processo real, numerado .../2025, só apareceu nesta API em maio de 2026. Uma
+    ///    janela única de 365 dias em torno do ano não é suficiente; varre-se várias janelas
+    ///    consecutivas de <c>ano-1</c> (meio do ano) até hoje.
     /// </summary>
     public async Task<Contratacao?> BuscarContratacaoAsync(
         int uasg, int modalidadeCodigo, int numero, int ano, CancellationToken ct = default)
     {
-        var dataInicial = new DateOnly(ano - 1, 1, 1).ToString("yyyy-MM-dd");
-        var dataFinal = new DateOnly(ano + 1, 12, 31).ToString("yyyy-MM-dd");
         var numeroTexto = numero.ToString();
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        var janelaInicio = new DateOnly(ano - 1, 7, 1);
+        const int maxJanelas = 8; // ~8 anos de cobertura no pior caso — nunca deveria chegar perto disso
 
+        for (var janela = 0; janela < maxJanelas && janelaInicio <= hoje; janela++)
+        {
+            var janelaFim = janelaInicio.AddDays(364);
+            if (janelaFim > hoje) janelaFim = hoje;
+
+            var encontrada = await BuscarNaJanelaAsync(uasg, modalidadeCodigo, ano, numeroTexto, janelaInicio, janelaFim, ct);
+            if (encontrada is not null) return encontrada;
+
+            janelaInicio = janelaFim.AddDays(1);
+        }
+
+        return null;
+    }
+
+    private async Task<Contratacao?> BuscarNaJanelaAsync(
+        int uasg, int modalidadeCodigo, int ano, string numeroTexto, DateOnly inicio, DateOnly fim, CancellationToken ct)
+    {
         for (var pagina = 1; pagina <= 20; pagina++)
         {
             var url = $"{BaseUrl}/modulo-contratacoes/1_consultarContratacoes_PNCP_14133"
                 + $"?pagina={pagina}&tamanhoPagina=50&unidadeOrgaoCodigoUnidade={uasg:D6}"
-                + $"&codigoModalidade={modalidadeCodigo}&dataPublicacaoPncpInicial={dataInicial}&dataPublicacaoPncpFinal={dataFinal}";
+                + $"&codigoModalidade={modalidadeCodigo}&dataPublicacaoPncpInicial={inicio:yyyy-MM-dd}&dataPublicacaoPncpFinal={fim:yyyy-MM-dd}";
 
             var page = await GetAsync<Envelope<Contratacao>>(url, ct);
             var itens = page?.Resultado ?? [];
@@ -77,7 +105,7 @@ public sealed class ComprasApiClient(HttpClient http)
                 c.AnoCompraPncp == ano && NumeroBate(c.NumeroCompra, numeroTexto));
             if (encontrada is not null) return encontrada;
 
-            if (itens.Count < 50) return null; // última página
+            if (itens.Count < 50) return null; // última página desta janela
         }
 
         return null;
