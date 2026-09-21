@@ -55,6 +55,7 @@ public sealed class ComprasGovSyncService(string connectionString)
 
             var parsedItems = ItemsParser.Parse(itensResponse.Body);
             var itemIdByIdentificador = new Dictionary<string, Guid>();
+            var itemIdsAlterados = new List<Guid>();
 
             // Grupos (tipo G) primeiro, para existirem quando um item "S" precisar do ParentItemId.
             foreach (var parsedItem in parsedItems.OrderBy(i => i.Tipo == "S" ? 1 : 0))
@@ -78,8 +79,9 @@ public sealed class ComprasGovSyncService(string connectionString)
                     ? ItemsParser.MergeDetalhamento(parsedItem, detalhamento.Body)
                     : parsedItem;
 
-                var (itemId, _) = await ComprasGovIngestion.UpsertItemAsync(db, processId, merged, itemIdByIdentificador, cancellationToken);
+                var (itemId, _, changed) = await ComprasGovIngestion.UpsertItemAsync(db, processId, merged, itemIdByIdentificador, cancellationToken);
                 itemIdByIdentificador[merged.Identificador] = itemId;
+                if (changed) itemIdsAlterados.Add(itemId);
                 syncRun.ItemsFound++;
 
                 var propostasResponse = await client.GetPropostasAsync(comprasGovId, merged.Numero);
@@ -97,8 +99,14 @@ public sealed class ComprasGovSyncService(string connectionString)
                 }
             }
 
+            if (itemIdsAlterados.Count > 0)
+            {
+                var itensAlterados = await db.ProcessItems.Where(i => itemIdsAlterados.Contains(i.Id)).ToListAsync(cancellationToken);
+                await Alerting.AlertEngine.EvaluateItensAlteradosAsync(db, companyId, processId, itensAlterados, cancellationToken);
+            }
+
             syncRun.MessagesNew = await CollectChatAsync(db, client, companyId, processId, comprasGovId, syncRun, cancellationToken);
-            syncRun.InformativosNew = await CollectInformativosAsync(db, client, processId, comprasGovId, syncRun, cancellationToken);
+            syncRun.InformativosNew = await CollectInformativosAsync(db, client, companyId, processId, comprasGovId, syncRun, cancellationToken);
 
             var process = await db.Processes.FirstAsync(p => p.Id == processId, cancellationToken);
             process.LastSyncAt = DateTimeOffset.UtcNow;
@@ -150,7 +158,7 @@ public sealed class ComprasGovSyncService(string connectionString)
     }
 
     private static async Task<int> CollectInformativosAsync(
-        Persistence.ComprasMonitorDbContext db, ComprasGovClient client, Guid processId, string comprasGovId,
+        Persistence.ComprasMonitorDbContext db, ComprasGovClient client, Guid companyId, Guid processId, string comprasGovId,
         SyncRun syncRun, CancellationToken cancellationToken)
     {
         ComprasGovResponse response;
@@ -169,6 +177,6 @@ public sealed class ComprasGovSyncService(string connectionString)
             ComprasGovClient.XVersionNumber, response.ResponseTimeMs, cancellationToken);
         syncRun.EndpointsCalled++;
 
-        return await ComprasGovIngestion.IngestInformativosAsync(db, processId, response.Body, cancellationToken);
+        return await ComprasGovIngestion.IngestInformativosAsync(db, companyId, processId, response.Body, cancellationToken);
     }
 }

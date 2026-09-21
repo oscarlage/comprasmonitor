@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Collector;
 
-public readonly record struct ItemIngestResult(Guid ItemId, bool IsNew);
+public readonly record struct ItemIngestResult(Guid ItemId, bool IsNew, bool WasChanged);
 
 public readonly record struct PropostaIngestResult(int NewCount, int UpdatedCount);
 
@@ -91,9 +91,9 @@ public static class ComprasGovIngestion
         // Grupos (tipo G) primeiro, para existirem quando um item "S" precisar do ParentItemId.
         foreach (var parsedItem in parsedItems.OrderBy(i => i.Tipo == "S" ? 1 : 0))
         {
-            var (itemId, isNew) = await UpsertItemAsync(db, processId, parsedItem, itemIdByIdentificador, cancellationToken);
+            var (itemId, isNew, changed) = await UpsertItemAsync(db, processId, parsedItem, itemIdByIdentificador, cancellationToken);
             itemIdByIdentificador[parsedItem.Identificador] = itemId;
-            results.Add(new ItemIngestResult(itemId, isNew));
+            results.Add(new ItemIngestResult(itemId, isNew, changed));
         }
 
         return results;
@@ -132,7 +132,7 @@ public static class ComprasGovIngestion
                 itemIdByIdentificador[parent.Identificador] = parent.Id;
         }
 
-        var (itemId, _) = await UpsertItemAsync(db, processId, merged, itemIdByIdentificador, cancellationToken);
+        var (itemId, _, _) = await UpsertItemAsync(db, processId, merged, itemIdByIdentificador, cancellationToken);
         return itemId;
     }
 
@@ -232,7 +232,7 @@ public static class ComprasGovIngestion
     }
 
     public static async Task<int> IngestInformativosAsync(
-        ComprasMonitorDbContext db, Guid processId, string rawBody, CancellationToken cancellationToken = default)
+        ComprasMonitorDbContext db, Guid companyId, Guid processId, string rawBody, CancellationToken cancellationToken = default)
     {
         IReadOnlyList<ParsedInformativo> parsedInformativos;
         try
@@ -245,6 +245,7 @@ public static class ComprasGovIngestion
         }
 
         var newCount = 0;
+        var novosInformativos = new List<Informativo>();
         foreach (var parsed in parsedInformativos)
         {
             var contentHash = JsonHelpers.Sha256Hex(parsed.Mensagem);
@@ -259,7 +260,7 @@ public static class ComprasGovIngestion
                 continue;
             }
 
-            db.Informativos.Add(new Informativo
+            var informativo = new Informativo
             {
                 Id = Guid.NewGuid(),
                 ProcessId = processId,
@@ -269,11 +270,14 @@ public static class ComprasGovIngestion
                 DataHoraInclusao = ParseIsoDateTime(parsed.DataHoraInclusaoTexto),
                 ContentHash = contentHash,
                 CollectedAt = DateTimeOffset.UtcNow,
-            });
+            };
+            db.Informativos.Add(informativo);
+            novosInformativos.Add(informativo);
             newCount++;
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await Alerting.AlertEngine.EvaluateNovosInformativosAsync(db, companyId, processId, novosInformativos, cancellationToken);
         return newCount;
     }
 
@@ -348,7 +352,7 @@ public static class ComprasGovIngestion
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    internal static async Task<(Guid ItemId, bool IsNew)> UpsertItemAsync(
+    internal static async Task<(Guid ItemId, bool IsNew, bool WasChanged)> UpsertItemAsync(
         ComprasMonitorDbContext db,
         Guid processId,
         ParsedItem parsed,
@@ -358,6 +362,7 @@ public static class ComprasGovIngestion
         var existing = await db.ProcessItems.FirstOrDefaultAsync(
             x => x.ProcessId == processId && x.Numero == parsed.Numero, cancellationToken);
         var isNew = existing is null;
+        var previousContentHash = existing?.ContentHash;
 
         var contentHash = JsonHelpers.Sha256Hex(JsonSerializer.Serialize(parsed));
         Guid? parentItemId = parsed.GrupoIdentificadorPai is { } pai && itemIdByIdentificador.TryGetValue(pai, out var id)
@@ -413,7 +418,8 @@ public static class ComprasGovIngestion
         existing.CollectedAt = DateTimeOffset.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
-        return (existing.Id, isNew);
+        var wasChanged = !isNew && previousContentHash != contentHash;
+        return (existing.Id, isNew, wasChanged);
     }
 
     internal static async Task<Guid> UpsertParticipantAsync(

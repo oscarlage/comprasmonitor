@@ -20,6 +20,7 @@ public static class DefaultAlertRules
     [
         new("convocacao_dirigida", AlertSeverity.Critico, true, true, ["telegram", "email"], true),
         new("mencao_empresa", AlertSeverity.Critico, true, true, ["sistema", "telegram", "email"], true),
+        new("palavra_chave_processo", AlertSeverity.Medio, true, false, ["sistema", "telegram"], false),
         new("prazo_proximo", AlertSeverity.Critico, true, true, ["telegram", "email"], true),
         new("mensagem_dirigida", AlertSeverity.Alto, true, true, ["telegram", "email"], false),
         new("nossa_desclassificacao", AlertSeverity.Alto, true, true, ["telegram", "email"], false),

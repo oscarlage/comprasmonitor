@@ -43,6 +43,7 @@ public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportS
             OrgaoNome = processo.OrgaoNome,
             MonitoringStatus = processo.MonitoringStatus,
             MonitoringEnabled = processo.MonitoringEnabled,
+            KeywordsText = string.Join('\n', processo.MonitoredKeywords),
         };
         if (TempData["PncpLinkError"] is string erro)
         {
@@ -117,6 +118,10 @@ public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportS
         processo.OrgaoNome = Input.OrgaoNome;
         processo.MonitoringStatus = Input.MonitoringStatus;
         processo.MonitoringEnabled = Input.MonitoringEnabled;
+        processo.MonitoredKeywords = (Input.KeywordsText ?? string.Empty)
+            .Split([',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         await db.SaveChangesAsync();
 
@@ -157,5 +162,8 @@ public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportS
 
         [Display(Name = "Monitoramento ativo")]
         public bool MonitoringEnabled { get; set; }
+
+        [Display(Name = "Palavras-chave / concorrentes a monitorar")]
+        public string? KeywordsText { get; set; }
     }
 }

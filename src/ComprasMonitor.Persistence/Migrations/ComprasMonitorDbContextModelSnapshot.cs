@@ -829,6 +829,10 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("ModoDisputa")
                         .HasColumnType("text");
 
+                    b.PrimitiveCollection<string[]>("MonitoredKeywords")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<bool>("MonitoringEnabled")
                         .HasColumnType("boolean");
 

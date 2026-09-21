@@ -6,7 +6,8 @@ namespace ComprasMonitor.UnitTests;
 
 public class AlertEngineTests
 {
-    private static async Task<(Guid ProcessId, Guid VendedorId)> SeedAsync(TestDbContextFactory factory, bool comRegraMencao = true)
+    private static async Task<(Guid ProcessId, Guid VendedorId)> SeedAsync(
+        TestDbContextFactory factory, bool comRegraMencao = true, bool comRegraPalavraChave = false, string[]? keywords = null)
     {
         var companyId = factory.CompanyId;
         var processId = Guid.NewGuid();
@@ -17,7 +18,7 @@ public class AlertEngineTests
             Id = companyId, Name = "SEGER COMERCIAL IMPORTADORA E EXPORTADORA S.A.", Document = "04287754000125",
         });
         factory.Db.Users.Add(new User { Id = vendedorId, CompanyId = companyId, Name = "Vendedor", Email = "vendedor@teste.com", PasswordHash = "x" });
-        factory.Db.Processes.Add(new Process { Id = processId, CompanyId = companyId, ComprasGovId = "92791905000192026" });
+        factory.Db.Processes.Add(new Process { Id = processId, CompanyId = companyId, ComprasGovId = "92791905000192026", MonitoredKeywords = keywords ?? [] });
         factory.Db.ProcessAssignments.Add(new ProcessAssignment { Id = Guid.NewGuid(), ProcessId = processId, UserId = vendedorId, Papel = AssignmentRole.Vendedor });
         factory.Db.NotificationChannels.Add(new NotificationChannel
         {
@@ -32,6 +33,14 @@ public class AlertEngineTests
                 NotificarVendedor = true, NotificarGerente = true, Canais = ["sistema"], IgnoraSilencio = true, Ativo = true,
             });
         }
+        if (comRegraPalavraChave)
+        {
+            factory.Db.AlertRules.Add(new AlertRule
+            {
+                Id = Guid.NewGuid(), CompanyId = companyId, Evento = "palavra_chave_processo", Severidade = AlertSeverity.Medio,
+                NotificarVendedor = true, NotificarGerente = false, Canais = ["sistema"], IgnoraSilencio = false, Ativo = true,
+            });
+        }
         await factory.Db.SaveChangesAsync();
         return (processId, vendedorId);
     }
@@ -41,6 +50,126 @@ public class AlertEngineTests
         Id = Guid.NewGuid(), ProcessId = processId, ChaveMensagemOrigem = Guid.NewGuid(),
         Texto = texto, DataHoraPortal = DateTime.UtcNow, CollectedAt = DateTimeOffset.UtcNow,
     };
+
+    private static Informativo NovoInformativo(Guid processId, string mensagem) => new()
+    {
+        Id = Guid.NewGuid(), ProcessId = processId, Mensagem = mensagem,
+        DataHoraInclusao = DateTime.UtcNow, ContentHash = Guid.NewGuid().ToString("N"), CollectedAt = DateTimeOffset.UtcNow,
+    };
+
+    [Fact]
+    public async Task PalavraChaveNoChat_CriaAlertaEEntrega()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (processId, vendedorId) = await SeedAsync(f, comRegraMencao: false, comRegraPalavraChave: true, keywords: ["Concorrente Ltda"]);
+        var mensagem = NovaMensagem(processId, "A empresa Concorrente Ltda apresentou recurso.");
+        f.Db.Messages.Add(mensagem);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateNovasMensagensAsync(f.Db, f.CompanyId, processId, [mensagem]);
+
+        var alert = await f.Db.Alerts.SingleAsync();
+        Assert.Equal("palavra_chave_processo", alert.Evento);
+        Assert.Equal("message", alert.OrigemTipo);
+        var entrega = await f.Db.AlertDeliveries.SingleAsync();
+        Assert.Equal(vendedorId, entrega.UserId);
+    }
+
+    [Fact]
+    public async Task PalavraChaveNoInformativo_CriaAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (processId, _) = await SeedAsync(f, comRegraMencao: false, comRegraPalavraChave: true, keywords: ["Concorrente Ltda"]);
+        var informativo = NovoInformativo(processId, "Esclarecimento sobre proposta da Concorrente Ltda.");
+        f.Db.Informativos.Add(informativo);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateNovosInformativosAsync(f.Db, f.CompanyId, processId, [informativo]);
+
+        var alert = await f.Db.Alerts.SingleAsync();
+        Assert.Equal("palavra_chave_processo", alert.Evento);
+        Assert.Equal("informativo", alert.OrigemTipo);
+    }
+
+    [Fact]
+    public async Task MesmoInformativoProcessadoDeNovo_NaoDuplicaAlertaDePalavraChave()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (processId, _) = await SeedAsync(f, comRegraMencao: false, comRegraPalavraChave: true, keywords: ["recurso"]);
+        var informativo = NovoInformativo(processId, "Foi apresentado recurso contra a decisão.");
+        f.Db.Informativos.Add(informativo);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateNovosInformativosAsync(f.Db, f.CompanyId, processId, [informativo]);
+        await AlertEngine.EvaluateNovosInformativosAsync(f.Db, f.CompanyId, processId, [informativo]);
+
+        Assert.Single(await f.Db.Alerts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ItemAlterado_CriaAlertaMudancaFase()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (processId, vendedorId) = await SeedAsync(f, comRegraMencao: false);
+        f.Db.AlertRules.Add(new AlertRule
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, Evento = "mudanca_fase", Severidade = AlertSeverity.Alto,
+            NotificarVendedor = true, NotificarGerente = false, Canais = ["sistema"], IgnoraSilencio = false, Ativo = true,
+        });
+        var item = new ProcessItem
+        {
+            Id = Guid.NewGuid(), ProcessId = processId, Numero = 1, Tipo = "I", Identificador = "1",
+            Situacao = "2", Fase = "H", ContentHash = "hash-novo", ParserVersion = "1", CollectedAt = DateTimeOffset.UtcNow,
+        };
+        f.Db.ProcessItems.Add(item);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateItensAlteradosAsync(f.Db, f.CompanyId, processId, [item]);
+
+        var alert = await f.Db.Alerts.SingleAsync();
+        Assert.Equal("mudanca_fase", alert.Evento);
+        Assert.Equal("item", alert.OrigemTipo);
+        var entrega = await f.Db.AlertDeliveries.SingleAsync();
+        Assert.Equal(vendedorId, entrega.UserId);
+    }
+
+    [Fact]
+    public async Task MesmoItemProcessadoDeNovoComMesmoContentHash_NaoDuplicaAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (processId, _) = await SeedAsync(f, comRegraMencao: false);
+        f.Db.AlertRules.Add(new AlertRule
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, Evento = "mudanca_fase", Severidade = AlertSeverity.Alto,
+            NotificarVendedor = true, NotificarGerente = false, Canais = ["sistema"], IgnoraSilencio = false, Ativo = true,
+        });
+        var item = new ProcessItem
+        {
+            Id = Guid.NewGuid(), ProcessId = processId, Numero = 1, Tipo = "I", Identificador = "1",
+            Situacao = "2", Fase = "H", ContentHash = "hash-novo", ParserVersion = "1", CollectedAt = DateTimeOffset.UtcNow,
+        };
+        f.Db.ProcessItems.Add(item);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateItensAlteradosAsync(f.Db, f.CompanyId, processId, [item]);
+        await AlertEngine.EvaluateItensAlteradosAsync(f.Db, f.CompanyId, processId, [item]);
+
+        Assert.Single(await f.Db.Alerts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SemPalavraChaveCadastrada_NaoCriaAlertaDePalavraChave()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (processId, _) = await SeedAsync(f, comRegraMencao: false, comRegraPalavraChave: true, keywords: []);
+        var mensagem = NovaMensagem(processId, "A empresa Concorrente Ltda apresentou recurso.");
+        f.Db.Messages.Add(mensagem);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateNovasMensagensAsync(f.Db, f.CompanyId, processId, [mensagem]);
+
+        Assert.Empty(await f.Db.Alerts.ToListAsync());
+    }
 
     [Fact]
     public async Task MencaoNoTexto_CriaAlertaCriticoEEntregaNoCanalSistema()

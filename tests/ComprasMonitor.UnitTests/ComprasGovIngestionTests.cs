@@ -78,6 +78,30 @@ public class ComprasGovIngestionTests
 
         Assert.Equal(totalAfterFirst, totalAfterSecond);
         Assert.All(second, r => Assert.False(r.IsNew));
+        Assert.All(second, r => Assert.False(r.WasChanged));
+    }
+
+    [Fact]
+    public async Task IngestItensAsync_FlagsWasChanged_WhenSituacaoOuFaseMudam()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var processId = await SeedProcessAsync(factory.Db, factory.CompanyId);
+        factory.Db.ChangeTracker.Clear();
+
+        var body = ReadFixture("itens_grupos_e_avulso.json");
+        await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, body);
+
+        var bodyAlterado = body.Replace(
+            "\"descricao\": \"Item avulso - Impressora\", \"situacao\": \"1\", \"fase\": \"E\"",
+            "\"descricao\": \"Item avulso - Impressora\", \"situacao\": \"1\", \"fase\": \"H\"");
+        Assert.NotEqual(body, bodyAlterado);
+
+        var results = await ComprasGovIngestion.IngestItensAsync(factory.Db, processId, bodyAlterado);
+
+        var avulso = Assert.Single(results, r => r.ItemId == factory.Db.ProcessItems.Single(x => x.Numero == 19).Id);
+        Assert.True(avulso.WasChanged);
+        Assert.False(avulso.IsNew);
+        Assert.DoesNotContain(results, r => r.ItemId != avulso.ItemId && r.WasChanged);
     }
 
     [Fact]
@@ -201,10 +225,10 @@ public class ComprasGovIngestionTests
 
         var body = ReadFixture("informativos.json");
 
-        var first = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, body);
+        var first = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, factory.CompanyId, processId, body);
         Assert.Equal(2, first);
 
-        var second = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, body);
+        var second = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, factory.CompanyId, processId, body);
         Assert.Equal(0, second);
 
         Assert.Equal(2, await factory.Db.Informativos.CountAsync());
@@ -218,12 +242,12 @@ public class ComprasGovIngestionTests
         factory.Db.ChangeTracker.Clear();
 
         const string pergunta = """{"tipo":"E","quantidade":1,"permitirInclusao":false,"informativos":[{"tipo":"E","dataHoraInclusao":"2026-09-08T14:20:20.748601","mensagem":"Pode usar controladora dedicada?"}]}""";
-        var novos = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, pergunta);
+        var novos = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, factory.CompanyId, processId, pergunta);
         Assert.Equal(1, novos);
         Assert.Null((await factory.Db.Informativos.SingleAsync()).Resposta);
 
         const string comResposta = """{"tipo":"E","quantidade":1,"permitirInclusao":false,"informativos":[{"tipo":"E","dataHoraInclusao":"2026-09-08T14:20:20.748601","mensagem":"Pode usar controladora dedicada?","resposta":"CORRETO O ENTENDIMENTO"}]}""";
-        novos = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, processId, comResposta);
+        novos = await ComprasGovIngestion.IngestInformativosAsync(factory.Db, factory.CompanyId, processId, comResposta);
         Assert.Equal(0, novos);
 
         var registro = await factory.Db.Informativos.SingleAsync();

@@ -69,6 +69,10 @@ public sealed class Process
     public MonitoringStatus MonitoringStatus { get; set; } = MonitoringStatus.Interesse;
     public bool MonitoringEnabled { get; set; } = true;
 
+    /// <summary>Palavras-chave/concorrentes a monitorar neste processo (menção em
+    /// mensagens/informativos dispara o evento "palavra_chave_processo" — ver KeywordDetector).</summary>
+    public string[] MonitoredKeywords { get; set; } = [];
+
     public DateTimeOffset? LastSyncAt { get; set; }
     public DateTimeOffset? LastMessageAt { get; set; }
 

@@ -167,6 +167,10 @@ public static class ComprasGovIngestEndpoint
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                     var itens = await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
                     novos = itens.Count(r => r.IsNew);
+                    var itensAlterados = await db.ProcessItems
+                        .Where(i => itens.Where(r => r.WasChanged).Select(r => r.ItemId).Contains(i.Id))
+                        .ToListAsync(cancellationToken);
+                    await ComprasMonitor.Collector.Alerting.AlertEngine.EvaluateItensAlteradosAsync(db, companyId, process.Id, itensAlterados, cancellationToken);
                     break;
 
                 case "Detalhamento":
@@ -218,7 +222,7 @@ public static class ComprasGovIngestEndpoint
                         db, process.Id, "comprasnet-fase-externa",
                         match.Groups["subtipo"] is { Success: true } subtipo ? $"quadro-informativo/{subtipo.Value}" : "informativos",
                         ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    novos = await ComprasGovIngestion.IngestInformativosAsync(db, process.Id, captura.Body, cancellationToken);
+                    novos = await ComprasGovIngestion.IngestInformativosAsync(db, companyId, process.Id, captura.Body, cancellationToken);
                     break;
 
                 case "ResponsavelOperacao":

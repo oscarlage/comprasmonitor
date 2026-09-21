@@ -88,6 +88,11 @@
             <textarea asp-for="Input.Object" class="form-control"></textarea>
         </div>
         <div class="form-group mb-3">
+            <label asp-for="Input.KeywordsText" class="form-label"></label>
+            <textarea asp-for="Input.KeywordsText" class="form-control" rows="4" placeholder="Uma por linha ou separadas por vírgula, ex.: Empresa Concorrente Ltda, recurso, impugnação"></textarea>
+            <p class="cm-meta mb-0 mt-1">Gera alerta sempre que a palavra aparecer no chat ou nos informativos deste processo.</p>
+        </div>
+        <div class="form-group mb-3">
             <label asp-for="Input.MonitoringStatus" class="form-label"></label>
             <select asp-for="Input.MonitoringStatus" class="form-select" asp-items="Html.GetEnumSelectList<ComprasMonitor.Domain.Entities.MonitoringStatus>()"></select>
         </div>
