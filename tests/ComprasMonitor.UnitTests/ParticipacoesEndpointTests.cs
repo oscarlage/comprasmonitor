@@ -1,3 +1,5 @@
+using ComprasMonitor.Collector.Connectors;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Web.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -34,12 +36,20 @@ public class ParticipacoesEndpointTests
         var process = await f.Db.Processes.SingleAsync();
         Assert.Equal(ProcessOrigin.Agente, process.Origin);
         Assert.True(process.MonitoringEnabled);
-        Assert.Equal("0716169900011010000402025", process.PncpId);
+        // "chaveCompraPncp" vem compacto (25 dígitos) — precisa virar o formato canônico que
+        // o resto do app espera, senão ConnectorCatalog.GetProcessUrl lança ao montar o link
+        // (foi exatamente isso que quebrou /Processos em produção antes desta correção).
+        Assert.Equal("07161699000110-1-000040/2025", process.PncpId);
         Assert.Equal(926790, process.Uasg);
         Assert.Equal(5, process.ModalidadeCodigo);
         Assert.Equal(90007, process.Numero);
         Assert.Equal(2025, process.Ano);
         Assert.Equal(2, await f.Db.ProcessSources.CountAsync());
+
+        // Regressão: o link do PNCP precisa ser montável sem lançar para qualquer processo
+        // criado por este endpoint — é essa chamada que quebrava a tela inteira antes.
+        var url = ConnectorCatalog.GetForPortal(PortalIds.Pncp).GetProcessUrl(process.PncpId!);
+        Assert.Contains("07161699000110", url);
     }
 
     [Fact]
@@ -62,7 +72,7 @@ public class ParticipacoesEndpointTests
     {
         using var f = new TestDbContextFactory(Guid.NewGuid());
         await Seed(f);
-        f.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = f.CompanyId, PncpId = "0716169900011010000402025" });
+        f.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = f.CompanyId, PncpId = "07161699000110-1-000040/2025" });
         await f.Db.SaveChangesAsync();
 
         await ParticipacoesEndpoint.HandleAsync(f.Db, f.CompanyId, new([Capture(SampleBody)]), default);

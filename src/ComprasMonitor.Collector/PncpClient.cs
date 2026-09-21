@@ -113,6 +113,26 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
     }
 
     /// <summary>
+    /// Converte a "chaveCompraPncp" compacta que o Compras.gov devolve na listagem de
+    /// participações (ver docs/descoberta-processos-empresa.md) — 25 dígitos sem separador,
+    /// <c>{cnpj(14)}1{sequencial(6)}{ano(4)}</c> — para o identificador canônico
+    /// (<c>{cnpj}-1-{sequencial}/{ano}</c>) que o resto do app espera. O "1" logo após o CNPJ é
+    /// o tipo de instrumento convocatório (sempre 1/Edital nas amostras observadas até agora —
+    /// mesma limitação já existente em <see cref="Identity"/>, que só aceita esse tipo). Retorna
+    /// null em vez de lançar quando o formato não bate — nunca deve derrubar quem descobriu o
+    /// processo só porque não conseguiu linkar o PNCP.
+    /// </summary>
+    public static string? FromChaveCompraPncp(string? chave)
+    {
+        var match = Regex.Match(chave ?? "", @"\A([0-9]{14})1([0-9]{6})([0-9]{4})\z");
+        if (!match.Success)
+            return null;
+        var canonical = $"{match.Groups[1].Value}-1-{match.Groups[2].Value}/{match.Groups[3].Value}";
+        try { Identity(canonical); return canonical; }
+        catch (ValidationException) { return null; }
+    }
+
+    /// <summary>
     /// Aceita tanto o identificador canônico ("{cnpj}-1-{sequencial}/{ano}") quanto o link
     /// público do PNCP ("https://pncp.gov.br/app/editais/{cnpj}/{ano}/{sequencial}", com ou sem
     /// query string) — é o formato que o usuário copia direto da tela do PNCP ou do link que o

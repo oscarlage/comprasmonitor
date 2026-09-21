@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ComprasMonitor.Collector;
 using ComprasMonitor.Collector.Connectors;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Connectors;
@@ -79,7 +80,10 @@ public static class ParticipacoesEndpoint
 
                 var orgaoNome = TryGetString(compra, "nomeOrgao");
                 var objeto = TryGetString(compra, "objetoCompra");
-                var chaveCompraPncp = TryGetString(compra, "chaveCompraPncp");
+                // A listagem devolve a chave em formato compacto (25 dígitos, sem
+                // separadores) — precisa ser convertida pro identificador canônico que o
+                // resto do app espera (ver PncpClient.FromChaveCompraPncp).
+                var chaveCompraPncp = PncpClient.FromChaveCompraPncp(TryGetString(compra, "chaveCompraPncp"));
 
                 var existing = await db.Processes.FirstOrDefaultAsync(p => p.ComprasGovId == comprasGovId, cancellationToken);
                 if (existing is not null)

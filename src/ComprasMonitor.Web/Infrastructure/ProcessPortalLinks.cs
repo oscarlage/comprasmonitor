@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ComprasMonitor.Collector.Connectors;
 using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
@@ -18,7 +19,16 @@ public static class ProcessPortalLinks
     [
         new(PortalIds.ComprasGov, processo.ComprasGovId is null ? null
             : ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(processo.ComprasGovId)),
-        new(PortalIds.Pncp, processo.PncpId is null ? null
-            : processo.PncpUrl ?? ConnectorCatalog.GetForPortal(PortalIds.Pncp).GetProcessUrl(processo.PncpId)),
+        new(PortalIds.Pncp, processo.PncpId is null ? null : PncpUrl(processo)),
     ];
+
+    // Nunca deve derrubar a tela inteira por causa de um PncpId mal formatado num único
+    // processo (ex.: dado de origem externa que mudou de formato) — degrada para "sem link"
+    // nesse caso, em vez de propagar a exceção pro Razor.
+    private static string? PncpUrl(Process processo)
+    {
+        if (processo.PncpUrl is not null) return processo.PncpUrl;
+        try { return ConnectorCatalog.GetForPortal(PortalIds.Pncp).GetProcessUrl(processo.PncpId!); }
+        catch (ValidationException) { return null; }
+    }
 }

@@ -169,6 +169,24 @@ public class PncpTests
     public void ParseIdOrUrl_RejectsAnythingElse(string input)
         => Assert.Throws<ValidationException>(() => PncpClient.ParseIdOrUrl(input));
 
+    /// <summary>Formato real observado na listagem de participações (ver
+    /// docs/descoberta-processos-empresa.md) — regressão do bug que quebrava /Processos
+    /// inteira quando esse valor era gravado sem conversão em Process.PncpId.</summary>
+    [Theory]
+    [InlineData("0716169900011010000402025", "07161699000110-1-000040/2025")]
+    [InlineData("0039467600010710000672025", "00394676000107-1-000067/2025")]
+    public void FromChaveCompraPncp_ConvertsCompactFormToCanonical(string chave, string expected)
+        => Assert.Equal(expected, PncpClient.FromChaveCompraPncp(chave));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("muito curto")]
+    [InlineData("00394676000107-1-000067/2025")] // já canônico, não compacto
+    [InlineData("003946760001072000067202X")] // não numérico
+    public void FromChaveCompraPncp_ReturnsNullInsteadOfThrowing(string? chave)
+        => Assert.Null(PncpClient.FromChaveCompraPncp(chave));
+
     [Fact]
     public async Task LinkExisting_AttachesPncpDataToAlreadyCadastradoProcess()
     {
