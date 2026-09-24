@@ -90,6 +90,7 @@ internal sealed class ParadigmaDetalheProcessoResponse
 
 internal sealed class ParadigmaProcessoDetalheDto
 {
+    public int nCdProcesso { get; set; }
     public string? sDsObjeto { get; set; }
     public string? sDsSituacao { get; set; }
     public string? sDsTipoProcesso { get; set; }

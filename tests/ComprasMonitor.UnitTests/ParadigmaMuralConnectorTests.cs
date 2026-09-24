@@ -93,7 +93,7 @@ public class ParadigmaMuralConnectorTests
 
             using var body = JsonDocument.Parse(request.Content!.ReadAsStringAsync().Result);
             moduloEnviado = body.RootElement.GetProperty("dtoProcesso").GetProperty("nCdModulo").GetInt32();
-            return Json("""{"d":{"sDsObjeto":"EQUIPAMENTOS DE REFRIGERAÇÃO","sDsSituacao":"Recebimento de lances","sDsTipoProcesso":"Nacional Brasil","sNmModalidade":"Compra direta","sNmModalidadeTipo":null,"tDtPublicacao":"\/Date(-62135589600000)\/","tDtAberturaSessao":"\/Date(-62135589600000)\/","tDtInicial":"\/Date(1790255700000)\/","tDtFinal":"\/Date(1790355600000)\/"}}""");
+            return Json("""{"d":{"nCdProcesso":17214,"sDsObjeto":"EQUIPAMENTOS DE REFRIGERAÇÃO","sDsSituacao":"Recebimento de lances","sDsTipoProcesso":"Nacional Brasil","sNmModalidade":"Compra direta","sNmModalidadeTipo":null,"tDtPublicacao":"\/Date(-62135589600000)\/","tDtAberturaSessao":"\/Date(-62135589600000)\/","tDtInicial":"\/Date(1790255700000)\/","tDtFinal":"\/Date(1790355600000)\/"}}""");
         }));
 
         var connector = new ParadigmaMuralConnector(http, ParadigmaPortal.Fiec);
@@ -126,6 +126,45 @@ public class ParadigmaMuralConnectorTests
         Assert.Equal("DESC", dto.GetProperty("sOrdenarPorDirecao").GetString());
         Assert.Equal(30, opportunities.Count);
         Assert.All(opportunities, o => Assert.Equal("fiergs", o.Portal));
+    }
+
+    [Fact]
+    public async Task Requisicoes_EnviamCorpoComContentLengthNuncaChunked()
+    {
+        // Com corpo chunked (PostAsJsonAsync) um cache na frente da API devolvia sempre o
+        // detalhe do primeiro processo consultado — ver ParadigmaMuralConnector.PostJsonAsync.
+        var fixture = ReadFixture("fiec_pesquisar_processos.json");
+        var tamanhos = new List<long?>();
+        using var http = new HttpClient(new Handler(request =>
+        {
+            tamanhos.Add(request.Content!.Headers.ContentLength);
+            return request.RequestUri!.AbsolutePath.EndsWith("PesquisarProcessos")
+                ? Json(fixture)
+                : Json("""{"d":{"nCdProcesso":17214,"sDsSituacao":"Recebimento de lances"}}""");
+        }));
+
+        var connector = new ParadigmaMuralConnector(http, ParadigmaPortal.Fiec);
+        var opportunities = await connector.DiscoverAsync([], CancellationToken.None);
+        await connector.EnrichDetailAsync(opportunities.Single(o => o.ExternalId == "17214"), CancellationToken.None);
+
+        Assert.Equal(2, tamanhos.Count);
+        Assert.All(tamanhos, t => Assert.True(t > 0));
+    }
+
+    [Fact]
+    public async Task EnrichDetailAsync_DetalheDeOutroProcesso_EhDescartado()
+    {
+        var fixture = ReadFixture("fiec_pesquisar_processos.json");
+        using var http = new HttpClient(new Handler(request =>
+            request.RequestUri!.AbsolutePath.EndsWith("PesquisarProcessos")
+                ? Json(fixture)
+                : Json("""{"d":{"nCdProcesso":99999,"sDsSituacao":"Recebimento de lances","tDtFinal":"\/Date(1790355600000)\/"}}""")));
+
+        var connector = new ParadigmaMuralConnector(http, ParadigmaPortal.Fiec);
+        var original = (await connector.DiscoverAsync([], CancellationToken.None)).Single(o => o.ExternalId == "17214");
+        var enriched = await connector.EnrichDetailAsync(original, CancellationToken.None);
+
+        Assert.Same(original, enriched);
     }
 
     [Fact]

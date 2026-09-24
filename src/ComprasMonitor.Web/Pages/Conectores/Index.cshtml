@@ -67,7 +67,7 @@
                                 <button type="submit" class="btn btn-sm btn-outline-secondary">min</button>
                             </form>
                         </td>
-                        <td>@(row.LastRunAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "nunca")</td>
+                        <td>@(row.LastRunAt is { } ultima ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(ultima) : "nunca")</td>
                         <td>
                             @if (row.LastLog is null)
                             {

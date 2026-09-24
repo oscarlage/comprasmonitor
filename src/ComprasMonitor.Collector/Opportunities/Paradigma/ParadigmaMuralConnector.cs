@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 
@@ -68,7 +70,7 @@ public sealed class ParadigmaMuralConnector(HttpClient http, ParadigmaPortal por
             }
         };
 
-        using var response = await http.PostAsJsonAsync(portal.BaseUrl + SearchEndpoint, request, cancellationToken);
+        using var response = await PostJsonAsync(SearchEndpoint, request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var payload = await response.Content.ReadFromJsonAsync<ParadigmaPesquisarProcessosResponse>(cancellationToken: cancellationToken);
 
@@ -93,13 +95,13 @@ public sealed class ParadigmaMuralConnector(HttpClient http, ParadigmaPortal por
             }
         };
 
-        using var response = await http.PostAsJsonAsync(portal.BaseUrl + DetailEndpoint, request, cancellationToken);
+        using var response = await PostJsonAsync(DetailEndpoint, request, cancellationToken);
         if (!response.IsSuccessStatusCode)
             return opportunity;
 
         var payload = await response.Content.ReadFromJsonAsync<ParadigmaDetalheProcessoResponse>(cancellationToken: cancellationToken);
         var detalhe = payload?.d;
-        if (detalhe is null)
+        if (detalhe is null || detalhe.nCdProcesso != processoId)
             return opportunity;
 
         return opportunity with
@@ -129,6 +131,17 @@ public sealed class ParadigmaMuralConnector(HttpClient http, ParadigmaPortal por
             return new ConnectorHealthResult(false, ex.Message, null);
         }
     }
+
+    /// <summary>
+    /// POST com o JSON já serializado (Content-Length) — nunca PostAsJsonAsync. JsonContent envia
+    /// o corpo em streaming (Transfer-Encoding: chunked), e algum cache na frente do Servicos.asmx
+    /// ignora esse corpo e devolve a resposta guardada para a URL: todo detalhe de um ciclo voltava
+    /// com os dados do primeiro processo consultado (reproduzido na FIEC em 24/09/2026; com
+    /// Content-Length cada processo volta correto).
+    /// </summary>
+    private Task<HttpResponseMessage> PostJsonAsync<T>(string endpoint, T body, CancellationToken cancellationToken) =>
+        http.PostAsync(portal.BaseUrl + endpoint,
+            new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"), cancellationToken);
 
     private NormalizedOpportunity ToNormalized(ParadigmaProcessoDto dto) => new()
     {

@@ -127,13 +127,13 @@
         <div class="small text-muted mt-1">
             @if (opp.ProposalEndAt is { } prazo)
             {
-                <text>Prazo de proposta: <strong>@prazo.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong> · </text>
+                <text>Prazo de proposta: <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(prazo)</strong> · </text>
             }
             else if (opp.SessionAt is { } abertura)
             {
-                <text>Abertura: <strong>@abertura.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong> · </text>
+                <text>Abertura: <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(abertura)</strong> · </text>
             }
-            Visto pela última vez em @opp.LastSeenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            Visto pela última vez em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(opp.LastSeenAt)
             @if (opp.DetailUrl is not null)
             {
                 <text> · </text><a href="@opp.DetailUrl" target="_blank" rel="noopener">Abrir no portal</a>
