@@ -9,7 +9,7 @@
     <div>
         <h1 class="page-title">Conectores</h1>
         <p class="page-subtitle">
-            Tudo que os conectores FIEMG/FIEB descobriram, já com score de relevância. Termos
+            Tudo que os conectores descobriram, já com score de relevância. Termos
             genéricos sem item produtivo aparecem com aviso de análise complementar.
         </p>
     </div>
@@ -22,12 +22,30 @@
 </ul>
 
 <form method="get" class="cm-card mb-4 row g-3 align-items-end">
+    <div class="col-md-6">
+        <label class="form-label" for="busca">Palavra-chave</label>
+        <input type="search" id="busca" name="busca" class="form-control" value="@Model.Busca"
+               placeholder="ex.: access point, câmeras, switch" />
+    </div>
+    <div class="col-md-6">
+        <span class="form-label d-block">Período</span>
+        <div class="btn-group" role="group" aria-label="Período">
+            @foreach (var (value, label) in new[] { (ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Futuros, "Futuros"), (ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Historico, "Histórico"), (ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Todos, "Todos") })
+            {
+                <input type="radio" class="btn-check" name="periodo" id="periodo-@value" value="@value" autocomplete="off"
+                       checked="@(Model.Periodo == value)" onchange="this.form.submit()" />
+                <label class="btn btn-outline-primary" for="periodo-@value">@label</label>
+            }
+        </div>
+    </div>
     <div class="col-md-2">
         <label class="form-label">Portal</label>
         <select name="portal" class="form-select" asp-for="Portal">
             <option value="">Todos</option>
-            <option value="fiemg">FIEMG</option>
-            <option value="fieb">FIEB</option>
+            @foreach (var (portal, label) in ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Portals)
+            {
+                <option value="@portal">@label</option>
+            }
         </select>
     </div>
     <div class="col-md-2">
@@ -59,7 +77,15 @@
     </div>
 </form>
 
-<p class="text-muted">@Model.Total oportunidade(s) encontrada(s) — mostrando até 100, ordenadas por relevância.</p>
+<p class="text-muted">
+    @Model.Total oportunidade(s) encontrada(s)
+    @(Model.Periodo switch
+    {
+        ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Futuros => "com prazo ou abertura a partir de agora",
+        ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Historico => "com prazo ou abertura já passados",
+        _ => "em qualquer data"
+    }) — mostrando até 100, ordenadas por relevância.
+</p>
 
 @foreach (var opp in Model.Oportunidades)
 {
@@ -99,6 +125,14 @@
             <div class="small text-muted">Nenhuma palavra-chave configurada bateu nesta oportunidade.</div>
         }
         <div class="small text-muted mt-1">
+            @if (opp.ProposalEndAt is { } prazo)
+            {
+                <text>Prazo de proposta: <strong>@prazo.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong> · </text>
+            }
+            else if (opp.SessionAt is { } abertura)
+            {
+                <text>Abertura: <strong>@abertura.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong> · </text>
+            }
             Visto pela última vez em @opp.LastSeenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
             @if (opp.DetailUrl is not null)
             {

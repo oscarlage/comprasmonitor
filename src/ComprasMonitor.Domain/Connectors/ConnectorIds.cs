@@ -9,4 +9,19 @@ public static class ConnectorIds
     public const string FiemgMural = "fiemg.mural";
     public const string FiebProcessos = "fieb.processos";
     public const string FiebCotacoes = "fieb.cotacoes";
+    public const string FiemtMural = "fiemt.mural";
+    public const string FiecMural = "fiec.mural";
+    public const string FindesMural = "findes.mural";
+    public const string FirjanMural = "firjan.mural";
+    public const string FiegLicitacoes = "fieg.licitacoes";
+    public const string FiegCotacoes = "fieg.cotacoes";
+    public const string FiepiLicitacoes = "fiepi.licitacoes";
+    public const string FiernTransparencia = "fiern.transparencia";
+    public const string FiescMural = "fiesc.mural";
+    public const string FiergsMural = "fiergs.mural";
+    public const string FieamLicitacoes = "fieam.licitacoes";
+    public const string FieroLicitacoes = "fiero.licitacoes";
+    public const string FieacEditais = "fieac.editais";
+    public const string SenaiSpTransparencia = "senaisp.transparencia";
+    public const string SesiSpTransparencia = "sesisp.transparencia";
 }

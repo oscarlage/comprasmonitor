@@ -1,3 +1,4 @@
+using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -6,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ComprasMonitor.Web.Pages.Conectores;
 
 /// <summary>
-/// Lista as oportunidades apuradas pelos conectores (FIEMG/FIEB), com filtro por portal, fonte
-/// e relevância — o "resultado" do que os conectores descobriram, para revisão humana.
+/// Lista as oportunidades apuradas pelos conectores, com filtro por período (futuros/histórico),
+/// palavra-chave, portal, fonte, status e relevância — o "resultado" do que os conectores
+/// descobriram, para revisão humana. Padrão é "futuros": a maior parte da base é histórico.
 /// </summary>
 public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
 {
@@ -18,11 +20,17 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
     public OpportunitySourceType? SourceType { get; set; }
     public string? Status { get; set; }
     public int MinScore { get; set; }
+    public OpportunityPeriod Periodo { get; set; }
+    public string? Busca { get; set; }
 
     public List<string> StatusDisponiveis { get; set; } = [];
 
-    public async Task OnGetAsync(string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0)
+    public async Task OnGetAsync(
+        string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
+        OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null)
     {
+        Periodo = periodo;
+        Busca = string.IsNullOrWhiteSpace(busca) ? null : busca.Trim();
         Portal = string.IsNullOrWhiteSpace(portal) ? null : portal;
         SourceType = sourceType;
         Status = string.IsNullOrWhiteSpace(status) ? null : status;
@@ -37,7 +45,9 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
             .OrderBy(s => s)
             .ToListAsync();
 
-        var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable();
+        var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable()
+            .ByPeriod(Periodo, DateTimeOffset.UtcNow)
+            .BySearch(Busca);
 
         if (Portal is not null)
             query = query.Where(o => o.Portal == Portal);

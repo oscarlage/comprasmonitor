@@ -90,3 +90,28 @@ validar `ProcessSource` em produção.
    `ProcessSourceUpsert.EnsureAsync` no ponto correspondente.
 5. Nenhuma mudança de schema é necessária para um portal novo — `ProcessSource.Portal` é string
    livre, não enum.
+
+## Conectores de oportunidades (`IOpportunityConnector`)
+
+Descoberta automática de oportunidades nos portais de compras do Sistema Indústria. A lista
+única fica em `ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry` — agendador,
+painel `/Conectores`, seletores de palavra-chave e filtro de portal leem dela.
+
+| Conector | Fonte | Técnica |
+| --- | --- | --- |
+| `fiemg.mural`, `fiemt.mural`, `fiec.mural`, `findes.mural`, `firjan.mural`, `fiesc.mural`, `fiergs.mural` | `/portal/Mural.aspx` (plataforma Paradigma WBC) | API JSON interna `Servicos.asmx`, ordenada por `TDTINICIAL DESC` — um único `ParadigmaMuralConnector` parametrizado por `ParadigmaPortal` |
+| `fieb.processos`, `fieb.cotacoes` | `sca.fieb.org.br` | HTML renderizado no servidor |
+| `fieg.licitacoes`, `fieg.cotacoes` | `fieg.com.br/licitacao/site/` | HTML (Struts + displaytag), paginado, ISO-8859-1 |
+| `fiepi.licitacoes`, `fieam.licitacoes`, `fiero.licitacoes` | portal de licitações Django | API REST `/api/licitacoes/?status=A` — `PortalLicitacoesConnector` + `PortalLicitacoesSite` |
+| `fiern.transparencia`, `senaisp.transparencia`, `sesisp.transparencia` | portais de transparência SESI/SENAI | API `sistematransparenciaweb.com.br` por entidade/departamento — `TransparenciaWebConnector` + `TransparenciaWebSite` |
+| `fieac.editais` | `transparencia.fieac.org/editais_transparencia/` | HTML PHP legado (sem id por edital: chave = número + modalidade + entidade) |
+
+Portais avaliados e **não** cobertos:
+
+- **FIEP** (`portaldecompras.sistemafiep.org.br`): todo o host, inclusive a API, responde com o
+  desafio interativo do Cloudflare (403 `cf-mitigated: challenge`). Exige navegador real — fica
+  para quando existir um conector via browser.
+- **FIER** (`www.fier.org.br/licitações`): página Wix editada à mão (dois avisos, um de 2023),
+  sem estrutura; SESI-RR/SENAI-RR não estão na API de transparência.
+- **FIERN legado** (`www2.fiern.org.br/sistemas/licitacoes/`): página estática congelada em
+  2015–2018; os processos atuais estão no portal de transparência acima.

@@ -35,9 +35,10 @@
                 <label asp-for="Input.ConnectorId" class="form-label"></label>
                 <select asp-for="Input.ConnectorId" class="form-select">
                     <option value="">Global (todos os conectores)</option>
-                    <option value="@ConnectorIds.FiemgMural">FIEMG - Mural</option>
-                    <option value="@ConnectorIds.FiebProcessos">FIEB - Processos</option>
-                    <option value="@ConnectorIds.FiebCotacoes">FIEB - Cotações</option>
+                    @foreach (var info in ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Infos)
+                    {
+                        <option value="@info.ConnectorId">@info.DisplayName</option>
+                    }
                 </select>
             </div>
             <div class="col-md-2">
@@ -103,17 +104,19 @@
             <label class="form-label">De</label>
             <select name="origemConnectorId" class="form-select">
                 <option value="">Global</option>
-                <option value="@ConnectorIds.FiemgMural">FIEMG - Mural</option>
-                <option value="@ConnectorIds.FiebProcessos">FIEB - Processos</option>
-                <option value="@ConnectorIds.FiebCotacoes">FIEB - Cotações</option>
+                @foreach (var info in ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Infos)
+                {
+                    <option value="@info.ConnectorId">@info.DisplayName</option>
+                }
             </select>
         </div>
         <div class="col-md-4">
             <label class="form-label">Para</label>
             <select name="destinoConnectorId" class="form-select">
-                <option value="@ConnectorIds.FiemgMural">FIEMG - Mural</option>
-                <option value="@ConnectorIds.FiebProcessos">FIEB - Processos</option>
-                <option value="@ConnectorIds.FiebCotacoes">FIEB - Cotações</option>
+                @foreach (var info in ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Infos)
+                {
+                    <option value="@info.ConnectorId">@info.DisplayName</option>
+                }
             </select>
         </div>
         <div class="col-md-4">

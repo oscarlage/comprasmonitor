@@ -1,0 +1,802 @@
+
+
+
+
+
+
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html dir="ltr" xml:lang="pt-br" lang="pt-br" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+	<meta http-equiv="Content-Type" content="text/html;charset=ISO-8859-1"/>
+	<meta name="Generator" content="Simber Tecnologia"/>
+	<meta name="Author" content="Simber Tecnologia"/>
+	<meta property="fb:admins" content="100002170074892" />
+   
+	
+	
+		<meta name="Keywords" content="fieg, sesi, senai, IEL, ICQ Brasil, portal licitações, licitação"/>
+	
+	
+		<meta name="Description" content="Portal de licitações da Federação das Indústrias do Estado de Goiás."/>
+	
+	
+	<title>  
+         FIEG - Portal de Licitações
+	</title>
+   
+	<link rel="SHORTCUT ICON" href="../favicon.ico">
+	
+    <link rel="stylesheet" type="text/css" href="css/reset.css"/>
+    <link rel="stylesheet" type="text/css" href="css/dropkick.css">
+    <link rel="stylesheet" type="text/css" href="css/estilos.css?v=1"/>
+    <link rel="stylesheet" type="text/css" href="css/barra.css?v=1"/>
+    <link rel="stylesheet" type="text/css" href="css/estilos_mod.css?v=1.0.1"/>
+
+	<!-- FontAwsome -->
+	<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.0.6/css/all.css">
+	<link href="/licitacao/weblib/libs/components-font-awesome/css/font-awesome.min.css?v=0" rel="stylesheet" type="text/css" media="all">
+		
+    <script type="application/javascript" src="../dwr/interface/UzziDWR.js"></script>
+    <script type="application/javascript" src="../dwr/interface/UsuarioSiteDWR.js"></script>
+    <script type="application/javascript" src="../dwr/util.js"></script>
+    <script type="application/javascript" src="../dwr/engine.js"></script>
+    
+    <script type="application/javascript" src="../js/jquery-1.7.2.min.js"></script>
+    <script type="application/javascript" src="../js/jquery-ui-1.8.20.custom.min.js"></script>
+
+	<script type="application/javascript" src="../js/script.js"></script>
+	<script type="application/javascript" src="../js/data.js"></script>
+	<script type="application/javascript" src="../js/validar.js"></script>
+	<script type="application/javascript" src="../js/formatar.js"></script>
+    <script type="application/javascript" src="../js/MascaraValidacao.js"></script>
+	<script type="application/javascript" src="../js/functions.js"></script>
+	<script type="application/javascript" src="../js/taconite-client.js"></script>
+	<script type="application/javascript" src="../js/dom-drag.js"></script>
+	<script type="application/javascript" src="../dwr/interface/MaladiretaDWR.js"></script>
+	<script type="application/javascript" src="../dwr/engine.js"></script>
+	<script type="application/javascript" src="../dwr/util.js"></script>
+   
+   <script type="application/javascript" src="js/jquery.easing.1.3.js"></script>
+   <script type="application/javascript" src="js/jquery.sticky.js"></script>
+   <script type="application/javascript" src="js/scriptsPortal.js"></script>
+   <script type="application/javascript" src="js/scripts.js"></script>
+   
+	<script type="application/javascript" >
+		
+		$(document).ready(function(){
+			$("#" + $("#div-ativar-menu").html()).addClass("ativado");
+		});
+	
+		function formularioLoginEnter(event) {
+			if (event.keyCode == 13) {
+				logarSubmiter();
+			}
+		}
+		
+		function logarSubmiter() {
+			var form = document.getElementById('formLogin');
+			form.submit();
+		}
+		
+		
+			$(".btPerfil").click(function(e) {          
+					e.preventDefault();
+					$(".submenuPerfil").toggle();
+					$(".btPerfil").toggleClass("btPerfilAtivado");
+				});
+				$(".submenuPerfil").mouseup(function() {
+					return false
+			});
+			
+			$(document).mouseup(function(e) {
+					if($(e.target).parent("a.btPerfil").length==0) {
+						$(".btPerfil").removeClass("btPerfilAtivado");
+						$(".submenuPerfil").hide();
+					}
+			});
+		
+		
+	</script>
+
+<script>
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+  })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+
+  ga('create', 'UA-4833578-4', 'auto');
+  ga('send', 'pageview');
+
+</script>
+
+</head>
+
+<body>
+
+      <div class="geral">
+               <div class="barraFieg">
+                     <div class="center">
+                        <div class="instituicoes">
+                              <span>Instituicoes do Sistema Fieg:</span>
+                              <ul>
+                                  <li><a href="//www.fieg.org.br" target="_blank">Fieg</a></li>
+                                  <li><a href="//sesigoias.com.br" target="_blank">Sesi</a></li>
+                                  <li><a href="//senaigoias.com.br" target="_blank">Senai</a></li>
+                                  <li><a href="//ielgoias.com.br" target="_blank">IEL</a></li>
+
+                              </ul>
+                          </div>
+                          <div class="social">
+                           <span>Saiba tudo sobre a FIEG</span>
+                              <a href="https://www.youtube.com/user/SISTEMAFIEG/" target="_blank" class="youtube" title="Youtube" style="border-right: none; margin-right: 0px"></a>
+                              <a href="https://sistemafiegoficial.smugmug.com" target="_blank" title="Smugmug" style="float: right;border-right-width: 1px;border-right-style: solid;border-right-color: #DDDDDD;margin-right: 13px;padding-right: 13px;">
+							    <i class="fa fa-camera" style="background-image: none; color: #858585; font-size: 16px;"></i>
+							  </a>
+                              <a href="https://www.facebook.com/SistemaFiegOficial" target="_blank" class="facebook" title="Facebook"></a>
+                          </div>
+                      </div>
+                  </div>
+                  
+                  <div class="clear"></div>
+                  
+               <div class="topo">
+                  <div class="center">
+                  	
+                    
+                    	 <a href="Usuario.do" class="logo2019"><img src="img/marca_fieg_2024.png" alt="FIEG" class="img-responsive" style=" margin-top: -21px;"/></a>
+                    
+                          <span class="portalLicitacoes" title="Portal de Compras e Licitações"></span>
+                          
+                          <script type="application/javascript">
+                          		var ativar = "btLicitacoes";
+                          		$("." + ativar).attr("class", ativar + " ativado");
+                          </script>
+                          
+                          
+                              <div class="login" style="margin-top: -10px;">
+                                 <form id="formLogin" method="post" action="LoginSite.do?acao=login">
+                                     <div style="float: left; color: #FFF; font-size: 14px; font-family: MyriadRegular;">Usuário</div>
+                                     <div style="margin-left: 170px; color: #FFF; font-size: 14px; font-family: MyriadRegular;">Senha</div>
+                                     <input name="vo.login" id="nome" type="text" class="box shadow" style="width:143px" value="Usuário" onFocus="if (this.value == 'Usuário') { this.value = '';}" onBlur="if (this.value == '') { this.value = 'Usuário'; }"/>
+                                     <input name="vo.senha" id="textfield" onkeyup="formularioLoginEnter(event);" type="password" class="box shadow" value="senha:" onFocus="if (this.value == 'senha:') { this.value = '';}" onBlur="if (this.value == '') { this.value = 'senha:'; }"/>
+                                     <input name="" type="button" value="OK" class="ok shadow" onclick="logarSubmiter();"/>
+                                     <div class="clear"></div>
+                                     <div class="materConectado">
+                                          <input name="" type="checkbox" value="" class="checkbox" id="checkbox"/>
+                                          <label for="checkbox" class="textShadow">Mantenha-me conectado</label>
+                                     </div>
+                                     <a href="EsqueciMinhaSenha.do" class="esquecerSenha textShadow">Esqueceu sua senha?</a>
+                                  </form>
+                               </div>
+                          
+                          
+                          
+                          
+                      </div>
+                  </div>
+                  
+                  <div class="clear"></div>
+         
+         <div class="menu">
+                <div class="center" style="border:none;">
+                    <ul class="menu-principal">
+                          
+                        <li>
+                            <a id="menu-cadastro" href="Usuario.do" ><strong></>CADASTRE-SE</strong></a>
+                        </li>
+                        
+                        
+                        <li>
+                            <a id="menu-licitacao" href="Licitacao.do?filtro.status=1" >Licitações / Processo de Seleção</a>
+                        </li>
+                        <li>
+                            <a id="menu-cotacao" href="Cotacao.do?acao=listarCotacao">Dispensa de Licitação</a>
+                        </li>
+                        <li>
+                            <a id="menu-credenciamento" href="Credenciamento.do?filtro.modalidadeLicitacao.codigo=10&filtro.ano=-1">Credenciamento</a>
+                        </li>
+                        <li>
+                            <a id="menu-parceiras" href="Parceria.do?filtro.modalidadeLicitacao.codigo=14&filtro.ano=-1">Parceria</a>
+                        </li>
+                        <li>
+                            <a id="menu-manuais" href="ManuaisDownload.do" class="">Manual do Fornecedor</a>
+                        </li>   
+                        <li>
+                            <a id="menu-contato" href="https://senaigoias.com.br/transparencia/#!/senai/sac/solicitacao">Fale Conosco</a>
+                        </li>
+                        <li>
+                            <a  href="https://www.fieg.com.br/compliance/" target="_blank">Compliance</a>
+                        </li>
+                        
+                    </ul>
+                </div>
+            </div>
+            
+                  
+                  <div class="clear"></div>
+                  
+                  <div class="conteudo">
+                     
+
+
+
+
+
+
+
+
+
+<style>
+<!-- 
+.pagebanner {
+   font-family: Arial, Helvetica, sans-serif;
+   font-size: 12px;
+   color: #333;
+}
+span.pagelinks {
+   FONT-SIZE: 12px;
+   COLOR: #333;
+   FONT-FAMILY: Arial, Helvetica, sans-serif;
+   font-weight: bold;
+}
+span.pagelinks A {
+   TEXT-DECORATION: underline;
+   font-weight: normal;
+}
+span.pagelinks A:hover {
+   COLOR: #000;
+   TEXT-DECORATION: underline;
+   font-weight: normal;
+}
+span.pagelinks A:visited {
+   COLOR: #000;
+   TEXT-DECORATION: underline;
+   font-weight: normal;
+}
+ -->
+ </style>
+
+<script type="application/javascript" src="js/jquery.dropkick-1.0.0.js" charset="utf-8"></script>
+
+<script type="application/javascript" >
+
+	function verificar(){
+		
+		var status = document.getElementById("select_status");
+		var modalidade = document.getElementById("select_modalidade");
+		var local = document.getElementById("select_local");
+
+		var titulo = document.getElementById("text_titulo");
+		var palavrasChave = document.getElementById("text_palavrasChave");
+		var ano = document.getElementById("select_ano");
+		var dataAberturaEnvelopes = document.getElementById("text_dataAberturaEnvelopes");
+		var dataFimAberturaEnvelopes = document.getElementById("text_dataFimAberturaEnvelopes");
+		
+		document.getElementById("hidden_status").value = status.value;
+		document.getElementById("hidden_modalidade").value = modalidade.value;
+		document.getElementById("hidden_local").value = local.value;
+
+		document.getElementById("hidden_titulo").value = titulo.value;
+		document.getElementById("hidden_palavrasChave").value = palavrasChave.value;
+		document.getElementById("hidden_ano").value = ano.value;
+		document.getElementById("hidden_dataAberturaEnvelopes").value = dataAberturaEnvelopes.value;
+		document.getElementById("hidden_dataFimAberturaEnvelopes").value = dataFimAberturaEnvelopes.value;
+		
+		document.getElementById("filtros").submit();
+	}
+
+	function preencher(){
+		
+		var status = document.getElementById("hidden_status");
+		var modalidade = document.getElementById("hidden_modalidade");
+		var local = document.getElementById("hidden_local");
+		var titulo = document.getElementById("hidden_titulo");
+		var palavrasChave = document.getElementById("hidden_palavrasChave");
+		var ano = document.getElementById("hidden_ano");
+		var dataAberturaEnvelopes = document.getElementById("hidden_dataAberturaEnvelopes");
+		var dataFimAberturaEnvelopes = document.getElementById("hidden_dataFimAberturaEnvelopes");
+		
+		document.getElementById("select_status").value = status.value;
+		document.getElementById("select_modalidade").value = modalidade.value;
+		document.getElementById("select_local").value = local.value;
+		document.getElementById("text_titulo").value = titulo.value;
+		document.getElementById("text_palavrasChave").value = palavrasChave.value;
+		
+		if (ano.value == 0) {
+			var data = new Date();
+			ano.value = data.getFullYear();
+		}
+		document.getElementById("select_ano").value = ano.value;
+		
+		if (dataAberturaEnvelopes.value.length > 5) {
+			dataAberturaEnvelopes.value = dataAberturaEnvelopes.value.substring(0,5);
+		}
+		document.getElementById("text_dataAberturaEnvelopes").value = dataAberturaEnvelopes.value;
+
+		if (dataFimAberturaEnvelopes.value.length > 5) {
+			dataFimAberturaEnvelopes.value = dataFimAberturaEnvelopes.value.substring(0,5);
+		}
+		document.getElementById("text_dataFimAberturaEnvelopes").value = dataFimAberturaEnvelopes.value;
+		
+	}
+	
+	function completarData(input){
+		
+		var data = new Date();
+		
+		var valor = input.value;
+		
+		if (valor.length == 1) {
+			valor = "0" + valor;
+		} 
+		
+		var mes = "" + (parseInt(data.getMonth()) + 1);
+		if (mes.length == 1) {
+			mes = "0" + mes;
+		}
+		
+		if (valor.length == 2) {
+			valor = valor + "/" + mes;
+		} 
+		
+		input.value = valor;
+	}
+	
+</script>
+
+<div id="div-ativar-menu" style="display: none;">menu-licitacao</div>
+
+
+
+<div class="center">
+
+   
+         
+   <form name="licitacaoForm" id="filtros" method="post" action="/licitacao/site/Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E">
+         <input type="hidden" name="filtro.status" value="1" id="hidden_status">
+         <input type="hidden" name="filtro.modalidadeLicitacao.codigo" value="0" id="hidden_modalidade">
+         <input type="hidden" name="filtro.localPublicacao.codigo" value="0" id="hidden_local">
+         
+         <input type="hidden" name="filtro.titulo" value="" id="hidden_titulo">
+         <input type="hidden" name="filtro.palavrasChave" value="" id="hidden_palavrasChave">
+         <input type="hidden" name="filtro.ano" value="2026" id="hidden_ano">
+         <input type="hidden" name="filtro.dataAberturaEnvelopes" value="" id="hidden_dataAberturaEnvelopes">
+         <input type="hidden" name="filtro.dataFimAberturaEnvelopes" value="" id="hidden_dataFimAberturaEnvelopes">
+         
+         <p>Encontre a licitação desejada:</p>
+         <div class="bg-filtros radius">
+             <table width="100%" border="0" cellspacing="0" cellpadding="0">
+               <tr>
+                 <td width="17%" height="24" align="right">Status:</td>
+                 <td width="25%" height="24" valign="bottom">
+                 <div style="float:left; width: 165px">
+                     <select id="select_status" class="existing_event" tabindex="4" style="width: 110px;">
+                     	<option value="0">Todas</option>
+                        <option value="1">Em Andamento</option>
+                        <option value="2">Encerrada</option>
+                     </select>
+                 </div>
+                 </td>
+                 <td height="24" colspan="2" style="padding-left:51px">
+            
+            		<div style="float:left">
+            			<div style="float:left; margin-top: 15px; margin-right: 7px;">
+	            		 	Anos Anteriores:&nbsp;&nbsp;
+	            		</div>
+	            		<div style="float:left; width: 105px">
+		            		<select id="select_ano" class="existing_event" tabindex="4" style="width: 50px;">
+		                    	
+		                           <option value="2026">2026</option>
+		                        
+		                           <option value="2025">2025</option>
+		                        
+		                           <option value="2024">2024</option>
+		                        
+		                           <option value="2023">2023</option>
+		                        
+		                           <option value="2022">2022</option>
+		                        
+		                           <option value="2021">2021</option>
+		                        
+		                           <option value="2020">2020</option>
+		                        
+		                           <option value="2019">2019</option>
+		                        
+		                           <option value="2018">2018</option>
+		                        
+		                           <option value="2017">2017</option>
+		                        
+		                           <option value="2016">2016</option>
+		                        
+		                    </select> 
+	            		</div> 
+            		</div>
+            		<div style="float:left; margin-top: 8px; margin-left: 8px;">
+	                     Data Inicial:&nbsp;&nbsp; 
+	                     <input type="text" id="text_dataAberturaEnvelopes" style="width:35px" maxlength="5" onkeypress="mask(this, '99/99', 1, this)" onkeyup="mask(this, '99/99', 1, this)" onblur="completarData(this);">
+	                     &nbsp;&nbsp;&nbsp;Data Final:&nbsp;
+	                     <input type="text" id="text_dataFimAberturaEnvelopes" style="width:35px" maxlength="5" onkeypress="mask(this, '99/99', 1, this)" onkeyup="mask(this, '99/99', 1, this)" onblur="completarData(this);">
+            		</div>
+                 </td>
+               </tr>
+               <tr>
+                 <td height="24" align="right">Título:</td>
+                 <td height="24">
+                 	<input type="text" id="text_titulo" maxlength="8" onkeypress="mask(this, '999/9999', 1, this)" onkeyup="mask(this, '999/9999', 1, this)">
+                 </td>
+                 <td height="24" align="right">Palavra-Chave:</td>
+                 <td height="24"><input type="text" id="text_palavrasChave"></td>
+               </tr>
+               <tr>
+                 <td height="24" align="right">Entidade:</td>
+                 <td height="24">
+            		<div style="float:left; width: 165px">
+                     <select id="select_local" class="existing_event" tabindex="4" style="width: 110px;">
+                        <option value="0">Selecione</option>
+                        
+                           <option value="1">SESI</option>
+                        
+                           <option value="2">SENAI</option>
+                        
+                           <option value="4">Conjunto</option>
+                        
+                     </select> 
+                     </div>
+                 </td>
+                 <td width="16%" height="24" align="right">Modalidade:</td>
+                 <td width="42%" height="24">
+            		<div style="float:left; width: 165px">
+                     <select id="select_modalidade" class="existing_event" tabindex="4" style="width: 110px;">
+                        <option value="0">Selecione</option>
+                        
+                           <option value="14">Parcerias</option>
+                        
+                           <option value="5">RLC Concorrência</option>
+                        
+                           <option value="1">RLC Convite</option>
+                        
+                           <option value="12">RLC Concurso</option>
+                        
+                           <option value="10">Credenciamento</option>
+                        
+                           <option value="13">RLC Leilão</option>
+                        
+                           <option value="11">RLC Pregão Eletrônico</option>
+                        
+                           <option value="3">RLC Pregão Presencial</option>
+                        
+                           <option value="17">RCA Disputa Fechada</option>
+                        
+                           <option value="18">RCA Disputa Aberta</option>
+                        
+                           <option value="19">RCA Diálogo Prévio</option>
+                        
+                     </select>
+                    </div>
+                 <input name="Submit" type="button" class="btFiltrar" value="Filtrar" onclick="verificar();" style="margin-top: 7px;">
+                 </td>
+               </tr>
+             </table>
+             <script type="application/javascript">
+                preencher();
+             </script>
+         </div>
+     
+     <br/>
+     
+      <center><span class="pagebanner"> 36 itens encontrado(s), mostrando 21 a 36. </span></center><center><span class="pagelinks">[ <a href="Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E?filtro.status=1&amp;page=1">Primeira</a>/ <a href="Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E?filtro.status=1&amp;page=1">Anterior</a>] <a href="Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E?filtro.status=1&amp;page=1" title="Go to page 1">1</a>, <strong>2</strong> [Próxima/Última] </span></center>
+<table cellspacing="0" style="width: 100%;" id="lic" cellpadding="0">
+<thead>
+<tr>
+<th></th></tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+         
+         <ul class="licitacoesLista" style="margin-top: 5px;">
+         
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">20/08/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 016/2026 - SESI
+               	
+               </span>
+                 <p>Aquisição de equipamentos para academia e pilates em atendimento às demandas oriundas do CAT SESI Profº Venerando de Freitas Borges - SESI Aparecida e CAT Gustavo L. Jordão - SESI Jd. Planalto.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10931" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">10/09/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 017/2026 - Conjunto
+               	
+               </span>
+                 <p>Serviços de engenharia / arquitetura para elaboração de projetos arquitetônicos e complementares, a serem desenvolvidos em metodologia BIM.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10977" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">24/09/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 017/2026 - SENAI
+               	
+               </span>
+                 <p>Aquisição de equipamentos e ferramentas nas áreas de Mecânica e Metrologia destinados à Escola SENAI Senador Canedo/Goiás.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10996" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">21/08/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 017/2026 - SESI
+               	
+               </span>
+                 <p>Execução de serviços de vigilância armada noturna e desarmada diurna para CAT SESI Branca de Lima Porto, em Anápolis/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10937" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">25/09/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 018/2026 - Conjunto
+               	
+               </span>
+                 <p>Aquisição de veículos automotores (Sedans, Pick-Up e Camionete), devidamente
+emplacados e regularizados junto a DETRAN/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10997" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">29/09/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 018/2026 - SENAI
+               	
+               </span>
+                 <p>Aquisição de equipamentos, ferramentas e instrumentos elétricos, destinados à cursos da Escola SENAI Luziânia/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10998" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">02/09/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 018/2026 - SESI
+               	
+               </span>
+                 <p>Aquisição de livros para composição do acervo da biblioteca da Escola SESI Senador Canedo.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10945" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">06/10/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 019/2026 - Conjunto
+               	
+               </span>
+                 <p>R. de Preços para aquisição futura de mobiliários e equipamentos, destinados à Unidades do SESI e do SENAI Goiás.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=11012" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">30/09/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Aberta nº 019/2026 - SESI
+               	
+               </span>
+                 <p>Serviços de engenharia para substituição da grama sintética do campo de futebol da unidade SESI Jaiara, em Anápolis/GO</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=11001" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">13/08/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 003/2026 - SENAI
+               	
+               </span>
+                 <p>Serviços de engenharia destinados à execução das obras de comissionamento da subestação da Escola SENAI Fernando Bezerra, em Rio Verde/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10902" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">15/07/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 004/2026 - Conjunto
+               	
+               </span>
+                 <p>Execução dos serviços de engenharia compreendendo manutenção/reforma de telhados, modernização de guaritas, instalação de linhas de vida e escada marinheiro, bem como serviços de adequações prediais, conforme as condições e especificações técnicas estabelecidas no Termo de Referência, Projetos, Planilha e demais informações técnicas fornecidas pelo SESI e SENAI.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10860" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">25/09/2026</span>
+                 <br/><span>às 14:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 004/2026 - SENAI
+               	
+               </span>
+                 <p>Contratação de empresa especializada em consultoria técnica farmacêutica para assessoramento na implantação, estruturação, qualificação e preparação regulatória do LAQFAR (Laboratório de Análises Químicas e Farmacêuticas) e do SENAILUB (Laboratório de Análise de Lubrificantes), unidades integrantes dos Serviços de Tecnologia e Inovação (STI) da Faculdade SENAI Roberto Mange, em Anápolis/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10999" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">09/03/2026</span>
+                 <br/><span>às 14:30</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 004/2026 - SESI
+               	
+               </span>
+                 <p>Locação de espaço para instalação e funcionamento de uma lanchonete na Escola SESI Goianésia.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10610" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">05/05/2026</span>
+                 <br/><span>às 09:30</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 005/2026 - SESI
+               	
+               </span>
+                 <p>Locação de espaço físico para instalação de loja comercial nas dependências do SESI Clube Antônio Ferreira Pacheco em Goiânia/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10693" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">30/06/2026</span>
+                 <br/><span>às 10:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 007/2026 - SESI
+               	
+               </span>
+                 <p>Elaboração de projetos complementares de arquitetura e engenharia destinados à unidade SESI Multiparque </p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10813" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+                             
+         <li>
+            <div class="data">
+               <span>Abertura em:</span>
+                 <span class="maior">19/08/2026</span>
+                 <br/><span>às 09:00</span>
+            </div>
+            <div class="tituDesc">
+               <span class="titu">
+               	RCA Disputa Fechada nº 008/2026 - SESI
+               	
+               </span>
+                 <p>Serviços de engenharia para reforma e manutenção / revitalização da quadra de basquete, arquibancadas e quadras de tênis do SESI Multiparque, em Goiânia/GO.</p>
+            </div>
+            <a href="LicitacaoVisualizar.do?acao=carregar&vo.codigo=10922" class="visualizarLic" title="Visualizar Licitação"></a>
+         </li>
+         
+         
+         </ul>
+         
+      </td></tr></tbody></table>
+     
+     
+         <span style="margin-top: 5px;">&nbsp;</span>
+         <center><span class="pagebanner"> 36 itens encontrado(s), mostrando 21 a 36. </span></center><center><span class="pagelinks">[ <a href="Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E?filtro.status=1&amp;page=1">Primeira</a>/ <a href="Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E?filtro.status=1&amp;page=1">Anterior</a>] <a href="Licitacao.do;jsessionid=93F11DB7D281657D67B705431BFF8C0E?filtro.status=1&amp;page=1" title="Go to page 1">1</a>, <strong>2</strong> [Próxima/Última] </span></center>
+<table cellspacing="0" style="width: 100%;" id="lic" cellpadding="0">
+<thead>
+<tr>
+<th></th></tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+         </td></tr></tbody></table>
+     
+     
+   </form>
+           
+</div>
+      
+                  </div>
+      
+                  <div class="fixRodape"></div>
+                  
+                  <div class="clear"></div>
+                  
+                  <div class="rodape">
+                     <div class="center">
+                        <a href="//fieg.com.br" target="_blank" style="cursor: auto;">
+                        		<img src="img/marca_fieg_2024.png" alt="Portal Licitação" class="img-responsive logo2019" />
+                        </a>
+                        <div class="lfloat">
+                           <p>Av. Araguaia, n&ordm; 1.544 - Edif&iacute;cio Albano Franco | Casa da Ind&uacute;stria - Vila Nova - CEP 74645-070 - Goi&acirc;nia-GO</p>
+                           <p><strong>COMPRAS -</strong> <span style="opacity:0.7;">Email: <a href="mailto:compras@fieg.com.br">compras@fieg.com.br</a>  - Telefones: <b>(62) 3219-1390/1717/1769/1377</b></span></p>
+                           <p><strong>DISPENSA DE LICITAÇÃO -</strong> <span style="opacity:0.7;">Email: <a href="mailto:gemat@fieg.com.br">gemat@fieg.com.br</a>  - Telefones: <b>((62) 3219-1422/1339</b></span></p>
+                        </div>
+                        <a href="//www.simber.com.br" target="_blank" class="logoSimber">Simber Tecnologia</a>
+                      </div>
+                  </div>
+      </div>
+ </body>
+</html>

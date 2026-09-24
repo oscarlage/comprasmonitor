@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 
-namespace ComprasMonitor.Collector.Opportunities.Fiemg;
+namespace ComprasMonitor.Collector.Opportunities.Paradigma;
 
-/// <summary>Parseia o formato de data ASP.NET AJAX "/Date(ms)/" devolvido pelo ASMX da FIEMG.
+/// <summary>Parseia o formato de data ASP.NET AJAX "/Date(ms)/" devolvido pelo ASMX dos portais Paradigma (FIEMG, FIEC, ...).
 /// O portal usa esse sentinela para "sem data" — tratado como null.</summary>
-public static partial class FiemgDateParser
+public static partial class ParadigmaDateParser
 {
     [GeneratedRegex(@"^/Date\((-?\d+)\)/$")]
     private static partial Regex AspNetDatePattern();

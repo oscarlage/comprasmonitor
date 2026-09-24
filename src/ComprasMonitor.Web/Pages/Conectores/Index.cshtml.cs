@@ -1,6 +1,4 @@
 using ComprasMonitor.Collector.Opportunities;
-using ComprasMonitor.Collector.Opportunities.Fieb;
-using ComprasMonitor.Collector.Opportunities.Fiemg;
 using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
@@ -14,11 +12,7 @@ namespace ComprasMonitor.Web.Pages.Conectores;
 /// Painel administrativo dos conectores multiportal — status, última execução, agendamento e
 /// execução manual. Ver docs/ARQUITETURA_CONECTORES.md e OpportunitySyncBackgroundService.
 /// </summary>
-public class IndexModel(
-    ComprasMonitorDbContext db,
-    FiemgConnector fiemg,
-    FiebProcessosConnector fiebProcessos,
-    FiebCotacoesConnector fiebCotacoes) : PageModel
+public class IndexModel(ComprasMonitorDbContext db, IHttpClientFactory httpClientFactory) : PageModel
 {
     public sealed record ConnectorRow(
         string ConnectorId, string DisplayName, string Portal, bool Enabled, int IntervalMinutes,
@@ -29,7 +23,8 @@ public class IndexModel(
     [TempData]
     public string? Mensagem { get; set; }
 
-    private IReadOnlyList<IOpportunityConnector> Connectors => [fiemg, fiebProcessos, fiebCotacoes];
+    private IReadOnlyList<IOpportunityConnector> CreateConnectors() =>
+        OpportunityConnectorRegistry.Create(httpClientFactory.CreateClient(OpportunityConnectorRegistry.HttpClientName));
 
     public async Task OnGetAsync()
     {
@@ -38,7 +33,7 @@ public class IndexModel(
 
     public async Task<IActionResult> OnPostExecutarAsync(string connectorId)
     {
-        var connector = Connectors.FirstOrDefault(c => c.Info.ConnectorId == connectorId);
+        var connector = CreateConnectors().FirstOrDefault(c => c.Info.ConnectorId == connectorId);
         if (connector is not null)
         {
             var service = new OpportunitySyncService(db, new KeywordService(db));
@@ -90,16 +85,16 @@ public class IndexModel(
         var settings = await db.ConnectorSettings.ToDictionaryAsync(s => s.ConnectorId);
         var rows = new List<ConnectorRow>();
 
-        foreach (var connector in Connectors)
+        foreach (var info in OpportunityConnectorRegistry.Infos)
         {
-            settings.TryGetValue(connector.Info.ConnectorId, out var setting);
+            settings.TryGetValue(info.ConnectorId, out var setting);
             var lastLog = await db.ConnectorRunLogs
-                .Where(l => l.ConnectorId == connector.Info.ConnectorId)
+                .Where(l => l.ConnectorId == info.ConnectorId)
                 .OrderByDescending(l => l.StartedAt)
                 .FirstOrDefaultAsync();
 
             rows.Add(new ConnectorRow(
-                connector.Info.ConnectorId, connector.Info.DisplayName, connector.Info.Portal,
+                info.ConnectorId, info.DisplayName, info.Portal,
                 setting?.Enabled ?? true, setting?.IntervalMinutes ?? 60,
                 setting?.LastRunAt, setting?.NextRunAt, lastLog));
         }

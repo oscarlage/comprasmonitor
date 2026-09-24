@@ -1,0 +1,84 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using ComprasMonitor.Domain.Entities;
+
+namespace ComprasMonitor.Collector.Opportunities;
+
+public enum OpportunityPeriod
+{
+    Futuros,
+    Historico,
+    Todos
+}
+
+/// <summary>
+/// Filtros da listagem de oportunidades, escritos como IQueryable para rodar no banco (Npgsql
+/// traduz COALESCE e Regex.IsMatch com IgnoreCase para "~*").
+/// </summary>
+public static class OpportunityFilters
+{
+    private static readonly Dictionary<char, string> AccentClasses = new()
+    {
+        ['a'] = "aáàâãäAÁÀÂÃÄ",
+        ['e'] = "eéèêëEÉÈÊË",
+        ['i'] = "iíìîïIÍÌÎÏ",
+        ['o'] = "oóòôõöOÓÒÔÕÖ",
+        ['u'] = "uúùûüUÚÙÛÜ",
+        ['c'] = "cçCÇ",
+        ['n'] = "nñNÑ",
+    };
+
+    /// <summary>
+    /// Futuros/histórico pela data que decide se ainda dá para participar: o prazo de proposta
+    /// quando o portal informa, senão a abertura/sessão, senão o início do recebimento. Sem
+    /// nenhuma data a oportunidade só aparece em "Todos" — não dá para afirmar em qual lado está.
+    /// </summary>
+    public static IQueryable<Opportunity> ByPeriod(this IQueryable<Opportunity> query, OpportunityPeriod period, DateTimeOffset now) =>
+        period switch
+        {
+            OpportunityPeriod.Futuros => query.Where(o => (o.ProposalEndAt ?? o.SessionAt ?? o.ProposalStartAt) >= now),
+            OpportunityPeriod.Historico => query.Where(o => (o.ProposalEndAt ?? o.SessionAt ?? o.ProposalStartAt) < now),
+            _ => query
+        };
+
+    /// <summary>
+    /// Busca livre: cada termo (separado por espaço) precisa aparecer em algum dos campos de
+    /// texto, sem diferenciar maiúsculas nem acentos ("camera" acha "Câmeras").
+    /// </summary>
+    public static IQueryable<Opportunity> BySearch(this IQueryable<Opportunity> query, string? text)
+    {
+        foreach (var term in (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var pattern = AccentInsensitivePattern(term);
+            if (pattern.Length == 0)
+                continue;
+
+            query = query.Where(o =>
+                (o.Object != null && Regex.IsMatch(o.Object, pattern, RegexOptions.IgnoreCase)) ||
+                (o.Title != null && Regex.IsMatch(o.Title, pattern, RegexOptions.IgnoreCase)) ||
+                (o.Description != null && Regex.IsMatch(o.Description, pattern, RegexOptions.IgnoreCase)) ||
+                (o.ProcessNumber != null && Regex.IsMatch(o.ProcessNumber, pattern, RegexOptions.IgnoreCase)) ||
+                (o.BuyerEntity != null && Regex.IsMatch(o.BuyerEntity, pattern, RegexOptions.IgnoreCase)));
+        }
+
+        return query;
+    }
+
+    /// <summary>Regex que casa o termo com qualquer acentuação/caixa: "câmera" → "c[aá…]m[eé…]r[aá…]".
+    /// Só usa classes de caracteres e escapes literais, compatível com .NET e com o regex do Postgres.</summary>
+    public static string AccentInsensitivePattern(string term)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in KeywordNormalizer.Normalize(term))
+        {
+            if (AccentClasses.TryGetValue(c, out var variants))
+                sb.Append('[').Append(variants).Append(']');
+            else if (char.IsLetterOrDigit(c))
+                sb.Append(c);
+            else
+                sb.Append('\\').Append(c);
+        }
+
+        return sb.ToString();
+    }
+}

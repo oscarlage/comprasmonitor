@@ -1,28 +1,30 @@
-namespace ComprasMonitor.Collector.Opportunities.Fiemg;
+namespace ComprasMonitor.Collector.Opportunities.Paradigma;
 
 /// <summary>
-/// DTOs do endpoint interno https://compras.fiemg.com.br/portal/WebService/Servicos.asmx —
-/// confirmado por chamada real (sem autenticação) durante a investigação técnica deste conector.
+/// DTOs do endpoint interno /portal/WebService/Servicos.asmx da plataforma Paradigma WBC —
+/// confirmado por chamada real (sem autenticação) na FIEMG e depois na FIEC, FINDES, FIRJAN e
+/// SFIEMT, que devolvem exatamente o mesmo contrato.
 /// Nomes de campo em português abreviado são os mesmos devolvidos pela API (nunca renomeados),
-/// datas vêm no formato ASP.NET AJAX "/Date(ms)/" — ver FiemgDateParser.
+/// datas vêm no formato ASP.NET AJAX "/Date(ms)/" — ver ParadigmaDateParser. Strings
+/// vazias vêm como o sentinela ParadigmaText.Empty — ver ParadigmaText.Clean.
 /// </summary>
-internal sealed class FiemgPaginacaoDto
+internal sealed class ParadigmaPaginacaoDto
 {
     public int nPaginaDe { get; set; } = 1;
     public int nPaginaAte { get; set; } = 200;
 }
 
-internal sealed class FiemgIdiomaDto
+internal sealed class ParadigmaIdiomaDto
 {
     public int nCdIdioma { get; set; } = 1;
 }
 
-internal sealed class FiemgPesquisarProcessosRequest
+internal sealed class ParadigmaPesquisarProcessosRequest
 {
-    public FiemgPesquisarProcessosDto dtoProcesso { get; set; } = new();
+    public ParadigmaPesquisarProcessosDto dtoProcesso { get; set; } = new();
 }
 
-internal sealed class FiemgPesquisarProcessosDto
+internal sealed class ParadigmaPesquisarProcessosDto
 {
     public int nAnoFinalizacao { get; set; }
     public int tmpTipoMuralProcesso { get; set; }
@@ -41,16 +43,16 @@ internal sealed class FiemgPesquisarProcessosDto
     public string sDtPeriodoAte { get; set; } = "";
     public string sOrdenarPor { get; set; } = "";
     public string sOrdenarPorDirecao { get; set; } = "";
-    public FiemgPaginacaoDto dtoPaginacao { get; set; } = new();
-    public FiemgIdiomaDto dtoIdioma { get; set; } = new();
+    public ParadigmaPaginacaoDto dtoPaginacao { get; set; } = new();
+    public ParadigmaIdiomaDto dtoIdioma { get; set; } = new();
 }
 
-internal sealed class FiemgPesquisarProcessosResponse
+internal sealed class ParadigmaPesquisarProcessosResponse
 {
-    public List<FiemgProcessoDto> d { get; set; } = [];
+    public List<ParadigmaProcessoDto> d { get; set; } = [];
 }
 
-internal sealed class FiemgProcessoDto
+internal sealed class ParadigmaProcessoDto
 {
     public int nCdProcesso { get; set; }
     public int nCdModulo { get; set; }
@@ -65,12 +67,12 @@ internal sealed class FiemgProcessoDto
     public string? tDtFinal { get; set; }
 }
 
-internal sealed class FiemgDetalheProcessoRequest
+internal sealed class ParadigmaDetalheProcessoRequest
 {
-    public FiemgDetalheProcessoDto dtoProcesso { get; set; } = new();
+    public ParadigmaDetalheProcessoDto dtoProcesso { get; set; } = new();
 }
 
-internal sealed class FiemgDetalheProcessoDto
+internal sealed class ParadigmaDetalheProcessoDto
 {
     public int nCdProcesso { get; set; }
     public int nCdModulo { get; set; }
@@ -78,15 +80,15 @@ internal sealed class FiemgDetalheProcessoDto
     public string sNrProcesso { get; set; } = "";
     public int nCdEdital { get; set; }
     public int tmpTipoMuralProcesso { get; set; }
-    public FiemgIdiomaDto dtoIdioma { get; set; } = new();
+    public ParadigmaIdiomaDto dtoIdioma { get; set; } = new();
 }
 
-internal sealed class FiemgDetalheProcessoResponse
+internal sealed class ParadigmaDetalheProcessoResponse
 {
-    public FiemgProcessoDetalheDto? d { get; set; }
+    public ParadigmaProcessoDetalheDto? d { get; set; }
 }
 
-internal sealed class FiemgProcessoDetalheDto
+internal sealed class ParadigmaProcessoDetalheDto
 {
     public string? sDsObjeto { get; set; }
     public string? sDsSituacao { get; set; }

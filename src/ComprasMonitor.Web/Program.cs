@@ -43,9 +43,8 @@ builder.Services.AddHostedService<ComprasApiSyncBackgroundService>();
 
 // Conectores de oportunidades FIEMG/FIEB (HTTP direto contra API/HTML públicos, sem
 // autenticação nem browser — ver docs de investigação nos respectivos conectores).
-builder.Services.AddHttpClient<ComprasMonitor.Collector.Opportunities.Fiemg.FiemgConnector>(http => http.Timeout = TimeSpan.FromSeconds(90));
-builder.Services.AddHttpClient<ComprasMonitor.Collector.Opportunities.Fieb.FiebProcessosConnector>(http => http.Timeout = TimeSpan.FromSeconds(90));
-builder.Services.AddHttpClient<ComprasMonitor.Collector.Opportunities.Fieb.FiebCotacoesConnector>(http => http.Timeout = TimeSpan.FromSeconds(90));
+builder.Services.AddHttpClient(ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.HttpClientName,
+    ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.ConfigureHttpClient);
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.KeywordService>();
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.OpportunitySyncService>();
 builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
