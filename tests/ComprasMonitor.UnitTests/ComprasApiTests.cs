@@ -107,6 +107,38 @@ public class ComprasApiTests
         Assert.Equal(new DateTimeOffset(2025, 3, 17, 23, 57, 14, TimeSpan.Zero), item.DataAtualizacaoPncp);
     }
 
+    /// <summary>Regressão de 24/09/2026: a API repetiu o mesmo idCompraItem na resposta e o
+    /// upsert tentou inserir duas vezes (violação do índice único).</summary>
+    [Fact]
+    public async Task SyncAsync_ToleratesRepeatedIdCompraItem_InSameResponse()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        var processId = Guid.NewGuid();
+        factory.Db.Companies.Add(new Company { Id = company, Name = "Teste", Document = "12345678000190" });
+        factory.Db.Processes.Add(new Process
+        {
+            Id = processId, CompanyId = company, Uasg = 927919, ModalidadeCodigo = 6, Numero = 19, Ano = 2026,
+            ComprasGovId = "92791906000192026",
+        });
+        await factory.Db.SaveChangesAsync();
+        factory.Db.ChangeTracker.Clear();
+
+        const string repetidos = """
+            {"resultado":[
+              {"idCompra":"92791906000192026","idCompraItem":"9279190600019202600001","descricaoResumida":"v1"},
+              {"idCompra":"92791906000192026","idCompraItem":"9279190600019202600001","descricaoResumida":"v2"}
+            ]}
+            """;
+        using var http = new HttpClient(new Handler(request =>
+            request.RequestUri!.AbsolutePath.Contains("consultarContratacoes") ? Json(ContratacaoBody) : Json(repetidos)));
+
+        await new ComprasApiSyncService(new ComprasApiClient(http)).SyncAsync(factory.Db, processId);
+
+        var item = await factory.Db.ItensOficiais.SingleAsync();
+        Assert.Equal("v2", item.DescricaoResumida);
+    }
+
     [Fact]
     public async Task SyncAsync_UpsertsItensOficiais_SeparateFromProcessItem_AndIsIdempotent()
     {

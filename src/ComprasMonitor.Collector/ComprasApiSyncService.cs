@@ -31,14 +31,19 @@ public sealed class ComprasApiSyncService(ComprasApiClient client)
         var itens = await client.BuscarItensAsync(contratacao.IdCompra, ct);
         var agora = DateTimeOffset.UtcNow;
 
+        // A API pode repetir o mesmo idCompraItem na mesma resposta (visto em produção em
+        // 24/09/2026) — o dicionário também cobre os itens adicionados neste lote, senão o
+        // segundo Add viola IX_ItensOficiais_ProcessId_IdCompraItem. Vale a última ocorrência.
+        var porId = await db.ItensOficiais.Where(x => x.ProcessId == processId)
+            .ToDictionaryAsync(x => x.IdCompraItem, ct);
+
         foreach (var item in itens)
         {
-            var existing = await db.ItensOficiais.FirstOrDefaultAsync(
-                x => x.ProcessId == processId && x.IdCompraItem == item.IdCompraItem, ct);
-            if (existing is null)
+            if (!porId.TryGetValue(item.IdCompraItem, out var existing))
             {
                 existing = new ItemOficial { ProcessId = processId, IdCompraItem = item.IdCompraItem };
                 db.ItensOficiais.Add(existing);
+                porId[item.IdCompraItem] = existing;
             }
 
             existing.NumeroItemCompra = item.NumeroItemCompra;
