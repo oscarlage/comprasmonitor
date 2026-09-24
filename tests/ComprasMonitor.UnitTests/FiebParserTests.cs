@@ -24,6 +24,11 @@ public class FiebParserTests
         Assert.NotNull(primeiro.StartAt);
         Assert.NotNull(primeiro.EndAt);
         Assert.True(primeiro.EndAt > primeiro.StartAt);
+        // Npgsql só aceita "timestamp with time zone" com offset 0 — bug real encontrado em
+        // produção (FIEB gravava com offset -03:00 e o INSERT falhava contra Postgres real,
+        // nunca detectado pelos testes com SQLite, que aceita qualquer offset).
+        Assert.Equal(TimeSpan.Zero, primeiro.StartAt!.Value.Offset);
+        Assert.Equal(TimeSpan.Zero, primeiro.EndAt!.Value.Offset);
     }
 
     [Fact]
@@ -66,6 +71,8 @@ public class FiebParserTests
         Assert.Contains("material e serviço", detalhe.ProcessType, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(detalhe.ProposalStartAt);
         Assert.NotNull(detalhe.ProposalEndAt);
+        Assert.Equal(TimeSpan.Zero, detalhe.ProposalStartAt!.Value.Offset);
+        Assert.Equal(TimeSpan.Zero, detalhe.ProposalEndAt!.Value.Offset);
 
         Assert.Single(detalhe.Items);
         var item = detalhe.Items[0];

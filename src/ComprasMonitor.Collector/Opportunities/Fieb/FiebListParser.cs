@@ -54,8 +54,10 @@ public static class FiebListParser
         if (string.IsNullOrWhiteSpace(text))
             return null;
 
+        // Convertida para UTC antes de sair do parser: Npgsql só aceita "timestamp with time
+        // zone" com offset 0 (ver ComprasMonitorDbContext + Npgsql.Internal.Converters).
         return DateTime.TryParseExact(text.Trim(), "dd/MM/yy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
-            ? new DateTimeOffset(parsed, BrasiliaOffset)
+            ? new DateTimeOffset(parsed, BrasiliaOffset).ToUniversalTime()
             : null;
     }
 }
