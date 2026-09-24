@@ -22,7 +22,7 @@
 </ul>
 
 <form method="get" class="cm-card mb-4 row g-3 align-items-end">
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label class="form-label">Portal</label>
         <select name="portal" class="form-select" asp-for="Portal">
             <option value="">Todos</option>
@@ -30,7 +30,7 @@
             <option value="fieb">FIEB</option>
         </select>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label class="form-label">Fonte</label>
         <select name="sourceType" class="form-select" asp-for="SourceType">
             <option value="">Todas</option>
@@ -41,6 +41,16 @@
         </select>
     </div>
     <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select" asp-for="Status">
+            <option value="">Todos</option>
+            @foreach (var status in Model.StatusDisponiveis)
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
         <label class="form-label">Score mínimo</label>
         <input type="number" name="minScore" class="form-control" min="0" max="100" asp-for="MinScore" />
     </div>

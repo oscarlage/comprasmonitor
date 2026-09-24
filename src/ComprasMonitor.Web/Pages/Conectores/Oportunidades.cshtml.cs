@@ -16,13 +16,26 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
 
     public string? Portal { get; set; }
     public OpportunitySourceType? SourceType { get; set; }
+    public string? Status { get; set; }
     public int MinScore { get; set; }
 
-    public async Task OnGetAsync(string? portal, OpportunitySourceType? sourceType, int minScore = 0)
+    public List<string> StatusDisponiveis { get; set; } = [];
+
+    public async Task OnGetAsync(string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0)
     {
         Portal = string.IsNullOrWhiteSpace(portal) ? null : portal;
         SourceType = sourceType;
+        Status = string.IsNullOrWhiteSpace(status) ? null : status;
         MinScore = minScore;
+
+        // Status é texto livre por portal (cada um usa seus próprios rótulos — ver Opportunity.Status),
+        // então o filtro lista o que existe de fato na base em vez de um enum fixo.
+        StatusDisponiveis = await db.Opportunities
+            .Where(o => o.Status != null)
+            .Select(o => o.Status!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToListAsync();
 
         var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable();
 
@@ -30,6 +43,8 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
             query = query.Where(o => o.Portal == Portal);
         if (SourceType is not null)
             query = query.Where(o => o.SourceType == SourceType);
+        if (Status is not null)
+            query = query.Where(o => o.Status == Status);
         if (MinScore > 0)
             query = query.Where(o => o.RelevanceScore >= MinScore);
 
