@@ -41,6 +41,11 @@ public static class OpportunityFilters
             _ => query
         };
 
+    /// <summary>Só oportunidades em que o RelevanceEngine encontrou alguma palavra-chave
+    /// configurada (há OpportunityKeywordHit) — independe do score.</summary>
+    public static IQueryable<Opportunity> ByKeywordHit(this IQueryable<Opportunity> query, bool onlyWithHits) =>
+        onlyWithHits ? query.Where(o => o.KeywordHits.Any()) : query;
+
     /// <summary>
     /// Busca livre: cada termo (separado por espaço) precisa aparecer em algum dos campos de
     /// texto, sem diferenciar maiúsculas nem acentos ("camera" acha "Câmeras").

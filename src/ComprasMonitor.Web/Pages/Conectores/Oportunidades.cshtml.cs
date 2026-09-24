@@ -8,7 +8,7 @@ namespace ComprasMonitor.Web.Pages.Conectores;
 
 /// <summary>
 /// Lista as oportunidades apuradas pelos conectores, com filtro por período (futuros/histórico),
-/// palavra-chave, portal, fonte, status e relevância — o "resultado" do que os conectores
+/// busca livre, "só com palavra-chave encontrada", portal, fonte, status e relevância — o "resultado" do que os conectores
 /// descobriram, para revisão humana. Padrão é "futuros": a maior parte da base é histórico.
 /// </summary>
 public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
@@ -22,13 +22,15 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
     public int MinScore { get; set; }
     public OpportunityPeriod Periodo { get; set; }
     public string? Busca { get; set; }
+    public bool ComPalavraChave { get; set; }
 
     public List<string> StatusDisponiveis { get; set; } = [];
 
     public async Task OnGetAsync(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
-        OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null)
+        OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false)
     {
+        ComPalavraChave = comPalavraChave;
         Periodo = periodo;
         Busca = string.IsNullOrWhiteSpace(busca) ? null : busca.Trim();
         Portal = string.IsNullOrWhiteSpace(portal) ? null : portal;
@@ -47,7 +49,8 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
 
         var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable()
             .ByPeriod(Periodo, DateTimeOffset.UtcNow)
-            .BySearch(Busca);
+            .BySearch(Busca)
+            .ByKeywordHit(ComPalavraChave);
 
         if (Portal is not null)
             query = query.Where(o => o.Portal == Portal);

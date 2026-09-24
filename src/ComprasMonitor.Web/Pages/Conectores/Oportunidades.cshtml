@@ -23,7 +23,7 @@
 
 <form method="get" class="cm-card mb-4 row g-3 align-items-end">
     <div class="col-md-6">
-        <label class="form-label" for="busca">Palavra-chave</label>
+        <label class="form-label" for="busca">Buscar</label>
         <input type="search" id="busca" name="busca" class="form-control" value="@Model.Busca"
                placeholder="ex.: access point, câmeras, switch" />
     </div>
@@ -37,6 +37,12 @@
                 <label class="btn btn-outline-primary" for="periodo-@value">@label</label>
             }
         </div>
+        <input type="checkbox" class="btn-check" name="comPalavraChave" id="comPalavraChave" value="true" autocomplete="off"
+               checked="@Model.ComPalavraChave" onchange="this.form.submit()" />
+        <label class="btn btn-outline-primary ms-2" for="comPalavraChave"
+               title="Mostrar só oportunidades em que alguma palavra-chave configurada foi encontrada">
+            <i class="bi bi-tags" aria-hidden="true"></i> Com palavra-chave
+        </label>
     </div>
     <div class="col-md-2">
         <label class="form-label">Portal</label>

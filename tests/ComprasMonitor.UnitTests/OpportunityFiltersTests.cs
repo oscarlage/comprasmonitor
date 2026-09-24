@@ -50,6 +50,17 @@ public class OpportunityFiltersTests
         Assert.Equal(4, dados.BySearch("   ").Count());
     }
 
+    [Fact]
+    public void ByKeywordHit_LigadoMostraSoQuemTemPalavraEncontrada()
+    {
+        var comHit = Opp("com-hit");
+        comHit.KeywordHits.Add(new OpportunityKeywordHit { Id = Guid.NewGuid(), OpportunityId = comHit.Id, Keyword = "switch", NormalizedKeyword = "switch" });
+        var dados = new[] { comHit, Opp("sem-hit") }.AsQueryable();
+
+        Assert.Equal(["com-hit"], dados.ByKeywordHit(true).Select(o => o.ExternalId));
+        Assert.Equal(2, dados.ByKeywordHit(false).Count());
+    }
+
     [Theory]
     [InlineData("wi-fi", "Rede WI-FI corporativa")]
     [InlineData("c++", "curso de C++")]
