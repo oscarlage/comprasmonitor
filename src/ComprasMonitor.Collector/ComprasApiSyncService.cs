@@ -16,23 +16,28 @@ public sealed class ComprasApiSyncService(ComprasApiClient client)
     public async Task<int?> SyncAsync(ComprasMonitorDbContext db, Guid processId, CancellationToken ct = default)
     {
         var process = await db.Processes.FirstOrDefaultAsync(p => p.Id == processId, ct);
-        if (process is null || process.Uasg <= 0 || process.ModalidadeCodigo <= 0 || process.Numero <= 0 || process.Ano <= 0)
+        if (process?.ComprasGovId is null)
             return null;
 
-        var contratacao = await client.BuscarContratacaoAsync(process.Uasg, process.ModalidadeCodigo, process.Numero, process.Ano, ct);
+        var contratacao = await client.BuscarContratacaoAsync(process.ComprasGovId, ct);
         if (contratacao is null)
             return null;
 
-        var itens = await client.BuscarItensAsync(contratacao.IdCompra, process.Uasg.ToString("D6"), ct);
+        // Cadastro manual só traz UASG/modalidade/número/ano — completa o que o usuário deixou
+        // em branco, nunca sobrescreve o que ele digitou (mesma regra de PncpImportService).
+        process.Object ??= contratacao.ObjetoCompra;
+        process.OrgaoNome ??= contratacao.OrgaoEntidadeRazaoSocial;
+
+        var itens = await client.BuscarItensAsync(contratacao.IdCompra, ct);
         var agora = DateTimeOffset.UtcNow;
 
         foreach (var item in itens)
         {
             var existing = await db.ItensOficiais.FirstOrDefaultAsync(
-                x => x.ProcessId == processId && x.IdCompraItem == item.IdCompraItem.ToString(), ct);
+                x => x.ProcessId == processId && x.IdCompraItem == item.IdCompraItem, ct);
             if (existing is null)
             {
-                existing = new ItemOficial { ProcessId = processId, IdCompraItem = item.IdCompraItem.ToString() };
+                existing = new ItemOficial { ProcessId = processId, IdCompraItem = item.IdCompraItem };
                 db.ItensOficiais.Add(existing);
             }
 

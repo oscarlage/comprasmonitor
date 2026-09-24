@@ -40,6 +40,8 @@ builder.Services.AddScoped(_ =>
 // ComprasApiSyncBackgroundService. Propostas em disputa e mensagens continuam exclusivas
 // da extensão de navegador.
 builder.Services.AddHostedService<ComprasApiSyncBackgroundService>();
+builder.Services.AddHttpClient<ComprasApiClient>(http => http.Timeout = TimeSpan.FromSeconds(25));
+builder.Services.AddScoped<ComprasApiSyncService>();
 
 // Conectores de oportunidades FIEMG/FIEB (HTTP direto contra API/HTML públicos, sem
 // autenticação nem browser — ver docs de investigação nos respectivos conectores).

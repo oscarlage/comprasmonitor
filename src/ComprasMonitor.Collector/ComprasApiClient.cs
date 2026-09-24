@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,15 +22,18 @@ public sealed class ComprasApiClient(HttpClient http)
     private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
 
     public sealed record Contratacao(
-        [property: JsonPropertyName("idCompra")] long IdCompra,
+        [property: JsonPropertyName("idCompra")] string IdCompra,
         [property: JsonPropertyName("numeroCompra")] string? NumeroCompra,
         [property: JsonPropertyName("anoCompraPncp")] int? AnoCompraPncp,
         [property: JsonPropertyName("unidadeOrgaoCodigoUnidade")] string? UnidadeOrgaoCodigoUnidade,
-        [property: JsonPropertyName("codigoModalidade")] int? CodigoModalidade);
+        [property: JsonPropertyName("codigoModalidade")] int? CodigoModalidade,
+        [property: JsonPropertyName("modalidadeNome")] string? ModalidadeNome,
+        [property: JsonPropertyName("objetoCompra")] string? ObjetoCompra,
+        [property: JsonPropertyName("orgaoEntidadeRazaoSocial")] string? OrgaoEntidadeRazaoSocial);
 
     public sealed record ItemContratacao(
-        [property: JsonPropertyName("idCompra")] long IdCompra,
-        [property: JsonPropertyName("idCompraItem")] long IdCompraItem,
+        [property: JsonPropertyName("idCompra")] string IdCompra,
+        [property: JsonPropertyName("idCompraItem")] string IdCompraItem,
         [property: JsonPropertyName("numeroItemCompra")] int? NumeroItemCompra,
         [property: JsonPropertyName("numeroItemPncp")] int? NumeroItemPncp,
         [property: JsonPropertyName("numeroGrupo")] int? NumeroGrupo,
@@ -46,94 +50,66 @@ public sealed class ComprasApiClient(HttpClient http)
         [property: JsonPropertyName("quantidadeResultado")] decimal? QuantidadeResultado,
         [property: JsonPropertyName("valorUnitarioResultado")] decimal? ValorUnitarioResultado,
         [property: JsonPropertyName("valorTotalResultado")] decimal? ValorTotalResultado,
-        [property: JsonPropertyName("dataResultado")] DateTimeOffset? DataResultado,
-        [property: JsonPropertyName("dataAtualizacaoPncp")] DateTimeOffset? DataAtualizacaoPncp);
+        [property: JsonPropertyName("dataResultado"), JsonConverter(typeof(DataBrasiliaConverter))] DateTimeOffset? DataResultado,
+        [property: JsonPropertyName("dataAtualizacaoPncp"), JsonConverter(typeof(DataBrasiliaConverter))] DateTimeOffset? DataAtualizacaoPncp);
+
+    /// <summary>
+    /// A API publica datas sem fuso e em formatos variados no mesmo registro
+    /// (<c>"2024-02-09 00:00:00.0000000"</c> em dataResultado, <c>"2025-03-17T20:57:14"</c> em
+    /// dataAtualizacaoPncp) — o conversor padrão rejeita o primeiro. Horário sem offset é de
+    /// Brasília (UTC−3, sem horário de verão desde 2019); devolve em UTC porque o Npgsql só
+    /// grava DateTimeOffset com offset zero em timestamptz.
+    /// </summary>
+    private sealed class DataBrasiliaConverter : JsonConverter<DateTimeOffset?>
+    {
+        private static readonly TimeSpan Brasilia = TimeSpan.FromHours(-3);
+
+        public override DateTimeOffset? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.String) return null;
+            var texto = reader.GetString();
+            if (string.IsNullOrWhiteSpace(texto)) return null;
+
+            if (DateTime.TryParse(texto, CultureInfo.InvariantCulture, DateTimeStyles.None, out var data) && data.Kind == DateTimeKind.Unspecified)
+                return new DateTimeOffset(data, Brasilia).ToUniversalTime();
+            return DateTimeOffset.TryParse(texto, CultureInfo.InvariantCulture, DateTimeStyles.None, out var comOffset)
+                ? comOffset.ToUniversalTime()
+                : null;
+        }
+
+        public override void Write(Utf8JsonWriter writer, DateTimeOffset? value, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+    }
 
     private sealed record Envelope<T>([property: JsonPropertyName("resultado")] List<T>? Resultado);
 
     /// <summary>
-    /// Busca a contratação correspondente ao processo (por UASG+modalidade, filtrando o
-    /// resultado por número+ano) — a API não tem um filtro direto por número/ano, então
-    /// consulta por janela de data e filtra do lado do cliente.
+    /// Busca a contratação pelo identificador Compras.gov de 17 dígitos, que é exatamente o
+    /// <c>idCompra</c> desta API (UASG+modalidade+número+ano — confirmado contra a API em
+    /// 24/09/2026). Consulta direta por id: sem janela de datas nem paginação, então funciona
+    /// igual para certame corrente ou antigo.
     ///
-    /// Duas descobertas de 21/09/2026 (testado contra processos reais em produção), que
-    /// corrigem a suposição original desta busca:
-    /// 1. <c>dataPublicacaoPncpInicial</c>/<c>Final</c> não aceita janela maior que 365 dias —
-    ///    a versão anterior pedia ~730 dias (<c>ano-1</c> a <c>ano+1</c>) e SEMPRE recebia
-    ///    HTTP 400 (nunca funcionou; era registrado como "falha", não "sem dado").
-    /// 2. A data de publicação no PNCP pode ficar bem depois do "ano" do identificador —
-    ///    um processo real, numerado .../2025, só apareceu nesta API em maio de 2026. Uma
-    ///    janela única de 365 dias em torno do ano não é suficiente; varre-se várias janelas
-    ///    consecutivas de <c>ano-1</c> (meio do ano) até hoje.
+    /// Histórico: até 24/09/2026 a busca varria janelas de <c>dataPublicacaoPncp</c> por
+    /// UASG+modalidade e filtrava número/ano no cliente, e os itens vinham da listagem por
+    /// UASG sem as datas obrigatórias <c>dataInclusaoPncpInicial</c>/<c>Final</c> — a API
+    /// respondia 404 em toda chamada de itens, então nenhum item oficial jamais foi gravado.
     /// </summary>
-    public async Task<Contratacao?> BuscarContratacaoAsync(
-        int uasg, int modalidadeCodigo, int numero, int ano, CancellationToken ct = default)
+    public async Task<Contratacao?> BuscarContratacaoAsync(string idCompra, CancellationToken ct = default)
     {
-        var numeroTexto = numero.ToString();
-        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
-        var janelaInicio = new DateOnly(ano - 1, 7, 1);
-        const int maxJanelas = 8; // ~8 anos de cobertura no pior caso — nunca deveria chegar perto disso
-
-        for (var janela = 0; janela < maxJanelas && janelaInicio <= hoje; janela++)
-        {
-            var janelaFim = janelaInicio.AddDays(364);
-            if (janelaFim > hoje) janelaFim = hoje;
-
-            var encontrada = await BuscarNaJanelaAsync(uasg, modalidadeCodigo, ano, numeroTexto, janelaInicio, janelaFim, ct);
-            if (encontrada is not null) return encontrada;
-
-            janelaInicio = janelaFim.AddDays(1);
-        }
-
-        return null;
+        var url = $"{BaseUrl}/modulo-contratacoes/1.1_consultarContratacoes_PNCP_14133_Id"
+            + $"?tipo=idCompra&codigo={Uri.EscapeDataString(idCompra)}";
+        var page = await GetAsync<Envelope<Contratacao>>(url, ct);
+        return page?.Resultado?.FirstOrDefault(c => c.IdCompra == idCompra);
     }
 
-    private async Task<Contratacao?> BuscarNaJanelaAsync(
-        int uasg, int modalidadeCodigo, int ano, string numeroTexto, DateOnly inicio, DateOnly fim, CancellationToken ct)
+    /// <summary>Todos os itens de uma contratação, consultados direto pelo <c>idCompra</c>.</summary>
+    public async Task<IReadOnlyList<ItemContratacao>> BuscarItensAsync(string idCompra, CancellationToken ct = default)
     {
-        for (var pagina = 1; pagina <= 20; pagina++)
-        {
-            var url = $"{BaseUrl}/modulo-contratacoes/1_consultarContratacoes_PNCP_14133"
-                + $"?pagina={pagina}&tamanhoPagina=50&unidadeOrgaoCodigoUnidade={uasg:D6}"
-                + $"&codigoModalidade={modalidadeCodigo}&dataPublicacaoPncpInicial={inicio:yyyy-MM-dd}&dataPublicacaoPncpFinal={fim:yyyy-MM-dd}";
-
-            var page = await GetAsync<Envelope<Contratacao>>(url, ct);
-            var itens = page?.Resultado ?? [];
-            if (itens.Count == 0) return null;
-
-            var encontrada = itens.FirstOrDefault(c =>
-                c.AnoCompraPncp == ano && NumeroBate(c.NumeroCompra, numeroTexto));
-            if (encontrada is not null) return encontrada;
-
-            if (itens.Count < 50) return null; // última página desta janela
-        }
-
-        return null;
+        var url = $"{BaseUrl}/modulo-contratacoes/2.1_consultarItensContratacoes_PNCP_14133_Id"
+            + $"?tipo=idCompra&codigo={Uri.EscapeDataString(idCompra)}";
+        var page = await GetAsync<Envelope<ItemContratacao>>(url, ct);
+        return (page?.Resultado ?? []).Where(i => i.IdCompra == idCompra).ToList();
     }
-
-    /// <summary>Todos os itens de uma contratação (paginado, filtrado do lado do cliente por idCompra).</summary>
-    public async Task<IReadOnlyList<ItemContratacao>> BuscarItensAsync(
-        long idCompra, string unidadeOrgaoCodigoUnidade, CancellationToken ct = default)
-    {
-        var resultado = new List<ItemContratacao>();
-        for (var pagina = 1; pagina <= 20; pagina++)
-        {
-            var url = $"{BaseUrl}/modulo-contratacoes/2_consultarItensContratacoes_PNCP_14133"
-                + $"?pagina={pagina}&tamanhoPagina=50&unidadeOrgaoCodigoUnidade={unidadeOrgaoCodigoUnidade}";
-
-            var page = await GetAsync<Envelope<ItemContratacao>>(url, ct);
-            var itens = page?.Resultado ?? [];
-            if (itens.Count == 0) break;
-
-            resultado.AddRange(itens.Where(i => i.IdCompra == idCompra));
-            if (itens.Count < 50) break;
-        }
-
-        return resultado;
-    }
-
-    private static bool NumeroBate(string? numeroCompra, string numeroEsperado) =>
-        numeroCompra is not null && numeroCompra.TrimStart('0') == numeroEsperado.TrimStart('0');
 
     private async Task<T?> GetAsync<T>(string url, CancellationToken ct) where T : class
     {

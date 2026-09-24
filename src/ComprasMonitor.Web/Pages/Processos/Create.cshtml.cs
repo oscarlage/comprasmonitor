@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ComprasMonitor.Collector;
 using ComprasMonitor.Collector.Connectors;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Connectors;
@@ -10,7 +11,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Web.Pages.Processos;
 
-public class CreateModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
+public class CreateModel(
+    ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, ComprasApiSyncService apiSync,
+    ILogger<CreateModel> logger) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -64,6 +67,20 @@ public class CreateModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             db, processo.Id, currentCompany.CompanyId, PortalIds.ComprasGov, ConnectorIds.ComprasGovBrowser,
             comprasGovId, ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(comprasGovId), null);
         await db.SaveChangesAsync();
+
+        // Primeira carga de itens/resultado/órgão/objeto pela API oficial já no cadastro, sem
+        // esperar o ciclo de ComprasApiSyncBackgroundService (até 1h). Falha aqui não impede o
+        // cadastro — o ciclo automático tenta de novo.
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            await apiSync.SyncAsync(db, processo.Id, cts.Token);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Falha na sincronização inicial do processo {ProcessId} na API oficial", processo.Id);
+        }
 
         return RedirectToPage("Details", new { id = processo.Id });
     }

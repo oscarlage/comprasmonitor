@@ -17,104 +17,94 @@ public class ComprasApiTests
 
     private const string ContratacaoBody = """
         {"resultado":[
-          {"idCompra":123456,"numeroCompra":"00019","anoCompraPncp":2026,"unidadeOrgaoCodigoUnidade":"927919","codigoModalidade":6}
+          {"idCompra":"92791906000192026","numeroCompra":"00019","anoCompraPncp":2026,"unidadeOrgaoCodigoUnidade":"927919","codigoModalidade":6,
+           "objetoCompra":"Aquisição de material de expediente","orgaoEntidadeRazaoSocial":"ORGAO TESTE"}
         ]}
         """;
 
     private const string ItensBody = """
         {"resultado":[
-          {"idCompra":123456,"idCompraItem":9001,"numeroItemCompra":1,"numeroItemPncp":1,"numeroGrupo":null,
+          {"idCompra":"92791906000192026","idCompraItem":"9279190600019202600001","numeroItemCompra":1,"numeroItemPncp":1,"numeroGrupo":null,
            "descricaoResumida":"Papel A4","situacaoCompraItem":"1","situacaoCompraItemNome":"Em disputa",
            "quantidade":100,"valorUnitarioEstimado":10.5,"valorTotal":1050.0,"temResultado":false},
-          {"idCompra":123456,"idCompraItem":9002,"numeroItemCompra":2,"numeroItemPncp":2,"numeroGrupo":null,
+          {"idCompra":"92791906000192026","idCompraItem":"9279190600019202600002","numeroItemCompra":2,"numeroItemPncp":2,"numeroGrupo":null,
            "descricaoResumida":"Caneta","situacaoCompraItem":"1","situacaoCompraItemNome":"Homologado",
            "quantidade":50,"valorUnitarioEstimado":2.0,"valorTotal":100.0,"temResultado":true,
            "codFornecedor":"11111111000101","nomeFornecedor":"Fornecedor Alfa","quantidadeResultado":50,
            "valorUnitarioResultado":1.9,"valorTotalResultado":95.0},
-          {"idCompra":999999,"idCompraItem":8001,"numeroItemCompra":1,"numeroItemPncp":1,"numeroGrupo":null,
+          {"idCompra":"92791906000202026","idCompraItem":"9279190600020202600001","numeroItemCompra":1,"numeroItemPncp":1,"numeroGrupo":null,
            "descricaoResumida":"Item de outra compra (mesma UASG)","situacaoCompraItem":"1","situacaoCompraItemNome":"Em disputa",
            "quantidade":1,"valorUnitarioEstimado":1,"valorTotal":1,"temResultado":false}
         ]}
         """;
 
+    /// <summary>
+    /// O idCompra da API é o próprio ComprasGovId (17 dígitos) — consulta direta por id, sem
+    /// janela de datas, então certame antigo é encontrado igual a um corrente.
+    /// </summary>
     [Fact]
-    public async Task BuscarContratacaoAsync_MatchesByNumeroAndAno_IgnoringLeadingZeros()
+    public async Task BuscarContratacaoAsync_QueriesDirectlyByIdCompra()
     {
         using var http = new HttpClient(new Handler(request =>
         {
-            Assert.Contains("unidadeOrgaoCodigoUnidade=927919", request.RequestUri!.Query);
-            Assert.Contains("codigoModalidade=6", request.RequestUri.Query);
+            Assert.Contains("1.1_consultarContratacoes_PNCP_14133_Id", request.RequestUri!.AbsolutePath);
+            Assert.Contains("tipo=idCompra", request.RequestUri.Query);
+            Assert.Contains("codigo=92791906000192026", request.RequestUri.Query);
+            Assert.DoesNotContain("dataPublicacao", request.RequestUri.Query);
             return Json(ContratacaoBody);
         }));
 
-        var contratacao = await new ComprasApiClient(http).BuscarContratacaoAsync(927919, 6, 19, 2026);
+        var contratacao = await new ComprasApiClient(http).BuscarContratacaoAsync("92791906000192026");
 
         Assert.NotNull(contratacao);
-        Assert.Equal(123456, contratacao!.IdCompra);
-    }
-
-    /// <summary>
-    /// Regressão do bug de 21/09/2026: a versão anterior pedia uma janela de ~730 dias
-    /// (ano-1 a ano+1), que a API sempre rejeita com HTTP 400 — a sincronização nunca
-    /// funcionava de verdade. Nenhuma janela solicitada pode passar de 365 dias.
-    /// </summary>
-    [Fact]
-    public async Task BuscarContratacaoAsync_NeverRequestsWindowLargerThan365Days()
-    {
-        using var http = new HttpClient(new Handler(request =>
-        {
-            var query = request.RequestUri!.Query.TrimStart('?').Split('&')
-                .Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => p[1]);
-            var inicio = DateOnly.Parse(query["dataPublicacaoPncpInicial"]);
-            var fim = DateOnly.Parse(query["dataPublicacaoPncpFinal"]);
-            Assert.True(fim.DayNumber - inicio.DayNumber <= 365, $"Janela de {inicio} a {fim} excede 365 dias.");
-            return Json("""{"resultado":[]}""");
-        }));
-
-        await new ComprasApiClient(http).BuscarContratacaoAsync(927919, 6, 19, 2026);
-    }
-
-    /// <summary>
-    /// A data de publicação no PNCP pode ficar bem depois do "ano" do identificador (caso
-    /// real observado em produção: contratação numerada .../2025 só publicada em 05/2026) —
-    /// uma janela única de 365 dias em torno do ano pode não bastar; a busca precisa varrer
-    /// janelas seguintes até encontrar ou esgotar o intervalo até hoje.
-    /// </summary>
-    [Fact]
-    public async Task BuscarContratacaoAsync_ScansLaterWindows_WhenNotFoundInFirst()
-    {
-        var chamadas = 0;
-        using var http = new HttpClient(new Handler(_ =>
-        {
-            chamadas++;
-            return chamadas == 1 ? Json("""{"resultado":[]}""") : Json(ContratacaoBody);
-        }));
-
-        var contratacao = await new ComprasApiClient(http).BuscarContratacaoAsync(927919, 6, 19, 2026);
-
-        Assert.True(chamadas >= 2, "Deveria ter tentado mais de uma janela.");
-        Assert.NotNull(contratacao);
+        Assert.Equal("92791906000192026", contratacao!.IdCompra);
     }
 
     [Fact]
-    public async Task BuscarContratacaoAsync_ReturnsNull_WhenNumeroOrAnoDontMatch()
+    public async Task BuscarContratacaoAsync_ReturnsNull_WhenApiHasNoResult()
     {
-        using var http = new HttpClient(new Handler(_ => Json(ContratacaoBody)));
+        using var http = new HttpClient(new Handler(_ => Json("""{"resultado":[],"totalRegistros":0}""")));
 
-        var contratacao = await new ComprasApiClient(http).BuscarContratacaoAsync(927919, 6, 99, 2026);
+        var contratacao = await new ComprasApiClient(http).BuscarContratacaoAsync("92791906000992026");
 
         Assert.Null(contratacao);
     }
 
+    /// <summary>
+    /// Regressão de 24/09/2026: a listagem por UASG (2_consultarItensContratacoes) exige
+    /// dataInclusaoPncpInicial/Final e respondia 404 sem elas — nenhum item era gravado.
+    /// idCompraItem tem 22 dígitos (não cabe em long), por isso é string.
+    /// </summary>
     [Fact]
-    public async Task BuscarItensAsync_FiltersByIdCompra_ExcludingOtherContratacoesSameUasg()
+    public async Task BuscarItensAsync_QueriesByIdCompra_AndKeepsOnlyThatContratacao()
     {
-        using var http = new HttpClient(new Handler(_ => Json(ItensBody)));
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Contains("2.1_consultarItensContratacoes_PNCP_14133_Id", request.RequestUri!.AbsolutePath);
+            Assert.Contains("codigo=92791906000192026", request.RequestUri.Query);
+            return Json(ItensBody);
+        }));
 
-        var itens = await new ComprasApiClient(http).BuscarItensAsync(123456, "927919");
+        var itens = await new ComprasApiClient(http).BuscarItensAsync("92791906000192026");
 
         Assert.Equal(2, itens.Count);
-        Assert.All(itens, i => Assert.Equal(123456, i.IdCompra));
+        Assert.All(itens, i => Assert.Equal("92791906000192026", i.IdCompra));
+        Assert.Contains(itens, i => i.IdCompraItem == "9279190600019202600001");
+    }
+
+    /// <summary>Formato real de dataResultado (espaço, sem fuso) — quebrava a desserialização.</summary>
+    [Fact]
+    public async Task BuscarItensAsync_ParsesDatesWithoutOffset_AsBrasiliaTime()
+    {
+        using var http = new HttpClient(new Handler(_ => Json("""
+            {"resultado":[{"idCompra":"92791906000192026","idCompraItem":"9279190600019202600001",
+              "dataResultado":"2024-02-09 00:00:00.0000000","dataAtualizacaoPncp":"2025-03-17T20:57:14"}]}
+            """)));
+
+        var item = Assert.Single(await new ComprasApiClient(http).BuscarItensAsync("92791906000192026"));
+
+        Assert.Equal(new DateTimeOffset(2024, 2, 9, 3, 0, 0, TimeSpan.Zero), item.DataResultado);
+        Assert.Equal(new DateTimeOffset(2025, 3, 17, 23, 57, 14, TimeSpan.Zero), item.DataAtualizacaoPncp);
     }
 
     [Fact]
@@ -133,7 +123,7 @@ public class ComprasApiTests
         factory.Db.ChangeTracker.Clear();
 
         using var http = new HttpClient(new Handler(request =>
-            request.RequestUri!.AbsolutePath.Contains("1_consultarContratacoes") ? Json(ContratacaoBody) : Json(ItensBody)));
+            request.RequestUri!.AbsolutePath.Contains("consultarContratacoes") ? Json(ContratacaoBody) : Json(ItensBody)));
         var service = new ComprasApiSyncService(new ComprasApiClient(http));
 
         var first = await service.SyncAsync(factory.Db, processId);
@@ -143,6 +133,10 @@ public class ComprasApiTests
         var vencedor = await factory.Db.ItensOficiais.SingleAsync(i => i.TemResultado);
         Assert.Equal("Fornecedor Alfa", vencedor.FornecedorNome);
         Assert.Equal(95.0m, vencedor.ValorTotalResultado);
+
+        var processo = await factory.Db.Processes.SingleAsync(p => p.Id == processId);
+        Assert.Equal("Aquisição de material de expediente", processo.Object); // completa campo em branco
+        Assert.Equal("ORGAO TESTE", processo.OrgaoNome);
 
         var second = await service.SyncAsync(factory.Db, processId);
         Assert.Equal(2, second);

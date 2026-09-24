@@ -10,21 +10,14 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// real). NÃO cobre propostas de todos os participantes nem mensagens — essas continuam
 /// exclusivas da extensão (ver ItemOficial).
 ///
-/// CORRIGIDO EM 21/09/2026 (estava quebrado desde sempre, nunca "pausado" de fato — o
-/// registro como hospedado no Program.cs sempre rodou a cada 6h, só que toda tentativa
-/// falhava em silêncio). Duas causas reais, confirmadas contra a API em produção:
-/// 1. `ComprasApiClient.BuscarContratacaoAsync` pedia uma janela de datas de ~730 dias
-///    (`ano-1` a `ano+1`) — a API rejeita qualquer janela maior que 365 dias com HTTP 400,
-///    sempre, em toda chamada. A investigação de 15/09/2026 que concluiu "nenhum código de
-///    modalidade retornou o Pregão Eletrônico esperado" testou contra esse mesmo bug (a
-///    causa não era o código de modalidade — `codigoModalidade=5` bate exatamente com
-///    Process.ModalidadeCodigo, confirmado contra um processo real).
-/// 2. A data de publicação no PNCP pode ficar bem depois do "ano" do identificador (um
-///    processo real, numerado .../2025, só apareceu nesta API em maio de 2026) — por isso
-///    `BuscarContratacaoAsync` agora varre janelas de 365 dias sequenciais desde meados do
-///    ano anterior até hoje, não uma janela única.
+/// Corrigido em 21/09/2026 (janela de datas > 365 dias rejeitada pela API) e de novo em
+/// 24/09/2026 (itens nunca eram gravados: a listagem por UASG exigia datas que não eram
+/// enviadas) — hoje contratação e itens são consultados direto pelo idCompra, que é o próprio
+/// ComprasGovId. Ver ComprasApiClient.BuscarContratacaoAsync.
 /// Execução é inofensiva quando a contratação não é encontrada (`SyncAsync` retorna null e
-/// não escreve nada), mas antes desta correção **nunca** encontrava nada.
+/// não escreve nada) — caso esperado para certames anteriores à Lei 14.133, que esta API
+/// (módulo PNCP 14133) não cobre.
+/// </summary>
 public sealed class ComprasApiSyncBackgroundService(IConfiguration config, ILogger<ComprasApiSyncBackgroundService> logger)
     : BackgroundService
 {
