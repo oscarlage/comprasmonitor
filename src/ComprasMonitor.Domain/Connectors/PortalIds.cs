@@ -9,4 +9,6 @@ public static class PortalIds
 {
     public const string ComprasGov = "comprasgov";
     public const string Pncp = "pncp";
+    public const string Fiemg = "fiemg";
+    public const string Fieb = "fieb";
 }

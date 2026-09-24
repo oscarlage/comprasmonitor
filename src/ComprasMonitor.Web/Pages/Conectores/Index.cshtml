@@ -1,0 +1,107 @@
+@page
+@using ComprasMonitor.Domain.Entities
+@model ComprasMonitor.Web.Pages.Conectores.IndexModel
+@{
+    ViewData["Title"] = "Conectores";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Conectores</h1>
+        <p class="page-subtitle">
+            Portais monitorados automaticamente (FIEMG e FIEB), com agendamento, saúde e execução
+            manual. Palavras-chave ficam em <a asp-page="Keywords">Palavras-chave</a>.
+        </p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link active" asp-page="Index">Conectores</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Keywords">Palavras-chave</a></li>
+</ul>
+
+@if (Model.Mensagem is not null)
+{
+    <div class="alert alert-info">@Model.Mensagem</div>
+}
+
+<div class="cm-card p-0">
+    <div class="table-responsive">
+        <table class="table cm-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Conector</th>
+                    <th>Portal</th>
+                    <th>Ativo</th>
+                    <th>Intervalo</th>
+                    <th>Última execução</th>
+                    <th>Última coleta</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td>@row.DisplayName</td>
+                        <td><code>@row.Portal</code></td>
+                        <td>
+                            <form method="post" asp-page-handler="Alternar" class="d-inline">
+                                <input type="hidden" name="connectorId" value="@row.ConnectorId" />
+                                <input type="hidden" name="enabled" value="@(!row.Enabled)" />
+                                @if (row.Enabled)
+                                {
+                                    <button type="submit" class="cm-status status-success border-0">Ativo</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="cm-status status-encerrado border-0">Inativo</button>
+                                }
+                            </form>
+                        </td>
+                        <td>
+                            <form method="post" asp-page-handler="Intervalo" class="d-flex align-items-center gap-1">
+                                <input type="hidden" name="connectorId" value="@row.ConnectorId" />
+                                <input type="number" name="intervaloMinutos" value="@row.IntervalMinutes" min="5" max="1440" class="form-control form-control-sm" style="width: 80px;" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">min</button>
+                            </form>
+                        </td>
+                        <td>@(row.LastRunAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "nunca")</td>
+                        <td>
+                            @if (row.LastLog is null)
+                            {
+                                <span class="text-muted">sem execuções</span>
+                            }
+                            else
+                            {
+                                var statusClass = row.LastLog.Status switch
+                                {
+                                    ConnectorRunStatus.Success => "status-success",
+                                    ConnectorRunStatus.Partial => "status-analisar",
+                                    ConnectorRunStatus.Degraded => "status-analisar",
+                                    _ => "status-encerrado"
+                                };
+                                <span class="cm-status @statusClass">@row.LastLog.Status</span>
+                                <div class="small text-muted">
+                                    @row.LastLog.RecordsScanned avaliado(s) ·
+                                    @row.LastLog.RecordsNew novo(s) ·
+                                    @row.LastLog.RecordsUpdated alterado(s)
+                                    @if (row.LastLog.ErrorMessage is not null)
+                                    {
+                                        <br /><span class="text-danger">@row.LastLog.ErrorMessage</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <form method="post" asp-page-handler="Executar">
+                                <input type="hidden" name="connectorId" value="@row.ConnectorId" />
+                                <button type="submit" class="btn btn-sm btn-primary">Executar agora</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

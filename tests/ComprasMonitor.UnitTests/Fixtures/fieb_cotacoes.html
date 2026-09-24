@@ -1,0 +1,1629 @@
+
+
+<!DOCTYPE html>
+<html lang="pt-br"
+      class='light-style layout-navbar-fixed   layout-wide  '
+      dir="ltr" data-theme="theme-default"
+      data-assets-path='/'
+      data-template='front-page'>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
+    <title>Portal de Compras</title>
+    <meta name="description" content="" />
+
+    <!-- Canonical SEO -->
+    <link rel="canonical" href='compras.fieb.org.br'>
+    <link rel="manifest" href="/img/favicon/site.etsfot7t8q.webmanifest" />
+    <link rel="icon" href="/img/favicon/favicon.noangdt7bb.ico" type="image/x-icon" />
+    <link rel="icon" href="/img/favicon/favicon-32x32.mn389bnqe0.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/img/favicon/favicon-16x16.5kdctayjur.png" sizes="16x16" type="image/png" />
+
+    <!-- Core Styles -->
+    <!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+
+
+
+  <!-- Fonts & Flag icons -->
+  <link rel="stylesheet" href="/vendor/fonts/boxicons.dist.ao9br9sxct.css" />
+
+  <!-- Core CSS -->
+  <link rel="stylesheet" href="/vendor/css/core.dist.bmjfele4gf.css" class="template-customizer-core-css" />
+  <link rel="stylesheet" href="/vendor/css/theme-default.dist.lkd65u3ym3.css" class="template-customizer-theme-css" />
+  <link rel="stylesheet" href="/css/demo.e39ogqrro8.css" />
+
+  <link rel="stylesheet" href="/vendor/css/pages/front-page.dist.805bvfhcy6.css" />
+
+  <!-- Application stylesheets -->
+  <link rel="stylesheet" href="/css/site.dist.5l78mmdtge.css" />
+
+
+
+    <link rel="stylesheet" href="/vendor/libs/toastr/toastr.dist.cg9gbwtzzt.css" />
+    <link rel="stylesheet" href="/vendor/libs/animate-css/animate.dist.g41edg6bch.css">
+    <link rel="stylesheet" href="/vendor/libs/animate-css/animate.dist.g41edg6bch.css" />
+    <link rel="stylesheet" href="/vendor/libs/sweetalert2/sweetalert2.dist.t9k1pdkyxu.css" />
+    <link rel="stylesheet" href="/vendor/libs/spinkit/spinkit.dist.yqmygjq9ur.css" />
+
+    <!-- Vendor Styles -->
+    
+    
+
+
+    <!-- Page Styles -->
+    
+    
+    <link rel="stylesheet" href="/css/pages/processos-index.fsk7ac4odl.css" />
+
+
+
+    <!-- Include Scripts for customizer, helper, analytics, config -->
+    
+
+
+  <script src="/vendor/js/helpers.dist.yxxt8t08zs.js"></script>
+  <script src="/vendor/js/template-customizer.dist.e221l6qbv7.js"></script>
+  <script src='/js/front-config.dist.gb5t4br44a.js'></script>
+
+  <script src="/vendor/js/dropdown-hover.dist.cbcsq7yi62.js"></script>
+  <script src="/vendor/js/mega-dropdown.dist.3eo6qe6lkf.js"></script>
+
+
+
+    <!-- SignalR client (usado por telas que fazem update em tempo real). Tentativa em múltiplos CDNs com fallback local -->
+    <script>
+        (function loadSignalR(){
+            try {
+                var urls = [
+                    'https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js',
+                    'https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.0/signalr.min.js',
+                    'https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.0/dist/browser/signalr.min.js',
+                    'https://unpkg.com/@microsoft/signalr@8.0.0/dist/browser/signalr.min.js'
+                ];
+
+                var tried = 0;
+                function tryLoad(i) {
+                    if (i >= urls.length) {
+                        // fallback to local file
+                        var s = document.createElement('script');
+                        s.src = '/lib/signalr/signalr.min.js';
+                        s.onload = function() { /* loaded */ };
+                        s.onerror = function() { /* failed silently */ };
+                        document.head.appendChild(s);
+                        return;
+                    }
+
+                    var s = document.createElement('script');
+                    s.src = urls[i];
+                    s.crossOrigin = 'anonymous';
+                    s.onload = function() { /* loaded */ };
+                    s.onerror = function() { tryLoad(i + 1); };
+                    document.head.appendChild(s);
+                }
+
+                tryLoad(0);
+            } catch (e) {
+                console.warn('Erro ao inicializar carregamento SignalR dinamico:', e);
+            }
+        })();
+    </script>
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "wgp16evc34");
+    </script>
+</head>
+
+<body class="d-flex flex-column min-vh-100">
+
+    <div class="flex-fill d-flex flex-column">
+        
+
+
+
+<nav class="layout-navbar container shadow-none py-0">
+    <div class="navbar navbar-expand-lg landing-navbar px-3 px-md-4">
+        <div class="navbar-brand app-brand demo d-flex py-0 me-4">
+            <button class="navbar-toggler border-0 px-0 me-2" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+                <i class="tf-icons bx bx-menu bx-sm align-middle mt-1"></i>
+            </button>
+            <a class="app-brand-link" href="/">
+                <img height="48" alt="Sistema FIEB" title="Sistema FIEB" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHwAAABGCAYAAAAO//B1AAAACXBIWXMAAAsSAAALEgHS3X78AAAHuUlEQVR4nO2cTW7bOBTH/x3MflwYyDbsCZycIDJ8gDonaHKAoPIm2zTbbqIiB2hygmQOIFg5wdgnCGcbQIDmBrPgo03RlEhLpOrM8AcEjqhH8lmPfHz8kIFIJBKJRCKRSCQSiUQikUgk0p8PQ1Y2nmUMAFOSqjJPV3TvQrlXlHlaDKja/4bfh6iEDP0TQGK4V5V5+hHAF+1+4VDuHMAJgOMyTy89qPqfZxCDA3iCMIyJSvks6P/CKKlAHuGnq3xEENylj2fZCYC/lKRnAGsAEwAjAC8AMohGAQAo83RK+b5CuHkGgEM0iltKT7AdAiqIYeCcvMmNlu+xzNMH0ucbgDPKt4JoiCOIRvMP3RvRvUWZpxXlS6jeEf3JhvoCIJNyh84QPXxkSKs9IHqYCV1WZLSllpfR5wuAC0MdJ9RITPmS8SwDGf0ztt4mUeR0DyQbwrnmTXQSiEa8arh/UPw2QB36g5gDeB3PslRJO9Hk59gaTbr6gq4LAAtDHY8A7pR8HHVX/8VQl6lXck1XULnq/dp3koHneyC4wakn6wHVCMDdeJbJBzlR7ukPT7rX8zJPP9DDfdBkppSWKGkLiEawgTyJqttH1BvFQtO1ojxq4zsF8EORUfMfPEP0cOlKT7FrTNnLmZK2hjBepcm9kssGtF5KjUp3yU/YdcNqPYWhrJXhOlHzUF1qORzviEEMDgi3V+bpKcR4t4GMmChJnB7qJ9R78ggiGAN2jaKncWyHAfn3iLon4eNZJgMwtSxV5gXAsXK9ps8zJe1vvCOCB23jWfaEbTQO7PbE2jha5mlBkbQcl0fYjqXSOKoRTOOnjOYlrMzTh/EsWyppaxg8BQWMEo66cScUe6j5CkP9B8sQUbo0VmK4l0HrmTRm3hhkga37ZEpaSl5igboHUI3LIbyFzX3renLU3foc2++j53sXBHXpypirUwG4LfN0AfNDN1FgG50/avc4BXN69K7mBSzuW+vdoOXdW9TH6QrKYtF7mX9Lhlh4GUFz4+o6uba+zss85YY1d17mKdfKlfPk2n1D3pW2eALQGr4muyKXXpMxfIcV5RmZ9IpEIpFIJBIJwaAHIIBaAMRQD65UVthGwqvQkbASvKmBoA7HNlp3CtYMAWTSIFpBfOfgQeAgBicjpxAbGKxDERWAaW2T4vs6gVg+bTIQAJziemKc6pExvkLMq7voBACn+sYJHcq4QfP+vw25WfSn3NL1yRArbXOINe02w9jQl0AB0Vs6lUnbnerOWldq+WlK92QW3avMOYD5eJbdALj0edwr9MLLBey90AnDl56Y5GoYereytx1Cp899y9RgAJaksxeCGZwWRpoODeyLyS3bXKbJ2An86cQNaV3duI07fRWwKyF7+J1dxBluSGMt8g8Azg3pPnUyNcLEY/kqI4h4ozdBxnDtyJIP1rUrEbDpVBCG/oHrCW/QyWcPrOnkqwe24EX3UEHbF7vIXjxr10z5v4I4gZLhetI2ffOtU9GiUxPqdFPN55I3cZCxEsrgiYPMAsBDxzn2BMLN3wJ41g19NL1nAKq35ZWa7qRTmadZB332Kb/QEy2HJCVe1iK8G9yw2GDiuceDBYBHXE92tkKPpvcJxBw4eVtebdYYBtLJOmtoml7R4YyvaHfbXvbdQ/Rw5iCztou0oE23jqb3c2zPqgO7QV54nex12AxmmyYerMETBxkvyh9N7y+wfemgrfzEobi+OtmCKt50w9ED9W2QAMIY/Ngu0v3hHk3vRxAvIsi3UkzoDyeoTi0ne1SMBqNlZ9vqXOVrmTWEwV2+/Ot45jRcyhcNVRLY59O68ULr5FL+MR3O3FyD3opxyHtrF3HjVxk8dPm8Q54+MAeZi45lP/QMJmt4XWlzdG37YHKzZ4a0Gm/Lq02+Q9GpIw++X4P2vbTKPJdneri2Ooo95feli05d4Gg+hdsZ3wb33ZtMgQ6z5OHadVCdKOhinusAlelro2eDb4Pbtyz3g6sXtLBiQ3/1x7e75dp1yPhg7ntI8h202ZSTR3lcqAwrUy5fXs/DbPUgvE4LQx0J3E4AzQ15O+Pb4Mxyf1Xm6bRH+V3m08wmH1qnhii7GM+yDMAr2lfZvHooby5df/e6gdCrWbUNkwPRiTfdoI0jb73XBZ9jOHOQ6ftq7b6nXJhDmX2XLDsbnGA98++FT4O7BGx9llQZ7BsML9o1cyiad1AHwGYNfF+d1PwJ7Dp6ff/cp8GtwUvP05fMQYZr1y7jn0u5ffJyUyJF3y5Hrgp3dez4DNr6ujYbiYNMlzp+jmeZy3yXl3n6SUtLHPKdacef/qB8LtG9aVbQCy8GN/x0hgnesxprNPy2vCo816nCDGkus4aLHnX+sIvshy+X7tJaG8cyT3WY4gMve8hEYUgLuehSQfxChleGNPivmP7ohx/7YCo/pMEvQ7xT58vgLhE671r40fS+0wEDejHP115yLVoOsAunclnmqc/GusGXwZlNoOevFVrLR4MHKfP0G/y4xkK79t77qI7TEC8RSoZy6UXg8oGWIYN+PGjaQ4+dFTHyHj4aknyBYlrm6bRnx7Di5XVh7Qd2TPR6x5vOsbUZvVIPPbRBU6QTS3mSgj5b9VeWcG3PQS87/ihQJBKJRCKRSCQSiUQikUgk8i75FzB9nYUimtBmAAAAAElFTkSuQmCC">
+            </a>
+        </div>
+
+        <div class="collapse navbar-collapse landing-nav-menu" id="navbarSupportedContent">
+            <button class="navbar-toggler border-0 text-heading position-absolute end-0 top-0 scaleX-n1-rtl" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+                <i class="tf-icons bx bx-x bx-sm"></i>
+            </button>
+            <ul class="navbar-nav me-auto p-3 p-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/">Início</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/#processos">Processos</a>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/#cotacoes">Cotações</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/catalogo">Catálogo</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/#noticias">Notícias</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/Transparencia">Transparência</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/#normas">Normas</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-medium" href="/#contato">Contato</a>
+                </li>
+            </ul>
+        </div>
+        <div class="landing-menu-overlay d-lg-none"></div>
+        <ul class="navbar-nav flex-row align-items-center ms-auto">
+            <li>
+                <div class="btn-group">
+                    <button class="btn btn-primary dropdown-toggle text-uppercase" type="button" data-bs-toggle="dropdown" aria-expanded="false">Acessar</button>
+                    <ul class="dropdown-menu" style="">
+                        <li><a class="dropdown-item text-uppercase" href="/fornecedor/autenticacao/login">Fornecedor</a></li>
+                        <li><a class="dropdown-item text-uppercase" href="/colaborador/autenticacao/login">Colaborador</a></li>
+                    </ul>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+
+<main class="flex-fill bg-body">
+    
+
+<!-- HERO SECTION -->
+<div class="processo-hero text-center">
+    <div class="container">
+        <h1 class="display-5 hero-title">Cotações em Andamento</h1>
+        <p class="lead text-white opacity-75 mb-4">
+            Divulgação oficial das cotações em andamento.
+        </p>
+        
+        <div class="search-box-container">
+            <label for="searchInput" class="visually-hidden">Pesquisar cotações</label>
+            <i class="bx bx-search search-icon"></i>
+            <input type="text" class="form-control" placeholder="Pesquise por número, objeto ou status..." id="searchInput">
+        </div>
+    </div>
+</div>
+
+<section class="section-py pb-6 bg-body">
+    <div class="container">
+        <div class="row">
+            <div class="col-12">
+                <div class="mb-4 d-flex justify-content-between align-items-center">
+                    <h2 class="section-title mb-0">Últimas cotações</h2>
+                    <div class="d-flex align-items-center">
+                        <label class="me-2 text-muted small" for="itemsPerPageSelect">Exibir</label>
+                        <select class="form-select form-select-sm d-inline-block w-auto" id="itemsPerPageSelect">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <label class="ms-2 text-muted small">registros</label>
+                    </div>
+                </div>
+                <div class="card card-table shadow-sm">
+                    <div class="table-responsive">
+                        <table class="table table-custom mb-0" id="tableCotacoes">
+                            <caption class="visually-hidden">Lista de cotações</caption>
+                            <thead>
+                                <tr>
+                                    <th class="col-processo">Número</th>
+                                    <th class="col-status">Status</th>
+                                    <th>Objeto</th>
+                                    <th class="col-vigencia text-center">Vigência</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody">
+                                        <tr data-href="/cotacao/COT260000048" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000048</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    CONTRATA&#xC7;&#xC3;O DE EMPRESA ESPECIALIZADA, SOB REGIME DE PRE&#xC7;O GLOBAL, PARA AS REFORMAS DOS AMBIENTES COR...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>23/09/26 17:27</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>23/09/26 17:35</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000047" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000047</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-info">EmRecebimento</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Aquisi&#xE7;&#xE3;o de equipamentos de combate a inc&#xEA;ndio para atender &#xE0;s Adequa&#xE7;&#xF5;es e Regulariza&#xE7;&#xF5;es das Medi...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>22/09/26 16:14</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>25/09/26 14:59</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000046" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000046</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-info">EmRecebimento</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Aquisi&#xE7;&#xE3;o de acess&#xF3;rios para instrumentos musicais.
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>22/09/26 15:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>25/09/26 15:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000045" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000045</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-info">EmRecebimento</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Loca&#xE7;&#xE3;o de Microcomputador Padr&#xE3;o, para atender o SENAI Lauro de Freitas, conforme especifica&#xE7;&#xF5;es ab...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>21/09/26 08:49</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>24/09/26 10:30</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000044" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000044</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-warning text-dark">EmAnalise</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de institui&#xE7;&#xE3;o especializada para concep&#xE7;&#xE3;o, customiza&#xE7;&#xE3;o, execu&#xE7;&#xE3;o e acompanhamento do ...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>18/09/26 09:27</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>23/09/26 14:04</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000043" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000043</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-info">EmRecebimento</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada no fornecimento, montagem e instala&#xE7;&#xE3;o de m&#xF3;veis planejados, pa...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>17/09/26 09:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>28/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000042" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000042</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Fornecimento de material de comunica&#xE7;&#xE3;o visual.
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>16/09/26 09:35</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>21/09/26 09:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000041" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000041</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-info">EmRecebimento</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada no fornecimento de mobili&#xE1;rios e instala&#xE7;&#xE3;o, para atender a Uni...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>11/09/26 15:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>28/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000040" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000040</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 14/09/2026 18:01 - THAIS SOUZA: Conforme reprova&#xE7;&#xE3;o de Tiago, para revis&#xE3;o do or&#xE7;amen...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>08/09/26 16:44</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>08/09/26 17:10</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000039" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000039</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Inspe&#xE7;&#xE3;o e manuten&#xE7;&#xE3;o preventiva e corretiva nos compressores
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>08/09/26 16:59</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>11/09/26 16:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000038" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000038</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Fornecimento e montagem de Cadeiras
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>08/09/26 16:30</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>11/09/26 15:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000037" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000037</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa para fornecimento de equipamentos de rede (Access Points e Licen&#xE7;as)
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>08/09/26 16:10</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>15/09/26 15:35</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000036" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000036</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 22/09/2026 09:34 - ELLEN SANTOS: &#xC1;rea solicitou SC para ajuste do TR.&#xA;Plataforma Corp...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>08/09/26 15:59</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>16/09/26 14:07</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000035" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000035</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Compra de materiais personalizados para Evento
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>08/09/26 14:23</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>11/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000034" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000034</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 03/09/2026 17:26 - LARISSA ARGOLO: Para ajuste de TR.&#xA;&#xD;&#xA;Contrata&#xE7;&#xE3;o de servi&#xE7;o para d...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>03/09/26 15:40</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>08/09/26 17:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000033" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000033</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada para o fornecimento de equipamentos, instala&#xE7;&#xE3;o, configura&#xE7;&#xE3;o e...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>02/09/26 10:30</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>17/09/26 15:40</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000032" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000032</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 22/09/2026 15:56 - ELLEN SANTOS: Necess&#xE1;rio ajuste dos itens na SC&#xA;Contrata&#xE7;&#xE3;o de emp...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>01/09/26 15:52</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>11/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000031" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000031</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada para Fornecimento de Grupo Gerador Aberto de 455kVA-60Hz (diese...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>31/08/26 15:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>08/09/26 11:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000030" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000030</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    CONTRATO EMERGENCIAL DE EMPRESA ESPECIALIZADA, EM REGIME DE PRE&#xC7;O GLOBAL, PARA OS SERVI&#xC7;OS DE REQUAL...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>31/08/26 14:16</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>31/08/26 14:35</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000029" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000029</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada no fornecimento e instala&#xE7;&#xE3;o de mobili&#xE1;rios (longarinas de 02 l...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>28/08/26 17:30</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>09/09/26 11:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000028" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000028</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-primary">EmParecerTecnico</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Aquisi&#xE7;&#xE3;o de Squeeze para a&#xE7;&#xE3;o de boas-vindas 2027
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>28/08/26 16:50</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>01/09/26 17:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000027" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000027</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 28/08/2026 16:54 - HAMILTON VITORIA: Cota&#xE7;&#xE3;o est&#xE1; sendo cancelada para revis&#xE3;o.
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>28/08/26 14:40</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>04/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000026" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000026</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa para fornecimento e montagem de mobili&#xE1;rios
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>26/08/26 10:40</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>26/08/26 10:50</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000025" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000025</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-info">EmRecebimento</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada para o fornecimento, instala&#xE7;&#xE3;o, configura&#xE7;&#xE3;o, integra&#xE7;&#xE3;o, test...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>25/08/26 15:30</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>28/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000024" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000024</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Aquisi&#xE7;&#xE3;o de Access Point com licen&#xE7;as para controladora de solu&#xE7;&#xE3;o de rede sem fio para acesso loca...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>24/08/26 14:40</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>31/08/26 14:45</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000023" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000023</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 21/09/2026 08:24 - ELLEN SANTOS: O aprovador rejeitou para que a &#xE1;rea reduzisse o qua...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>20/08/26 17:55</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>31/08/26 15:20</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000022" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000022</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 27/08/2026 08:41 - ELLEN SANTOS: Sim. A mesma seguir&#xE1; SDE&#xA;Contrata&#xE7;&#xE3;o de empresa espe...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>20/08/26 17:45</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>26/08/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000021" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000021</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-warning text-dark">EmAnalise</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada no fornecimento de materiais para manuten&#xE7;&#xE3;o de equipamentos od...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>20/08/26 09:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>26/08/26 09:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000020" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000020</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada para a execu&#xE7;&#xE3;o, sob o regime de pre&#xE7;o global, dos servi&#xE7;os de ...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>19/08/26 14:08</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>19/08/26 14:10</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000019" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000019</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 23/09/2026 11:17 - ELLEN SANTOS: O provcesso seguir&#xE1; por SDE devido ao valor.&#xA;Aquisi&#xE7;...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>19/08/26 09:54</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>18/09/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000018" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000018</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 24/08/2026 14:27 - ELLEN SANTOS: Sim. A processo seguir&#xE1; por SDE.&#xA;Contrata&#xE7;&#xE3;o um soft...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>19/08/26 09:42</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>24/08/26 14:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000017" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000017</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 26/08/2026 08:45 - ELLEN SANTOS: Seguir&#xE1; por Inexigibilidade &#xA;Contrata&#xE7;&#xE3;o de empresa ...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>17/08/26 14:25</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>28/08/26 14:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000016" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000016</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Aquisi&#xE7;&#xE3;o de Equipamentos de Prote&#xE7;&#xE3;o Individual (EPI), Equipamentos de Prote&#xE7;&#xE3;o Coletiva (EPC) e ma...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>17/08/26 10:30</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>17/08/26 11:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000015" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000015</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 24/08/2026 17:32 - HAMILTON VITORIA: Cota&#xE7;&#xE3;o est&#xE1; sendo cancelada, objetivando o envi...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>13/08/26 18:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>21/08/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000014" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000014</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 17/08/2026 14:39 - ELLEN SANTOS: SC ser&#xE1; direcionada para SDE devido ao valor.&#xA;Contra...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>10/08/26 16:55</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>17/08/26 14:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000013" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000013</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 18/08/2026 12:25 - ELLEN SANTOS: Mudan&#xE7;a de modalidade de CDE para SDE &#xD;&#xA;Aquisi&#xE7;&#xE3;o de...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>10/08/26 09:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>13/08/26 14:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000012" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000012</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 14/08/2026 14:21 - ELLEN SANTOS: A SC ir&#xE1; seguir por SDE.&#xA;Aquisi&#xE7;&#xE3;o de chapas de MDF ...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>07/08/26 17:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>14/08/26 14:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000011" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000011</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 17/08/2026 10:17 - MAYSA SANTOS: Para inclus&#xE3;o de valores atrav&#xE9;s de representa&#xE7;&#xE3;o. &#xA;...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>07/08/26 14:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>14/08/26 17:27</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000010" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000010</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 18/08/2026 11:06 - HAMILTON VITORIA: Cota&#xE7;&#xE3;o est&#xE1; sendo cancelada, para as devidas al...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>04/08/26 15:30</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>18/08/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000009" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000009</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 12/08/2026 08:22 - HAMILTON VITORIA: Cota&#xE7;&#xE3;o cancelada, SC ser&#xE1; encaminhada para SDE....
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>04/08/26 14:35</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>14/08/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000008" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000008</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Objeto n&#xE3;o informado
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>29/07/26 14:50</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>30/07/26 15:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000007" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000007</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 29/07/2026 08:31 - ACASSIO SILVA: Teste
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span></span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span></span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000006" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000006</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 31/07/2026 10:19 - MONICA GOMES: A requisitante Viviann Souza solicitou a SC para rev...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>28/07/26 17:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>30/07/26 18:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000005" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000005</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                     Aquisi&#xE7;&#xE3;o de desktops sff corporativo intermedi&#xE1;rio com monitor para Unidade SESI PIAT&#xC3;, conforme d...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>28/07/26 15:50</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>29/07/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000004" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000004</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Contrata&#xE7;&#xE3;o de empresa especializada para instala&#xE7;&#xE3;o de dois pain&#xE9;is el&#xE9;tricos de comando e automa&#xE7;&#xE3;...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>23/07/26 15:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>31/07/26 10:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000003" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000003</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-secondary">Aprovada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    Aquisi&#xE7;&#xE3;o de Esteiras e Bicicletas Ergom&#xE9;tricas Profissionais para a Academia do Centro Esportivo do...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>20/07/26 14:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>29/07/26 11:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000002" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000002</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 29/07/2026 14:20 - ADENI JUNIOR: Para ajustes&#xA;Observa&#xE7;&#xE3;o: A empresa fornecedora dever...
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>16/07/26 10:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>29/07/26 15:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr data-href="/cotacao/COT260000001" title="Clique para ver detalhes">
+                                            <td>
+                                                <span class="processo-numero">COT260000001</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge bg-danger">Cancelada</span>
+                                            </td>
+                                            <td>
+                                                <div class="processo-objeto">
+                                                    [CANCELAMENTO] 20/07/2026 13:09 - VANESSA FERREIRA: para ajuste na descri&#xE7;&#xE3;o do objeto
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <div class="data-info text-success" title="Data de abertura">
+                                                        <i class='bx bx-calendar-check'></i> 
+                                                        <span>20/07/26 14:00</span>
+                                                    </div>
+                                                    <div class="data-info text-danger" title="Data de encerramento">
+                                                        <i class='bx bx-calendar-x'></i> 
+                                                        <span>24/07/26 16:00</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Mensagem Sem Resultados (Busca) -->
+                    <div id="noResultsMessage" class="text-center py-5 d-none">
+                        <i class='bx bx-search fs-1 mb-3 text-muted opacity-25'></i>
+                        <p class="text-muted">Nenhuma cotação encontrada para sua busca.</p>
+                    </div>
+
+                    <div class="card-footer bg-white border-top-0 d-flex justify-content-end py-3" id="paginationContainer">
+                        <!-- Pagination renderizada via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+
+</main>
+
+<footer class="landing-footer bg-body">
+    <div class="footer-bottom py-3">
+        <div class="container d-flex flex-wrap justify-content-between flex-md-row flex-column text-center text-md-start">
+            <div class="mb-2 mb-md-0">
+                <span class="footer-link fw-medium">Desenvolvido pela Gerência de Tecnologia da Informação - GTI</span>
+            </div>
+            <div>
+                <a href='https://www.facebook.com/SistemaFIEB' class="footer-link me-3" target="_blank"><img src="/img/front-pages/icons/facebook-light.gvugp45fw1.png" alt="facebook icon" /></a>
+                <a href='https://x.com/SistemaFIEB' class="footer-link me-3" target="_blank"><img src="/img/front-pages/icons/twitter-light.u7xc358wy5.png" alt="twitter icon" /></a>
+                <a href='https://www.instagram.com/sistema_fieb' class="footer-link" target="_blank"><img src="/img/front-pages/icons/instagram-light.e1gl0yzqny.png" alt="google icon" /></a>
+            </div>
+        </div>
+    </div>
+</footer>
+
+
+
+
+    </div>
+
+    
+
+  <script src="/vendor/libs/popper/popper.dist.a3xpllqw1c.js"></script>
+  <script src="/vendor/js/bootstrap.dist.ezevh542ic.js"></script>
+  <script src="/js/site.dist.hhpphxizj3.js"></script>
+
+
+
+    
+    
+
+
+    <script src="/js/front-main.dist.j9h19bvt5j.js"></script>
+    <script src="/vendor/libs/toastr/toastr.dist.qs591sbj71.js"></script>
+    <script src="/js/ui-toasts.dist.pvvbgn78cv.js"></script>
+    <script src="/vendor/libs/sweetalert2/sweetalert2.dist.rgianaohci.js"></script>
+    <script src="/vendor/libs/block-ui/block-ui.dist.9j1xlmz0uy.js"></script>
+
+    <script type="text/javascript">
+        // Global BlockUI configuration
+        window.bloquearTela = function(mensagem) {
+            $.blockUI({
+                message: '<div class="d-flex justify-content-center align-items-center"><div class="spinner-border text-primary" role="status"></div><span class="ms-2 text-white">' + (mensagem || 'Processando...') + '</span></div>',
+                css: {
+                    backgroundColor: 'transparent',
+                    border: '0',
+                    zIndex: 9999
+                },
+                overlayCSS: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                    opacity: 1,
+                    backdropFilter: 'blur(3px)',
+                    cursor: 'wait'
+                }
+            });
+        };
+
+        window.desbloquearTela = function() {
+            $.unblockUI();
+        };
+
+        (function () {
+            function tratarAcessoNegado(status, mensagemDoServidor) {
+                if (status !== 401 && status !== 403) return false;
+
+                try { $.unblockUI(); } catch (e) { }
+
+                try {
+                    document.querySelectorAll('.modal.show, .modal.fade.show').forEach(function (m) {
+                        try {
+                            var inst = bootstrap.Modal.getOrCreateInstance(m);
+                            inst.hide();
+                        } catch (e) { }
+                        m.classList.remove('show');
+                        m.style.display = 'none';
+                        m.setAttribute('aria-hidden', 'true');
+                    });
+                    document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+                    document.body.classList.remove('modal-open');
+                    document.body.style.removeProperty('overflow');
+                    document.body.style.removeProperty('padding-right');
+                } catch (e) { }
+
+                var mensagem = mensagemDoServidor
+                    || (status === 401
+                        ? 'Sua sessão expirou. Faça login novamente.'
+                        : 'Você não possui permissão para executar esta ação.');
+
+                if (window.toastr) {
+                    toastr.error(mensagem);
+                } else {
+                    alert(mensagem);
+                }
+
+                if (status === 401) {
+                    setTimeout(function () { window.location.href = '/colaborador/autenticacao/login'; }, 1500);
+                }
+                return true;
+            }
+
+            if (window.jQuery) {
+                $(document).ajaxError(function (_event, jqXHR) {
+                    var msg = null;
+                    try {
+                        var body = jqXHR.responseJSON || JSON.parse(jqXHR.responseText || '{}');
+                        msg = body && (body.mensagem || body.message);
+                    } catch (e) { }
+                    tratarAcessoNegado(jqXHR.status, msg);
+                });
+            }
+
+            if (window.fetch) {
+                var fetchOriginal = window.fetch.bind(window);
+                window.fetch = function (input, init) {
+                    init = init || {};
+                    var headers = new Headers(init.headers || (input && input.headers) || {});
+                    if (!headers.has('X-Requested-With')) {
+                        headers.set('X-Requested-With', 'XMLHttpRequest');
+                    }
+                    init.headers = headers;
+                    return fetchOriginal(input, init).then(function (response) {
+                        if (response.status === 401 || response.status === 403) {
+                            response.clone().json().then(function (body) {
+                                tratarAcessoNegado(response.status, body && (body.mensagem || body.message));
+                            }).catch(function () {
+                                tratarAcessoNegado(response.status, null);
+                            });
+                        }
+                        return response;
+                    });
+                };
+            }
+        })();
+    </script>
+
+    
+    
+    <script src="/js/pages/cotacoes-index.nbstkremni.js"></script>
+
+
+
+    <script type="text/javascript">
+        window.addEventListener('load', function () {
+            $('[data-toggle="tooltip"]').tooltip();
+            toastr.options = {
+                closeButton: false,
+                progressBar: true,
+                positionClass: "toast-top-right",
+                timeOut: 5000
+            };
+
+            const successMessage = null;
+            const errorMessage = null;
+            if (successMessage) {
+                toastr.success(successMessage);
+            }
+            if (errorMessage) {
+                toastr.error(errorMessage);
+            }
+        });
+    </script>
+
+
+    
+
+</body>
+
+
+</html>

@@ -1,0 +1,175 @@
+@page
+@using ComprasMonitor.Domain.Connectors
+@model ComprasMonitor.Web.Pages.Conectores.KeywordsModel
+@{
+    ViewData["Title"] = "Palavras-chave dos conectores";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Conectores</h1>
+        <p class="page-subtitle">
+            Palavras-chave que orientam a descoberta e a classificação de oportunidades. Uma linha
+            sem conector selecionado é <strong>global</strong> (vale para todos, salvo override
+            específico do conector).
+        </p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Index">Conectores</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="Keywords">Palavras-chave</a></li>
+</ul>
+
+<div class="cm-card mb-4">
+    <h2 class="h6 mb-3">Nova palavra-chave</h2>
+    <form method="post" asp-page-handler="Adicionar">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label asp-for="Input.Keyword" class="form-label"></label>
+                <input asp-for="Input.Keyword" class="form-control" placeholder="Access Point" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.ConnectorId" class="form-label"></label>
+                <select asp-for="Input.ConnectorId" class="form-select">
+                    <option value="">Global (todos os conectores)</option>
+                    <option value="@ConnectorIds.FiemgMural">FIEMG - Mural</option>
+                    <option value="@ConnectorIds.FiebProcessos">FIEB - Processos</option>
+                    <option value="@ConnectorIds.FiebCotacoes">FIEB - Cotações</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="Input.KeywordType" class="form-label"></label>
+                <select asp-for="Input.KeywordType" class="form-select">
+                    @foreach (var value in Enum.GetValues<ComprasMonitor.Domain.Entities.KeywordType>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="Input.MatchType" class="form-label"></label>
+                <select asp-for="Input.MatchType" class="form-select">
+                    @foreach (var value in Enum.GetValues<ComprasMonitor.Domain.Entities.KeywordMatchType>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="Input.Weight" class="form-label"></label>
+                <input asp-for="Input.Weight" type="number" min="0" max="100" class="form-control" />
+            </div>
+        </div>
+        <div class="row g-3 mt-1">
+            <div class="col-md-8">
+                <label asp-for="Input.Aliases" class="form-label"></label>
+                <textarea asp-for="Input.Aliases" class="form-control" rows="2" placeholder="access points, ponto de acesso, pontos de acesso"></textarea>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label d-block">Escopo de busca</label>
+                <div class="form-check form-check-inline">
+                    <input asp-for="Input.ScopeObject" class="form-check-input" />
+                    <label asp-for="Input.ScopeObject" class="form-check-label"></label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input asp-for="Input.ScopeDescription" class="form-check-input" />
+                    <label asp-for="Input.ScopeDescription" class="form-check-label"></label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input asp-for="Input.ScopeItems" class="form-check-input" />
+                    <label asp-for="Input.ScopeItems" class="form-check-label"></label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input asp-for="Input.ScopeDocuments" class="form-check-input" />
+                    <label asp-for="Input.ScopeDocuments" class="form-check-label"></label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input asp-for="Input.SearchRemote" class="form-check-input" />
+                    <label asp-for="Input.SearchRemote" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar</button>
+    </form>
+</div>
+
+<div class="cm-card mb-4">
+    <h2 class="h6 mb-3">Copiar configuração entre conectores</h2>
+    <form method="post" asp-page-handler="Copiar" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">De</label>
+            <select name="origemConnectorId" class="form-select">
+                <option value="">Global</option>
+                <option value="@ConnectorIds.FiemgMural">FIEMG - Mural</option>
+                <option value="@ConnectorIds.FiebProcessos">FIEB - Processos</option>
+                <option value="@ConnectorIds.FiebCotacoes">FIEB - Cotações</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Para</label>
+            <select name="destinoConnectorId" class="form-select">
+                <option value="@ConnectorIds.FiemgMural">FIEMG - Mural</option>
+                <option value="@ConnectorIds.FiebProcessos">FIEB - Processos</option>
+                <option value="@ConnectorIds.FiebCotacoes">FIEB - Cotações</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-outline-secondary">Copiar</button>
+        </div>
+    </form>
+</div>
+
+<div class="cm-card p-0">
+    <div class="table-responsive">
+        <table class="table cm-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Palavra</th>
+                    <th>Conector</th>
+                    <th>Tipo</th>
+                    <th>Busca</th>
+                    <th>Peso</th>
+                    <th>Aliases</th>
+                    <th>Ativa</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var keyword in Model.Keywords)
+                {
+                    <tr class="@(keyword.Active ? "" : "text-muted")">
+                        <td>@keyword.Keyword</td>
+                        <td>@(keyword.ConnectorId ?? "Global")</td>
+                        <td>@keyword.KeywordType</td>
+                        <td>@keyword.MatchType</td>
+                        <td>@keyword.Weight</td>
+                        <td class="small text-muted">@string.Join(", ", keyword.Aliases.Select(a => a.Alias))</td>
+                        <td>
+                            <form method="post" asp-page-handler="Alternar" asp-route-id="@keyword.Id">
+                                @if (keyword.Active)
+                                {
+                                    <button type="submit" class="cm-status status-success border-0">Ativa</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="cm-status status-encerrado border-0">Inativa</button>
+                                }
+                            </form>
+                        </td>
+                        <td class="text-end">
+                            <form method="post" asp-page-handler="Excluir" asp-route-id="@keyword.Id" onsubmit="return confirm('Excluir esta palavra-chave?')">
+                                <button type="submit" class="btn btn-sm btn-danger-soft">Excluir</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

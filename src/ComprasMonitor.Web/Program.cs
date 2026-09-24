@@ -17,6 +17,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Oportunidades");
     options.Conventions.AuthorizeFolder("/Empresa");
     options.Conventions.AuthorizeFolder("/Usuarios");
+    options.Conventions.AuthorizeFolder("/Conectores");
 });
 
 builder.Services.AddHttpContextAccessor();
@@ -39,6 +40,15 @@ builder.Services.AddScoped(_ =>
 // ComprasApiSyncBackgroundService. Propostas em disputa e mensagens continuam exclusivas
 // da extensão de navegador.
 builder.Services.AddHostedService<ComprasApiSyncBackgroundService>();
+
+// Conectores de oportunidades FIEMG/FIEB (HTTP direto contra API/HTML públicos, sem
+// autenticação nem browser — ver docs de investigação nos respectivos conectores).
+builder.Services.AddHttpClient<ComprasMonitor.Collector.Opportunities.Fiemg.FiemgConnector>(http => http.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHttpClient<ComprasMonitor.Collector.Opportunities.Fieb.FiebProcessosConnector>(http => http.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHttpClient<ComprasMonitor.Collector.Opportunities.Fieb.FiebCotacoesConnector>(http => http.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.KeywordService>();
+builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.OpportunitySyncService>();
+builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

@@ -18,15 +18,16 @@ public sealed class TestDbContextFactory : IDisposable
     public Guid CompanyId { get; }
     public ComprasMonitorDbContext Db { get; }
 
-    public TestDbContextFactory(Guid companyId)
+    public TestDbContextFactory(Guid companyId, Action<string>? logTo = null)
     {
         CompanyId = companyId;
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
 
-        var options = new DbContextOptionsBuilder<ComprasMonitorDbContext>()
-            .UseSqlite(_connection)
-            .Options;
+        var builder = new DbContextOptionsBuilder<ComprasMonitorDbContext>().UseSqlite(_connection);
+        if (logTo is not null)
+            builder = builder.LogTo(logTo, Microsoft.Extensions.Logging.LogLevel.Information).EnableSensitiveDataLogging();
+        var options = builder.Options;
 
         Db = new ComprasMonitorDbContext(options, new FixedCurrentCompanyAccessor(companyId));
         Db.Database.EnsureCreated();

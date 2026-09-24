@@ -427,6 +427,182 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("CompanyNotificationSettings");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorKeyword", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ClassifyLocal")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ConnectorId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Keyword")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("KeywordType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MatchType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NormalizedKeyword")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("ScopeDescription")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ScopeDocuments")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ScopeItems")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ScopeObject")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ScopeTitle")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("SearchRemote")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectorId", "Active");
+
+                    b.ToTable("ConnectorKeywords");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorKeywordAlias", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Alias")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ConnectorKeywordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NormalizedAlias")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectorKeywordId");
+
+                    b.ToTable("ConnectorKeywordAliases");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorRunLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConnectorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("DocumentsFound")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("HttpRequests")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordsFailed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordsNew")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordsScanned")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordsUnchanged")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordsUpdated")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Retries")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectorId", "StartedAt");
+
+                    b.ToTable("ConnectorRunLogs");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorSetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConnectorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("IntervalMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectorId")
+                        .IsUnique();
+
+                    b.ToTable("ConnectorSettings");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.DiagnosticCapture", b =>
                 {
                     b.Property<Guid>("Id")
@@ -763,6 +939,266 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("NotificationChannels");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.Opportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BuyerEntity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BuyerUnit")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Connector")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContentHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("DetailFetched")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("DetailUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscoveryKeyword")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscoveryMethod")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Modality")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Object")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Portal")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProcessNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProcessType")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ProposalEndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ProposalStartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RawHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RelevanceLevel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("RelevanceScore")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("SessionAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelevanceLevel", "LastSeenAt");
+
+                    b.HasIndex("Portal", "SourceType", "ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("Opportunities");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityChangeEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DetectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Field")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId", "DetectedAt");
+
+                    b.ToTable("OpportunityChangeEvents");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DocumentType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DownloadStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FileHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId", "Url")
+                        .IsUnique();
+
+                    b.ToTable("OpportunityDocuments");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("OpportunityItems");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityKeywordHit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ConnectorKeywordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Keyword")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NormalizedKeyword")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceReference")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceSection")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectorKeywordId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.ToTable("OpportunityKeywordHits");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Participant", b =>
@@ -1455,6 +1891,17 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorKeywordAlias", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.ConnectorKeyword", "ConnectorKeyword")
+                        .WithMany("Aliases")
+                        .HasForeignKey("ConnectorKeywordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ConnectorKeyword");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.DiagnosticCapture", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
@@ -1508,6 +1955,57 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityChangeEvent", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany("ChangeEvents")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDocument", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany("Documents")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityItem", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany("Items")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityKeywordHit", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.ConnectorKeyword", "ConnectorKeyword")
+                        .WithMany()
+                        .HasForeignKey("ConnectorKeywordId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany("KeywordHits")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ConnectorKeyword");
+
+                    b.Navigation("Opportunity");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Participant", b =>
@@ -1650,6 +2148,22 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Processes");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorKeyword", b =>
+                {
+                    b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.Opportunity", b =>
+                {
+                    b.Navigation("ChangeEvents");
+
+                    b.Navigation("Documents");
+
+                    b.Navigation("Items");
+
+                    b.Navigation("KeywordHits");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Participant", b =>

@@ -18,6 +18,10 @@
     <i class="bi bi-search" aria-hidden="true"></i>
     <span>Oportunidades PNCP</span>
 </a>
+<a class="cm-nav-link @(IsActive("/Conectores") ? "active" : "")" asp-page="/Conectores/Index">
+    <i class="bi bi-hdd-network" aria-hidden="true"></i>
+    <span>Conectores</span>
+</a>
 <a class="cm-nav-link @(IsActive("/Empresa") ? "active" : "")" asp-page="/Empresa/Configuracoes">
     <i class="bi bi-building" aria-hidden="true"></i>
     <span>Empresa</span>

@@ -44,6 +44,19 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
 
+    // Conectores multiportal (FIEMG/FIEB e futuros) — globais, sem CompanyId: são dado público
+    // do portal, igual para todas as empresas (ver docs/ARQUITETURA_CONECTORES.md e o plano de
+    // implementação dos conectores FIEMG/FIEB).
+    public DbSet<Opportunity> Opportunities => Set<Opportunity>();
+    public DbSet<OpportunityItem> OpportunityItems => Set<OpportunityItem>();
+    public DbSet<OpportunityDocument> OpportunityDocuments => Set<OpportunityDocument>();
+    public DbSet<OpportunityKeywordHit> OpportunityKeywordHits => Set<OpportunityKeywordHit>();
+    public DbSet<OpportunityChangeEvent> OpportunityChangeEvents => Set<OpportunityChangeEvent>();
+    public DbSet<ConnectorKeyword> ConnectorKeywords => Set<ConnectorKeyword>();
+    public DbSet<ConnectorKeywordAlias> ConnectorKeywordAliases => Set<ConnectorKeywordAlias>();
+    public DbSet<ConnectorRunLog> ConnectorRunLogs => Set<ConnectorRunLog>();
+    public DbSet<ConnectorSetting> ConnectorSettings => Set<ConnectorSetting>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Company>(b =>
@@ -254,6 +267,68 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.TipoCanal).HasConversion<string>();
             b.Property(x => x.Status).HasConversion<string>();
             b.HasQueryFilter(x => x.Alert!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Opportunity>(b =>
+        {
+            b.HasIndex(x => new { x.Portal, x.SourceType, x.ExternalId }).IsUnique();
+            b.HasIndex(x => new { x.RelevanceLevel, x.LastSeenAt });
+            b.Property(x => x.SourceType).HasConversion<string>();
+            b.Property(x => x.RelevanceLevel).HasConversion<string>();
+            // Sem HasQueryFilter: entidade global, não pertence a uma empresa (ver DbSet acima).
+        });
+
+        modelBuilder.Entity<OpportunityItem>(b =>
+        {
+            b.HasIndex(x => new { x.OpportunityId, x.Number }).IsUnique();
+            b.HasOne(x => x.Opportunity).WithMany(x => x.Items).HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<OpportunityDocument>(b =>
+        {
+            b.HasIndex(x => new { x.OpportunityId, x.Url }).IsUnique();
+            b.HasOne(x => x.Opportunity).WithMany(x => x.Documents).HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.DownloadStatus).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<OpportunityKeywordHit>(b =>
+        {
+            b.HasIndex(x => x.OpportunityId);
+            b.HasOne(x => x.Opportunity).WithMany(x => x.KeywordHits).HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.ConnectorKeyword).WithMany().HasForeignKey(x => x.ConnectorKeywordId).OnDelete(DeleteBehavior.SetNull);
+            b.Property(x => x.SourceSection).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<OpportunityChangeEvent>(b =>
+        {
+            b.HasIndex(x => new { x.OpportunityId, x.DetectedAt });
+            b.HasOne(x => x.Opportunity).WithMany(x => x.ChangeEvents).HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.EventType).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<ConnectorKeyword>(b =>
+        {
+            b.HasIndex(x => new { x.ConnectorId, x.Active });
+            b.Property(x => x.KeywordType).HasConversion<string>();
+            b.Property(x => x.MatchType).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<ConnectorKeywordAlias>(b =>
+        {
+            b.HasIndex(x => x.ConnectorKeywordId);
+            b.HasOne(x => x.ConnectorKeyword).WithMany(x => x.Aliases).HasForeignKey(x => x.ConnectorKeywordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ConnectorRunLog>(b =>
+        {
+            b.HasIndex(x => new { x.ConnectorId, x.StartedAt });
+            b.Property(x => x.Status).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<ConnectorSetting>(b =>
+        {
+            b.HasIndex(x => x.ConnectorId).IsUnique();
         });
     }
 }
