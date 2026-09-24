@@ -1,0 +1,112 @@
+@page
+@using ComprasMonitor.Domain.Entities
+@model ComprasMonitor.Web.Pages.Conectores.OportunidadesModel
+@{
+    ViewData["Title"] = "Oportunidades apuradas";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Conectores</h1>
+        <p class="page-subtitle">
+            Tudo que os conectores FIEMG/FIEB descobriram, já com score de relevância. Termos
+            genéricos sem item produtivo aparecem com aviso de análise complementar.
+        </p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Index">Conectores</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="Oportunidades">Oportunidades</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Keywords">Palavras-chave</a></li>
+</ul>
+
+<form method="get" class="cm-card mb-4 row g-3 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label">Portal</label>
+        <select name="portal" class="form-select" asp-for="Portal">
+            <option value="">Todos</option>
+            <option value="fiemg">FIEMG</option>
+            <option value="fieb">FIEB</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Fonte</label>
+        <select name="sourceType" class="form-select" asp-for="SourceType">
+            <option value="">Todas</option>
+            @foreach (var value in Enum.GetValues<OpportunitySourceType>())
+            {
+                <option value="@value">@value</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Score mínimo</label>
+        <input type="number" name="minScore" class="form-control" min="0" max="100" asp-for="MinScore" />
+    </div>
+    <div class="col-md-3">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+    </div>
+</form>
+
+<p class="text-muted">@Model.Total oportunidade(s) encontrada(s) — mostrando até 100, ordenadas por relevância.</p>
+
+@foreach (var opp in Model.Oportunidades)
+{
+    var levelClass = opp.RelevanceLevel switch
+    {
+        RelevanceLevel.MuitoAlta => "status-success",
+        RelevanceLevel.Alta => "status-success",
+        RelevanceLevel.Analisar => "status-analisar",
+        _ => "status-encerrado"
+    };
+
+    <div class="cm-card mb-3">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+                <span class="badge bg-secondary text-uppercase">@opp.Portal</span>
+                <span class="badge bg-light text-dark">@opp.SourceType</span>
+                <strong class="ms-2">@(opp.ProcessNumber ?? opp.ExternalId)</strong>
+                @if (opp.Status is not null)
+                {
+                    <span class="text-muted ms-2">@opp.Status</span>
+                }
+            </div>
+            <div class="text-end">
+                <span class="cm-status @levelClass">@opp.RelevanceLevel — @opp.RelevanceScore%</span>
+            </div>
+        </div>
+        <p class="mt-2 mb-1">@opp.Object</p>
+        @if (opp.KeywordHits.Count > 0)
+        {
+            <div class="small text-muted">
+                Encontrado:
+                @string.Join(" · ", opp.KeywordHits.Select(h => $"{h.Keyword} ({h.SourceSection})").Distinct())
+            </div>
+        }
+        else if (opp.RelevanceScore == 0)
+        {
+            <div class="small text-muted">Nenhuma palavra-chave configurada bateu nesta oportunidade.</div>
+        }
+        <div class="small text-muted mt-1">
+            Visto pela última vez em @opp.LastSeenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            @if (opp.DetailUrl is not null)
+            {
+                <text> · </text><a href="@opp.DetailUrl" target="_blank" rel="noopener">Abrir no portal</a>
+            }
+            else if (opp.SourceUrl is not null)
+            {
+                <text> · </text><a href="@opp.SourceUrl" target="_blank" rel="noopener">Abrir no portal</a>
+            }
+        </div>
+    </div>
+}
+
+@if (Model.Oportunidades.Count == 0)
+{
+    <div class="cm-card">
+        <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+            Icon: "search",
+            Title: "Nenhuma oportunidade encontrada com esse filtro"))" />
+    </div>
+}
