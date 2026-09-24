@@ -86,7 +86,7 @@
     else
     {
         <div class="table-responsive"><table class="table cm-table table-sm mb-0">
-            <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Homologado</th><th class="text-end">Propostas</th><th>Vencedor / 1º</th><th class="text-end">Valor final</th><th class="text-end">Desconto</th><th class="text-end">Sua posição</th></tr></thead>
+            <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Homologado</th><th class="text-end">Propostas</th><th>Vencedor / 1º</th><th class="text-end">Valor final</th><th class="text-end">Desconto</th><th class="text-end">Sua posição</th><th class="text-end">Sua dif. p/ vencedor</th></tr></thead>
             <tbody>
                 @foreach (var i in r.Itens)
                 {
@@ -103,6 +103,7 @@
                         <td class="text-end text-nowrap">@RelatorioModel.Moeda(venc?.Proposta.ValorFinalTotal)</td>
                         <td class="text-end">@RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal))</td>
                         <td class="text-end">@(i.SuaEmpresa is { } s ? (s.Proposta.Classificacao is { } c ? $"{c}º" : s.Situacao) : "—")</td>
+                        <td class="text-end">@(i.SuaEmpresa is { } sua ? RelatorioModel.Diferenca(i.DiferencaParaReferencia(sua)) : "—")</td>
                     </tr>
                 }
             </tbody>
@@ -179,14 +180,14 @@
 @* 5. Ranking por item *@
 <section class="cm-card mb-4 rel-secao rel-quebra">
     <h2 class="cm-card-title mb-1">5. Posição de cada licitante por item / lote</h2>
-    <p class="cm-meta">Ordenado pela classificação do portal; desclassificadas por último. Redução = valor final frente ao inicial ofertado.</p>
+    <p class="cm-meta">Ordenado pela classificação do portal; desclassificadas por último. <strong>Dif. p/ homologada</strong> = quanto o valor final ficou acima da proposta homologada (que é 0%); em item ainda não homologado, a referência é o 1º colocado. <strong>Redução</strong> = valor final frente ao inicial ofertado.</p>
     @foreach (var i in r.Itens.Where(i => i.Ranking.Count > 0))
     {
         <div class="rel-item">
             <h3 class="h6 mb-1">@RelatorioModel.ItemRotulo(i.Item) — @i.Item.Descricao</h3>
             <p class="cm-meta mb-2">Estimado: @RelatorioModel.Moeda(i.Item.ValorEstimadoTotal ?? i.Item.ValorEstimado) · Qtd.: @(i.Item.QuantidadeSolicitada?.ToString() ?? "—") @i.Item.UnidadeFornecimento · Homologado: @(i.Item.Homologado ? "Sim" : "Não")</p>
             <div class="table-responsive"><table class="table cm-table table-sm mb-0">
-                <thead><tr><th class="text-end">Pos.</th><th>Licitante</th><th>ME/EPP</th><th>Marca / modelo</th><th class="text-end">Inicial</th><th class="text-end">Final</th><th class="text-end">Redução</th><th>Situação</th></tr></thead>
+                <thead><tr><th class="text-end">Pos.</th><th>Licitante</th><th>ME/EPP</th><th>Marca / modelo</th><th class="text-end">Inicial</th><th class="text-end">Final</th><th class="text-end">@(i.ReferenciaHomologada ? "Dif. p/ homologada" : "Dif. p/ 1º colocado")</th><th class="text-end">Redução</th><th>Situação</th></tr></thead>
                 <tbody>
                     @foreach (var pos in i.Ranking)
                     {
@@ -197,12 +198,13 @@
                             <td>@(string.Join(" / ", new[] { pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } mm ? mm : "—")</td>
                             <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.Proposta.ValorInicialTotal ?? pos.Proposta.ValorInicialInformado)</td>
                             <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.Proposta.ValorFinalTotal ?? pos.Proposta.ValorFinalInformado)</td>
+                            <td class="text-end">@RelatorioModel.Diferenca(i.DiferencaParaReferencia(pos))</td>
                             <td class="text-end">@RelatorioModel.Pct(pos.ReducaoLances)</td>
                             <td>@pos.Situacao</td>
                         </tr>
                         @if (!string.IsNullOrWhiteSpace(pos.Proposta.MotivoDesclassificacao))
                         {
-                            <tr class="@(pos.SuaEmpresa ? "rel-sua-empresa" : "")"><td></td><td colspan="7" class="small text-danger rel-texto">Motivo: @pos.Proposta.MotivoDesclassificacao</td></tr>
+                            <tr class="@(pos.SuaEmpresa ? "rel-sua-empresa" : "")"><td></td><td colspan="8" class="small text-danger rel-texto">Motivo: @pos.Proposta.MotivoDesclassificacao</td></tr>
                         }
                     }
                 </tbody>

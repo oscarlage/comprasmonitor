@@ -36,6 +36,14 @@ public class RelatorioModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor 
 
     public static string Moeda(decimal? v) => v?.ToString("C2", PtBr) ?? "—";
     public static string Pct(decimal? v) => v?.ToString("P1", PtBr) ?? "—";
+    /// <summary>Diferença com sinal: "0,0%" na referência, "+12,3%" acima dela.</summary>
+    public static string Diferenca(decimal? v) => v switch
+    {
+        null => "—",
+        0 => "0,0%",
+        > 0 => "+" + v.Value.ToString("P1", PtBr),
+        _ => v.Value.ToString("P1", PtBr),
+    };
     public static string Hora(DateTimeOffset? v) => v is { } d ? BrasiliaTime.Format(d) : "—";
 
     public static string Quando(EventoRelatorio e) =>

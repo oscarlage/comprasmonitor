@@ -86,6 +86,10 @@ public class ProcessoRelatorioTests
         Assert.Equal(2, linha.SuaEmpresa!.Proposta.Classificacao);
         Assert.Equal(0.2m, ResumoValores.Economia(1000m, linha.Vencedor.Proposta.ValorFinalTotal));
 
+        // Referência = proposta homologada (0%); as demais comparadas ao valor final dela.
+        Assert.True(linha.ReferenciaHomologada);
+        Assert.Equal([0m, 0.125m, 0.1875m], linha.Ranking.Select(p => linha.DiferencaParaReferencia(p)!.Value));
+
         var desc = Assert.Single(r.Desclassificacoes);
         Assert.Equal("Não atendeu especificação", desc.Motivo);
         Assert.True(r.Licitantes[0].SuaEmpresa); // sua empresa sempre primeiro no quadro

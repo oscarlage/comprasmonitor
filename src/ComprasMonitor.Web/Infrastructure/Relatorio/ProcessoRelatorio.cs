@@ -48,6 +48,17 @@ public sealed record ItemRelatorio(ProcessItem Item, IReadOnlyList<PosicaoRelato
 {
     public PosicaoRelatorio? Vencedor => Ranking.FirstOrDefault(p => p.Vencedora) ?? Ranking.FirstOrDefault(p => p.Proposta.Classificacao == 1);
     public PosicaoRelatorio? SuaEmpresa => Ranking.FirstOrDefault(p => p.SuaEmpresa);
+
+    /// <summary>Referência da comparação: a proposta homologada/adjudicada; sem ela, o 1º colocado.</summary>
+    public bool ReferenciaHomologada => Vencedor?.Vencedora == true;
+
+    /// <summary>Quanto o valor final de <paramref name="pos"/> ficou acima (+) ou abaixo (−) do
+    /// valor final da referência (<see cref="Vencedor"/>) — a própria referência é 0%.</summary>
+    public decimal? DiferencaParaReferencia(PosicaoRelatorio pos)
+    {
+        var referencia = Vencedor?.ValorFinal;
+        return referencia is > 0 && pos.ValorFinal is { } valor ? (valor - referencia) / referencia : null;
+    }
 }
 
 public sealed record PosicaoRelatorio(Proposal Proposta, Participant Licitante, bool SuaEmpresa)
@@ -55,6 +66,8 @@ public sealed record PosicaoRelatorio(Proposal Proposta, Participant Licitante, 
     public bool Desclassificada => SituacaoProposta.Desclassificada(Proposta);
     public bool Vencedora => SituacaoProposta.Vencedora(Proposta, Proposta.ProcessItem);
     public string Situacao => SituacaoProposta.Rotulo(Proposta, Proposta.ProcessItem);
+    /// <summary>Valor final da proposta: total após lances; sem ele, o informado no portal.</summary>
+    public decimal? ValorFinal => Proposta.ValorFinalTotal ?? Proposta.ValorFinalInformado;
 
     /// <summary>Redução do valor final em relação ao inicial ofertado (lances).</summary>
     public decimal? ReducaoLances => ResumoValores.Economia(Proposta.ValorInicialTotal, Proposta.ValorFinalTotal);

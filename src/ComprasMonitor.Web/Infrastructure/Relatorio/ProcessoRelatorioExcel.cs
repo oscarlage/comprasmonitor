@@ -10,6 +10,7 @@ public static class ProcessoRelatorioExcel
 {
     private const string FormatoMoeda = "\"R$\" #,##0.00";
     private const string FormatoPct = "0.0%";
+    private const string FormatoPctSinal = "+0.0%;-0.0%;0.0%";
     private const string FormatoData = "dd/mm/yyyy hh:mm";
 
     public static string ItemRotulo(ProcessItem i) => i.Tipo switch
@@ -70,8 +71,8 @@ public static class ProcessoRelatorioExcel
         resumo.Column(2).Width = 90;
         resumo.Column(2).Style.Alignment.WrapText = true;
 
-        Aba(wb, "Itens", ["Item", "Descrição", "Qtd.", "Unidade", "Estimado unit.", "Estimado total", "Sigiloso", "Fase", "Homologado", "Propostas", "Vencedor / 1º", "Valor final", "Desconto s/ estimado", "Sua posição"],
-            [null, null, null, null, FormatoMoeda, FormatoMoeda, null, null, null, null, null, FormatoMoeda, FormatoPct, null],
+        Aba(wb, "Itens", ["Item", "Descrição", "Qtd.", "Unidade", "Estimado unit.", "Estimado total", "Sigiloso", "Fase", "Homologado", "Propostas", "Vencedor / 1º", "Valor final", "Desconto s/ estimado", "Sua posição", "Sua dif. p/ vencedor"],
+            [null, null, null, null, FormatoMoeda, FormatoMoeda, null, null, null, null, null, FormatoMoeda, FormatoPct, null, FormatoPctSinal],
             r.Itens.Select(i =>
             {
                 var venc = i.Vencedor;
@@ -82,17 +83,18 @@ public static class ProcessoRelatorioExcel
                     i.Item.ValorEstimadoUnitario, estimado, SimNao(i.Item.PossuiOrcamentoSigiloso), i.Item.Fase, SimNao(i.Item.Homologado),
                     i.Ranking.Count, venc?.Licitante.Nome, venc?.Proposta.ValorFinalTotal,
                     ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal), i.SuaEmpresa?.Proposta.Classificacao,
+                    i.SuaEmpresa is { } sua ? i.DiferencaParaReferencia(sua) : null,
                 };
             }));
 
-        Aba(wb, "Ranking por item", ["Item", "Posição", "Licitante", "CNPJ/CPF", "UF", "ME/EPP", "Marca", "Modelo", "Qtd. ofertada", "Inicial unit.", "Inicial total", "Final unit.", "Final total", "Redução nos lances", "Situação", "Motivo da desclassificação", "Anexos (código)", "Diligência (código)", "Sua empresa"],
-            [null, null, null, null, null, null, null, null, null, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoPct, null, null, null, null, null],
+        Aba(wb, "Ranking por item", ["Item", "Posição", "Licitante", "CNPJ/CPF", "UF", "ME/EPP", "Marca", "Modelo", "Qtd. ofertada", "Inicial unit.", "Inicial total", "Final unit.", "Final total", "Dif. p/ homologada (ou 1º)", "Redução nos lances", "Situação", "Motivo da desclassificação", "Anexos (código)", "Diligência (código)", "Sua empresa"],
+            [null, null, null, null, null, null, null, null, null, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoPctSinal, FormatoPct, null, null, null, null, null],
             r.Itens.SelectMany(i => i.Ranking.Select(pos => new object?[]
             {
                 ItemRotulo(i.Item), pos.Proposta.Classificacao, pos.Licitante.Nome, pos.Licitante.Identificacao, pos.Licitante.Uf,
                 SimNao(pos.Proposta.DeclaracaoMeEpp), pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao, pos.Proposta.QuantidadeOfertada,
                 pos.Proposta.ValorInicialUnitario, pos.Proposta.ValorInicialTotal, pos.Proposta.ValorFinalUnitario, pos.Proposta.ValorFinalTotal,
-                pos.ReducaoLances, pos.Situacao, pos.Proposta.MotivoDesclassificacao,
+                i.DiferencaParaReferencia(pos), pos.ReducaoLances, pos.Situacao, pos.Proposta.MotivoDesclassificacao,
                 pos.Proposta.SituacaoUltimaSolicitacaoAnexos, pos.Proposta.SituacaoUltimaDiligencia, pos.SuaEmpresa ? "Sim" : "",
             })));
 
