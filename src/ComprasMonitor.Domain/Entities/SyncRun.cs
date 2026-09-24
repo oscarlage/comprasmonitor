@@ -7,6 +7,15 @@ public enum SyncRunStatus
     Failed
 }
 
+/// <summary>De onde veio a sincronização. String livre (cresce sem migration); nulo nos
+/// registros anteriores a 24/09/2026, todos do coletor Playwright.</summary>
+public static class SyncRunOrigens
+{
+    public const string Coletor = "COLETOR";
+    public const string ApiOficial = "API_OFICIAL";
+    public const string Extensao = "EXTENSAO";
+}
+
 public sealed class SyncRun
 {
     public Guid Id { get; set; }
@@ -23,4 +32,6 @@ public sealed class SyncRun
     public int MessagesNew { get; set; }
     public int InformativosNew { get; set; }
     public string? ErrorMessage { get; set; }
+    /// <summary>Ver <see cref="SyncRunOrigens"/>.</summary>
+    public string? Origem { get; set; }
 }

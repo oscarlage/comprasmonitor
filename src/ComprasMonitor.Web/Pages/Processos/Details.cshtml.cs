@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Web.Pages.Processos;
 
-public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService syncService) : PageModel
+public class DetailsModel(
+    ComprasMonitorDbContext db, ComprasGovSyncService syncService, ComprasApiSyncService apiSync,
+    ILogger<DetailsModel> logger) : PageModel
 {
     public Process Processo { get; set; } = null!;
     public IList<SyncRun> SyncRuns { get; set; } = [];
@@ -20,9 +22,19 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
     [BindProperty(SupportsGet = true)] public int MensagensPagina { get; set; } = 1;
     public IList<ProcessItem> ItensOrdenados { get; set; } = [];
     public ProcessItem? ItemSelecionado { get; set; }
+    /// <summary>Item pedido explicitamente na URL (?ItemId=) — só ele abre; sem isso, tudo recolhido.</summary>
+    public Guid? ItemExpandido { get; set; }
     public IList<Proposal> Propostas { get; set; } = [];
     public IList<Message> Mensagens { get; set; } = [];
     public IList<ItemOficial> ItensOficiais { get; set; } = [];
+    /// <summary>Última consulta à API oficial (qualquer resultado), para explicar lista vazia.</summary>
+    public SyncRun? UltimaConsultaOficial { get; set; }
+    public static string OrigemLabel(string? origem) => origem switch
+    {
+        SyncRunOrigens.ApiOficial => "API oficial",
+        SyncRunOrigens.Extensao => "Extensão",
+        _ => "Coletor automático",
+    };
     public IList<Informativo> Informativos { get; set; } = [];
     public IList<AgendaEvento> EventosAgenda { get; set; } = [];
     public Dictionary<Guid, int> PropostasPorItem { get; set; } = [];
@@ -45,15 +57,16 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
             .AsNoTracking().AsSplitQuery()
             .Include(p => p.Items)
             .Include(p => p.Participants)
+            .Include(p => p.Sources)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (processo is null)
             return NotFound();
 
         Processo = processo;
-        var roots = processo.Items.Where(i => i.ParentItemId is null).OrderBy(i => i.Tipo == "G" ? 0 : 1).ThenBy(i => Math.Abs(i.Numero));
-        ItensOrdenados = roots.SelectMany(i => new[] { i }.Concat(processo.Items.Where(c => c.ParentItemId == i.Id).OrderBy(c => c.Numero))).ToList();
+        ItensOrdenados = ComprasMonitor.Web.Infrastructure.OrdemItens.Ordenar(processo.Items).ToList();
         if (ItemId.HasValue && !processo.Items.Any(i => i.Id == ItemId)) return NotFound();
+        ItemExpandido = ItemId;
         ItemSelecionado = ItensOrdenados.FirstOrDefault(i => i.Id == ItemId) ?? ItensOrdenados.FirstOrDefault();
         ItemId = ItemSelecionado?.Id;
         var allProposals = await db.Proposals.AsNoTracking().Where(p => p.ProcessId == id)
@@ -75,8 +88,11 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
         SyncRuns = await db.SyncRuns
             .Where(s => s.ProcessId == id)
             .OrderByDescending(s => s.StartedAt)
-            .Take(10)
+            .Take(15)
             .ToListAsync();
+        UltimaConsultaOficial = await db.SyncRuns.AsNoTracking()
+            .Where(s => s.ProcessId == id && s.Origem == SyncRunOrigens.ApiOficial)
+            .OrderByDescending(s => s.StartedAt).FirstOrDefaultAsync();
         ItensOficiais = await db.ItensOficiais.AsNoTracking().Where(i => i.ProcessId == id)
             .OrderBy(i => i.NumeroGrupo).ThenBy(i => i.NumeroItemCompra).ToListAsync();
         Informativos = await db.Informativos.AsNoTracking().Where(i => i.ProcessId == id)
@@ -90,6 +106,11 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
         {
             StatusMessage = error;
             StatusIsError = true;
+        }
+        if (TempData["OficialStatus"] is string oficialStatus)
+        {
+            StatusMessage = oficialStatus;
+            StatusIsError = TempData["OficialErro"] is true;
         }
         if (TempData["ResponsavelError"] is string respError)
         {
@@ -188,6 +209,36 @@ public class DetailsModel(ComprasMonitorDbContext db, ComprasGovSyncService sync
         }
 
         return RedirectToPage(new { id });
+    }
+
+    /// <summary>Consulta a API oficial na hora, sem esperar o ciclo de 1h.</summary>
+    public async Task<IActionResult> OnPostAtualizarOficialAsync(Guid id)
+    {
+        var processo = await db.Processes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+        if (processo is null)
+            return NotFound();
+        if (processo.ComprasGovId is null)
+        {
+            TempData["OficialStatus"] = "Processo sem identificador Compras.gov — edite o processo e informe UASG, modalidade, número e ano.";
+            TempData["OficialErro"] = true;
+            return RedirectToPage(null, null, new { id }, "oficial");
+        }
+
+        try
+        {
+            var count = await apiSync.SyncAsync(db, id, HttpContext.RequestAborted);
+            TempData["OficialStatus"] = count is { } n
+                ? $"Dados oficiais atualizados: {n} item(ns)."
+                : ComprasApiSyncService.NaoEncontradaMensagem;
+            TempData["OficialErro"] = count is null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or DbUpdateException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(ex, "Falha ao atualizar dados oficiais do processo {ProcessId}", id);
+            TempData["OficialStatus"] = "A API oficial não respondeu agora. Tente de novo em alguns minutos — o ciclo automático também tenta a cada hora.";
+            TempData["OficialErro"] = true;
+        }
+        return RedirectToPage(null, null, new { id }, "oficial");
     }
 
     public sealed class AtribuirInput

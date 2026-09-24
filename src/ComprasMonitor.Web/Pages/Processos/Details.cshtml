@@ -25,6 +25,10 @@
             {
                 <partial name="_PortalBadge" model="@badge" />
             }
+            @foreach (var fonte in Model.Processo.Sources.Where(f => f.Portal is not ComprasMonitor.Domain.Connectors.PortalIds.ComprasGov and not ComprasMonitor.Domain.Connectors.PortalIds.Pncp))
+            {
+                <partial name="_PortalBadge" model="@(new ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel(fonte.Portal, fonte.ExternalUrl))" />
+            }
             <partial name="_StatusBadge" model="@Model.Processo.MonitoringStatus" />
             <span class="cm-status @(Model.Processo.MonitoringEnabled ? "status-success" : "status-encerrado")">
                 <span class="cm-dot @(Model.Processo.MonitoringEnabled ? "cm-dot-on" : "cm-dot-off")"></span>
@@ -33,6 +37,9 @@
         </div>
     </div>
     <div class="page-actions">
+        <a asp-page="Relatorio" asp-route-id="@Model.Processo.Id" class="btn btn-primary">
+            <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i> Relatório
+        </a>
         <a asp-page="Edit" asp-route-id="@Model.Processo.Id" class="btn btn-secondary">
             <i class="bi bi-pencil" aria-hidden="true"></i> Editar
         </a>
@@ -246,13 +253,13 @@
     }
 </section>
 
-<section id="mensagens" class="cm-card mb-4">
-    <div class="cm-card-header">
+<details id="mensagens" class="cm-card mb-4 cm-secao" open="@(Model.MensagensPagina > 1)">
+    <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Mensagens do certame</h2>
             <p class="cm-card-subtitle">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagens mensagem(ns) coletada(s).</p>
         </div>
-    </div>
+    </summary>
     @if (Model.Mensagens.Count == 0)
     {
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
@@ -282,17 +289,17 @@
             @if (Model.MensagensPagina < Model.PaginasMensagens) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina + 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais antigas</a> }
         </nav>
     }
-</section>
+</details>
 
 @if (Model.EventosAgenda.Count > 0)
 {
-    <section class="cm-card mb-4">
-        <div class="cm-card-header">
+    <details id="agenda" class="cm-card mb-4 cm-secao">
+        <summary class="cm-card-header">
             <div>
                 <h2 class="cm-card-title">Agenda</h2>
-                <p class="cm-card-subtitle">Eventos detectados automaticamente nas mensagens do certame.</p>
+                <p class="cm-card-subtitle">Eventos detectados automaticamente nas mensagens do certame · @Model.EventosAgenda.Count evento(s).</p>
             </div>
-        </div>
+        </summary>
         @foreach (var evento in Model.EventosAgenda)
         {
             var (label, badge) = evento.Status switch
@@ -312,16 +319,16 @@
                 <span class="cm-status @badge">@label</span>
             </div>
         }
-    </section>
+    </details>
 }
 
-<section class="cm-card mb-4">
-    <div class="cm-card-header">
+<details id="informativos" class="cm-card mb-4 cm-secao">
+    <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Quadro informativo</h2>
             <p class="cm-card-subtitle">Avisos, esclarecimentos e impugnações · Mais recentes primeiro · @Model.Informativos.Count registro(s).</p>
         </div>
-    </div>
+    </summary>
     @if (Model.Informativos.Count == 0)
     {
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
@@ -355,15 +362,15 @@
             </div></article>
         }
     }
-</section>
+</details>
 
-<div class="cm-card mb-4">
-    <div class="cm-card-header">
+<details id="participantes" class="cm-card mb-4 cm-secao">
+    <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Participantes</h2>
+            <p class="cm-card-subtitle">@Model.Processo.Participants.Count participante(s).</p>
         </div>
-        <span class="cm-meta">@Model.Processo.Participants.Count</span>
-    </div>
+    </summary>
     @if (Model.Processo.Participants.Count == 0)
     {
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
@@ -394,24 +401,35 @@
             </table>
         </div>
     }
-</div>
+</details>
 
-<div class="cm-card mb-4">
-    <div class="cm-card-header">
+<details id="oficial" class="cm-card mb-4 cm-secao">
+    <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Itens e resultado oficial (Compras.gov.br)</h2>
             <p class="cm-card-subtitle">
-                Coletado automaticamente da API pública de dados abertos (sem captcha, sem navegação) —
-                cobre itens e resultado final. Não inclui propostas de todos os participantes durante a
-                disputa nem mensagens — isso continua vindo só da extensão de navegador.
+                API pública de dados abertos · @Model.ItensOficiais.Count item(ns) · @Model.ItensOficiais.Count(i => i.TemResultado) com resultado
+                @if (Model.UltimaConsultaOficial is { } ultima) { <text>· consultada em @DetailsModel.HoraBrasilia(ultima.StartedAt.UtcDateTime)</text> }
             </p>
         </div>
+    </summary>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <form method="post" asp-page-handler="AtualizarOficial" asp-route-id="@Model.Processo.Id" class="m-0">
+            <button type="submit" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Atualizar agora</button>
+        </form>
+        <span class="cm-meta">Atualização automática a cada hora. Cobre itens e resultado final; propostas de todos os participantes e mensagens vêm da extensão.</span>
     </div>
     @if (Model.ItensOficiais.Count == 0)
     {
+        var descricao = Model.Processo.ComprasGovId is null
+            ? "Processo sem identificador Compras.gov. Edite o processo e informe UASG, modalidade, número e ano."
+            : Model.UltimaConsultaOficial is null
+                ? "Ainda não consultado. Clique em “Atualizar agora” para buscar na API oficial."
+                : Model.UltimaConsultaOficial.ErrorMessage ?? "A API oficial ainda não publicou itens desta contratação.";
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
             Icon: "clipboard-data",
-            Title: "Nenhum item oficial sincronizado ainda"))" />
+            Title: "Nenhum item oficial sincronizado",
+            Description: descricao))" />
     }
     else
     {
@@ -421,66 +439,99 @@
                     <tr>
                         <th>Item</th>
                         <th>Descrição</th>
+                        <th class="text-end">Qtd.</th>
+                        <th class="text-end">Estimado (total)</th>
                         <th>Situação</th>
-                        <th>Valor estimado</th>
-                        <th>Resultado</th>
+                        <th>Vencedor</th>
+                        <th class="text-end">Homologado (total)</th>
+                        <th class="text-end">Desconto</th>
+                        <th>Resultado em</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var item in Model.ItensOficiais)
                     {
+                        var desconto = item.TemResultado && item.ValorTotalEstimado is > 0 && item.ValorTotalResultado is { } homologado
+                            ? (item.ValorTotalEstimado - homologado) / item.ValorTotalEstimado : null;
                         <tr>
-                            <td>@(item.NumeroGrupo is { } g ? $"Grupo {g} / " : "")@item.NumeroItemCompra</td>
+                            <td class="text-nowrap">@(item.NumeroGrupo is > 0 ? $"G{item.NumeroGrupo} / " : "")@item.NumeroItemCompra</td>
                             <td>@item.DescricaoResumida</td>
+                            <td class="text-end">@item.Quantidade?.ToString("0.##")</td>
+                            <td class="text-end text-nowrap">@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
                             <td>@item.SituacaoCompraItemNome</td>
-                            <td>@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
                             <td>
-                                @if (item.TemResultado)
-                                {
-                                    <text>@item.FornecedorNome — @DetailsModel.Moeda(item.ValorTotalResultado)</text>
-                                }
-                                else
-                                {
-                                    <span class="cm-meta">Sem resultado ainda</span>
-                                }
+                                @if (item.TemResultado) { @item.FornecedorNome }
+                                else { <span class="cm-meta">Sem resultado ainda</span> }
                             </td>
+                            <td class="text-end text-nowrap">@(item.TemResultado ? DetailsModel.Moeda(item.ValorTotalResultado) : "")</td>
+                            <td class="text-end">@desconto?.ToString("P1", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))</td>
+                            <td class="text-nowrap">@(item.DataResultado is { } dr ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(dr, "dd/MM/yyyy") : "")</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
     }
-</div>
+</details>
 
-<div class="cm-card mb-4">
-    <div class="cm-card-header">
+<details id="historico" class="cm-card mb-4 cm-secao">
+    <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Histórico de sincronizações</h2>
+            <p class="cm-card-subtitle">Últimas @Model.SyncRuns.Count · API oficial, extensão e coletor · Horário de Brasília.</p>
         </div>
-    </div>
+    </summary>
     @if (Model.SyncRuns.Count == 0)
     {
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
             Icon: "clock-history",
-            Title: "Nenhuma sincronização registrada"))" />
+            Title: "Nenhuma sincronização registrada",
+            Description: "Cada consulta à API oficial e cada captura da extensão aparecem aqui."))" />
     }
     else
     {
         <div class="cm-timeline">
             @foreach (var run in Model.SyncRuns)
             {
-                <div class="cm-timeline-item @(run.Status.ToString() == "Failed" ? "is-error" : "")">
-                    <div class="cm-timeline-date">@run.StartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @run.Status</div>
+                var falhou = run.Status == ComprasMonitor.Domain.Entities.SyncRunStatus.Failed;
+                var statusLabel = falhou ? "Falhou" : run.Status == ComprasMonitor.Domain.Entities.SyncRunStatus.Running ? "Em andamento" : "Concluída";
+                <div class="cm-timeline-item @(falhou ? "is-error" : "")">
+                    <div class="cm-timeline-date">@DetailsModel.HoraBrasilia(run.StartedAt.UtcDateTime) · @DetailsModel.OrigemLabel(run.Origem) · @statusLabel</div>
                     <div class="cm-timeline-text">
-                        @run.EndpointsCalled endpoint(s) · @run.ItemsFound item(ns) · @run.ProposalsFound proposta(s) ·
-                        @run.MessagesNew mensagem(ns) nova(s) · @run.InformativosNew informativo(s) novo(s)
+                        @if (run.Origem == ComprasMonitor.Domain.Entities.SyncRunOrigens.ApiOficial)
+                        {
+                            <text>@run.ItemsFound item(ns) oficial(is)</text>
+                        }
+                        else if (run.Origem == ComprasMonitor.Domain.Entities.SyncRunOrigens.Extensao)
+                        {
+                            <text>@run.EndpointsCalled tela(s) capturada(s) · @run.ItemsFound item(ns) novo(s) · @run.ProposalsFound proposta(s) nova(s) ·
+                            @run.MessagesNew mensagem(ns) nova(s) · @run.InformativosNew informativo(s) novo(s)</text>
+                        }
+                        else
+                        {
+                            <text>@run.EndpointsCalled endpoint(s) · @run.ItemsFound item(ns) · @run.ProposalsFound proposta(s) ·
+                            @run.MessagesNew mensagem(ns) nova(s) · @run.InformativosNew informativo(s) novo(s)</text>
+                        }
                         @if (run.ErrorMessage is not null)
                         {
-                            <div class="text-danger mt-1">@run.ErrorMessage</div>
+                            <div class="@(falhou ? "text-danger" : "text-warning-emphasis") mt-1">@run.ErrorMessage</div>
                         }
                     </div>
                 </div>
             }
         </div>
     }
-</div>
+</details>
+
+<script>
+    // Abre a seção citada no fragmento da URL (#oficial, #mensagens...), ex.: após "Atualizar agora".
+    (() => {
+        const abrir = () => {
+            const alvo = location.hash && document.getElementById(location.hash.slice(1));
+            if (alvo && alvo.tagName === 'DETAILS') alvo.open = true;
+        };
+        abrir();
+        window.addEventListener('hashchange', abrir);
+    })();
+</script>
+

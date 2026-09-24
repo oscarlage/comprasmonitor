@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Connectors;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
@@ -9,7 +11,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Web.Pages.Processos;
 
-public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportService) : PageModel
+public class EditModel(
+    ComprasMonitorDbContext db, PncpImportService pncpImportService, ComprasApiSyncService apiSync,
+    ILogger<EditModel> logger) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -83,7 +87,9 @@ public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportS
 
         string? comprasGovId = processo.ComprasGovId;
         // Importação PNCP não possui código Compras.gov até confirmação explícita do usuário.
-        if (processo.PncpId is null || Input.VincularComprasGov || processo.ComprasGovId is not null)
+        // Processo vindo de conector (portal fora do Compras.gov) também não tem esse código.
+        if (Input.VincularComprasGov || processo.ComprasGovId is not null
+            || (processo.PncpId is null && processo.Origin != ProcessOrigin.Conector))
         {
             if (Input.VincularComprasGov && (Input.Uasg <= 0 || Input.ModalidadeCodigo <= 0 || Input.Numero <= 0))
             {
@@ -108,6 +114,7 @@ public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportS
             }
         }
 
+        var idAlterado = comprasGovId is not null && comprasGovId != processo.ComprasGovId;
         processo.Uasg = Input.Uasg;
         processo.ModalidadeCodigo = Input.ModalidadeCodigo;
         processo.Numero = Input.Numero;
@@ -123,7 +130,33 @@ public class EditModel(ComprasMonitorDbContext db, PncpImportService pncpImportS
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        if (idAlterado)
+        {
+            // Mantém a escrita dupla em ProcessSource (ver ProcessSourceUpsert) com o novo id.
+            await ProcessSourceUpsert.EnsureAsync(
+                db, processo.Id, processo.CompanyId, PortalIds.ComprasGov, ConnectorIds.ComprasGovBrowser,
+                comprasGovId!, ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(comprasGovId!), null);
+        }
+
         await db.SaveChangesAsync();
+
+        // Identificador novo (ex.: modalidade corrigida) — busca itens/resultado oficial já,
+        // sem esperar o ciclo de 1h. Falha aqui não desfaz a edição; o ciclo tenta de novo.
+        if (idAlterado)
+        {
+            // Itens oficiais do identificador antigo são de outra contratação.
+            await db.ItensOficiais.Where(i => i.ProcessId == id).ExecuteDeleteAsync();
+            try
+            {
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
+                cts.CancelAfter(TimeSpan.FromSeconds(30));
+                await apiSync.SyncAsync(db, id, cts.Token);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Falha na sincronização oficial após edição do processo {ProcessId}", id);
+            }
+        }
 
         return RedirectToPage("Details", new { id });
     }

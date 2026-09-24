@@ -4,7 +4,13 @@
     var item = Model.Item;
     var propostas = Model.Page.TodasPropostasPorItem.GetValueOrDefault(item.Id) ?? [];
     var children = Model.Page.ItensOrdenados.Where(i => i.ParentItemId == item.Id).ToList();
-    var expanded = Model.Page.ItemId == item.Id || children.Any(i => i.Id == Model.Page.ItemId);
+    // Só abre quando o usuário pediu esse item na URL — por padrão tudo começa recolhido.
+    var expanded = Model.Page.ItemExpandido is { } alvo && (alvo == item.Id || children.Any(i => i.Id == alvo));
+    string SimNao(bool v) => v ? "Sim" : "Não";
+    var tratamento = item.ParticipacaoExclusivaMeEpp ? "Participação exclusiva ME/EPP"
+        : item.TipoTratamentoDiferenciadoMeEpp is null or "0" ? "Não"
+        : $"Código {item.TipoTratamentoDiferenciadoMeEpp}";
+    var ehGrupo = item.Tipo == "G";
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
     <summary class="cm-item-heading">
@@ -12,7 +18,38 @@
         <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
     </summary>
     <div class="cm-item-body">
-        <p class="small text-muted">Quantidade solicitada: @(item.QuantidadeSolicitada?.ToString() ?? "Não informada") · Unidade: @(item.UnidadeFornecimento ?? "Não informada")</p>
+        @if (item.Homologado) { <span class="badge bg-success mb-2">Homologado</span> }
+        @if (!string.IsNullOrWhiteSpace(item.DescricaoDetalhada))
+        {
+            <div class="cm-field-label">Descrição detalhada</div>
+            <p class="mb-3" style="white-space: pre-wrap; overflow-wrap: anywhere;">@item.DescricaoDetalhada</p>
+        }
+        <dl class="cm-field-grid mb-3">
+            @if (ehGrupo)
+            {
+                <div><div class="cm-field-label">Itens no grupo</div><div class="cm-field-value">@(item.QtdeItensDoGrupo?.ToString() ?? children.Count.ToString())</div></div>
+            }
+            else
+            {
+                <div><div class="cm-field-label">Quantidade solicitada</div><div class="cm-field-value">@(item.QuantidadeSolicitada?.ToString() ?? "Não informada")</div></div>
+                <div><div class="cm-field-label">Unidade de fornecimento</div><div class="cm-field-value">@(item.UnidadeFornecimento ?? "Não informada")</div></div>
+                <div><div class="cm-field-label">Valor estimado (unitário)</div><div class="cm-field-value">@DetailsModel.Moeda(item.ValorEstimadoUnitario)</div></div>
+            }
+            <div><div class="cm-field-label">Valor estimado (total)</div><div class="cm-field-value">@DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado)</div></div>
+            <div><div class="cm-field-label">Orçamento sigiloso</div><div class="cm-field-value">@SimNao(item.PossuiOrcamentoSigiloso)</div></div>
+            @if (item.VariacaoMinimaEntreLances is { } variacao)
+            {
+                <div><div class="cm-field-label">Intervalo mínimo entre lances</div><div class="cm-field-value">@variacao.ToString("N4", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))@(item.TipoVariacaoMinimaEntreLances is { } tv ? $" (tipo {tv})" : "")</div></div>
+            }
+            <div><div class="cm-field-label">Tratamento diferenciado</div><div class="cm-field-value">@tratamento</div></div>
+            <div><div class="cm-field-label">Aplicabilidade margem de preferência</div><div class="cm-field-value">@SimNao(item.UtilizaMargemPreferencia)</div></div>
+            <div><div class="cm-field-label">Exigência de conteúdo nacional</div><div class="cm-field-value">@SimNao(item.ExigenciaConteudoNacional)</div></div>
+            @if (item.DisputaPorValorUnitario) { <div><div class="cm-field-label">Disputa</div><div class="cm-field-value">Por valor unitário</div></div> }
+        </dl>
+        @if (!ehGrupo && item.DescricaoDetalhada is null && item.UnidadeFornecimento is null)
+        {
+            <p class="cm-meta">Detalhamento ainda não capturado — expanda este item no portal com a extensão ativa.</p>
+        }
         <h4 class="h6">Propostas — @item.Identificador</h4>
         @if (propostas.Count == 0) { <p>Nenhuma proposta coletada para este item. Abra suas propostas no portal com a extensão ativa.</p> }
         @foreach (var proposta in propostas)

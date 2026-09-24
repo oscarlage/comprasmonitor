@@ -12,16 +12,60 @@ namespace ComprasMonitor.Collector;
 /// </summary>
 public sealed class ComprasApiSyncService(ComprasApiClient client)
 {
-    /// <summary>Retorna quantos itens foram sincronizados, ou null se a contratação não foi encontrada na API.</summary>
+    /// <summary>Mensagem gravada no histórico quando a API não conhece o idCompra.</summary>
+    public const string NaoEncontradaMensagem =
+        "Contratação não encontrada na API oficial. Confira UASG, modalidade, número e ano — ou o " +
+        "certame é anterior à Lei 14.133, que esta API não cobre.";
+
+    /// <summary>
+    /// Retorna quantos itens foram sincronizados, ou null se a contratação não foi encontrada na
+    /// API. Toda chamada vira uma linha de <see cref="SyncRun"/> (origem API oficial) — inclusive
+    /// "não encontrada" e falha — para o histórico do processo mostrar o que aconteceu.
+    /// </summary>
     public async Task<int?> SyncAsync(ComprasMonitorDbContext db, Guid processId, CancellationToken ct = default)
     {
         var process = await db.Processes.FirstOrDefaultAsync(p => p.Id == processId, ct);
         if (process?.ComprasGovId is null)
             return null;
 
-        var contratacao = await client.BuscarContratacaoAsync(process.ComprasGovId, ct);
+        var run = new SyncRun
+        {
+            Id = Guid.NewGuid(), ProcessId = processId, StartedAt = DateTimeOffset.UtcNow,
+            Origem = SyncRunOrigens.ApiOficial,
+        };
+        try
+        {
+            var count = await SincronizarAsync(db, process, run, ct);
+            return count;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // O contexto pode ter ficado com alterações inválidas (ex.: violação de índice) —
+            // descarta antes de gravar a falha, senão o registro do erro falharia junto.
+            db.ChangeTracker.Clear();
+            run.Status = SyncRunStatus.Failed;
+            run.FinishedAt = DateTimeOffset.UtcNow;
+            run.ErrorMessage = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+            db.SyncRuns.Add(run);
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+    }
+
+    private async Task<int?> SincronizarAsync(ComprasMonitorDbContext db, Process process, SyncRun run, CancellationToken ct)
+    {
+        var processId = process.Id;
+        run.EndpointsCalled = 1;
+        var contratacao = await client.BuscarContratacaoAsync(process.ComprasGovId!, ct);
         if (contratacao is null)
+        {
+            run.Status = SyncRunStatus.Succeeded;
+            run.FinishedAt = DateTimeOffset.UtcNow;
+            run.ErrorMessage = NaoEncontradaMensagem;
+            db.SyncRuns.Add(run);
+            await db.SaveChangesAsync(ct);
             return null;
+        }
 
         // Cadastro manual só traz UASG/modalidade/número/ano — completa o que o usuário deixou
         // em branco, nunca sobrescreve o que ele digitou (mesma regra de PncpImportService).
@@ -29,6 +73,7 @@ public sealed class ComprasApiSyncService(ComprasApiClient client)
         process.OrgaoNome ??= contratacao.OrgaoEntidadeRazaoSocial;
 
         var itens = await client.BuscarItensAsync(contratacao.IdCompra, ct);
+        run.EndpointsCalled = 2;
         var agora = DateTimeOffset.UtcNow;
 
         // A API pode repetir o mesmo idCompraItem na mesma resposta (visto em produção em
@@ -67,6 +112,10 @@ public sealed class ComprasApiSyncService(ComprasApiClient client)
             existing.ConsultadoEm = agora;
         }
 
+        run.Status = SyncRunStatus.Succeeded;
+        run.FinishedAt = DateTimeOffset.UtcNow;
+        run.ItemsFound = itens.Count;
+        db.SyncRuns.Add(run);
         await db.SaveChangesAsync(ct);
         return itens.Count;
     }

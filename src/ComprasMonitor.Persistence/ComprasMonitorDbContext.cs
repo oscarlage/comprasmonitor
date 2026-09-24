@@ -199,6 +199,7 @@ public sealed class ComprasMonitorDbContext(
         {
             b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+            b.Property(x => x.Origem).HasMaxLength(32);
         });
 
         modelBuilder.Entity<DomainValue>(b =>

@@ -5,7 +5,8 @@
     {
         PortalIds.ComprasGov => ("portal-comprasgov", "Compras.gov"),
         PortalIds.Pncp => ("portal-pncp", "PNCP"),
-        _ => ("portal-desconhecido", Model.Portal),
+        _ => ("portal-desconhecido", ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Portals
+            .FirstOrDefault(x => x.Portal == Model.Portal).Label ?? Model.Portal.ToUpperInvariant()),
     };
 }
 @if (Model.Url is not null)

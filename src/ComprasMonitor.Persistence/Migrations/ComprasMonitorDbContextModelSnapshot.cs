@@ -1698,6 +1698,10 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<int>("MessagesNew")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Origem")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<Guid>("ProcessId")
                         .HasColumnType("uuid");
 

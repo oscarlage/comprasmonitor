@@ -4,7 +4,10 @@ public enum ProcessOrigin
 {
     Manual,
     Pncp,
-    Agente
+    Agente,
+    /// <summary>Adicionado a partir de uma oportunidade dos conectores (FIEMG, FIEB,
+    /// Paradigma...) — sem identificador Compras.gov; vínculo em <see cref="Process.Sources"/>.</summary>
+    Conector
 }
 
 public enum MonitoringStatus

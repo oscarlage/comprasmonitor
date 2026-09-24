@@ -1,4 +1,7 @@
 using ComprasMonitor.Collector.Opportunities;
+using ComprasMonitor.Domain;
+using ComprasMonitor.Web.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -11,9 +14,13 @@ namespace ComprasMonitor.Web.Pages.Conectores;
 /// busca livre, "só com palavra-chave encontrada", portal, fonte, status e relevância — o "resultado" do que os conectores
 /// descobriram, para revisão humana. Padrão é "futuros": a maior parte da base é histórico.
 /// </summary>
-public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
+public class OportunidadesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
 {
     public List<Opportunity> Oportunidades { get; set; } = [];
+    /// <summary>Oportunidades da lista que a empresa já adicionou aos processos: chave
+    /// "portal|idExterno" → processo.</summary>
+    public Dictionary<string, Guid> Adicionadas { get; set; } = [];
+    public static string Chave(string portal, string externalId) => $"{portal}|{externalId}";
     public int Total { get; set; }
 
     public string? Portal { get; set; }
@@ -67,5 +74,22 @@ public class OportunidadesModel(ComprasMonitorDbContext db) : PageModel
             .ThenByDescending(o => o.LastSeenAt)
             .Take(100)
             .ToListAsync();
+
+        var ids = Oportunidades.Select(o => o.ExternalId).Distinct().ToList();
+        Adicionadas = (await db.ProcessSources.AsNoTracking()
+                .Where(ps => ids.Contains(ps.ExternalProcessId))
+                .Select(ps => new { ps.Portal, ps.ExternalProcessId, ps.ProcessId })
+                .ToListAsync())
+            .GroupBy(x => Chave(x.Portal, x.ExternalProcessId))
+            .ToDictionary(g => g.Key, g => g.First().ProcessId);
+    }
+
+    /// <summary>Adiciona a oportunidade aos processos monitorados e abre o processo criado (ou o
+    /// já existente, se a empresa já a tinha adicionado).</summary>
+    public async Task<IActionResult> OnPostAdicionarAsync(Guid opportunityId, CancellationToken ct)
+    {
+        var resultado = await OportunidadeParaProcesso.AdicionarAsync(db, currentCompany.CompanyId, opportunityId, ct);
+        if (resultado is not { } r) return NotFound();
+        return RedirectToPage("/Processos/Details", new { id = r.ProcessId });
     }
 }

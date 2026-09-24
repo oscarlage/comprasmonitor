@@ -294,6 +294,21 @@ public static class ComprasGovIngestEndpoint
 
         if (resultados.Any(r => r.Processado))
         {
+            int Novos(params string[] tipos) => resultados.Where(r => r.Processado && tipos.Contains(r.ClassificadoComo)).Sum(r => r.Novos ?? 0);
+            db.SyncRuns.Add(new SyncRun
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = process.Id,
+                StartedAt = DateTimeOffset.UtcNow,
+                FinishedAt = DateTimeOffset.UtcNow,
+                Status = SyncRunStatus.Succeeded,
+                Origem = SyncRunOrigens.Extensao,
+                EndpointsCalled = resultados.Count(r => r.Processado),
+                ItemsFound = Novos("Itens"),
+                ProposalsFound = Novos("Propostas", "PropostasParticipante"),
+                MessagesNew = Novos("ChatPage"),
+                InformativosNew = Novos("Informativos"),
+            });
             process.LastSyncAt = DateTimeOffset.UtcNow;
             await ProcessSourceUpsert.EnsureAsync(
                 db, process.Id, companyId, PortalIds.ComprasGov, ConnectorIds.ComprasGovBrowser,

@@ -38,6 +38,7 @@ public sealed class ComprasGovSyncService(string connectionString)
             ProcessId = processId,
             StartedAt = DateTimeOffset.UtcNow,
             Status = SyncRunStatus.Running,
+            Origem = SyncRunOrigens.Coletor,
         };
         db.SyncRuns.Add(syncRun);
         await db.SaveChangesAsync(cancellationToken);

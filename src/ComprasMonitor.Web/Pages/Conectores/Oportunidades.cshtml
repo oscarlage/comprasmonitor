@@ -114,8 +114,23 @@
                     <span class="text-muted ms-2">@opp.Status</span>
                 }
             </div>
-            <div class="text-end">
+            <div class="text-end d-flex align-items-center gap-2 flex-wrap justify-content-end">
                 <span class="cm-status @levelClass">@opp.RelevanceLevel — @opp.RelevanceScore%</span>
+                @if (Model.Adicionadas.TryGetValue(ComprasMonitor.Web.Pages.Conectores.OportunidadesModel.Chave(opp.Portal, opp.ExternalId), out var processoId))
+                {
+                    <a asp-page="/Processos/Details" asp-route-id="@processoId" class="btn btn-sm btn-secondary">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i> Ver processo
+                    </a>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Adicionar" class="m-0">
+                        <input type="hidden" name="opportunityId" value="@opp.Id" />
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar aos processos
+                        </button>
+                    </form>
+                }
             </div>
         </div>
         <p class="mt-2 mb-1">@opp.Object</p>

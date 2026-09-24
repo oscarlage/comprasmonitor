@@ -1,0 +1,341 @@
+@page "{id:guid}"
+@model ComprasMonitor.Web.Pages.Processos.RelatorioModel
+@using ComprasMonitor.Web.Pages.Processos
+@{
+    var r = Model.Relatorio;
+    var p = r.Processo;
+    var v = r.Valores;
+    var titulo = p.Title ?? $"{r.ModalidadeNome ?? $"Modalidade {p.ModalidadeCodigo}"} Nº {p.Numero}/{p.Ano}";
+    ViewData["Title"] = $"Relatório — {titulo}";
+}
+
+<style>
+    .rel-secao { break-inside: auto; }
+    .rel-secao h2 { font-size: 1.1rem; }
+    .rel-sua-empresa { background: var(--cm-surface-secondary); font-weight: 600; }
+    .rel-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rel-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cm-space-3); }
+    .rel-kpi { border: 1px solid var(--cm-border); border-radius: var(--cm-radius); padding: var(--cm-space-3); }
+    .rel-kpi .cm-field-value { font-size: 1.1rem; font-weight: 600; }
+    .rel-item + .rel-item { margin-top: var(--cm-space-4); }
+    @@media print {
+        .cm-topbar, .cm-sidebar, .offcanvas, .no-print, #cm-ativar-alertas { display: none !important; }
+        .cm-body, .cm-main { display: block !important; margin: 0 !important; padding: 0 !important; }
+        .cm-card { border: none !important; box-shadow: none !important; padding: 0 !important; }
+        .rel-secao { margin-bottom: 1.2rem !important; }
+        .rel-quebra { break-before: page; }
+        table { font-size: 10px; }
+        a { color: inherit; text-decoration: none; }
+    }
+</style>
+
+<a asp-page="Details" asp-route-id="@p.Id" class="page-breadcrumb no-print"><i class="bi bi-arrow-left" aria-hidden="true"></i> Detalhes do processo</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Relatório do processo</h1>
+        <p class="page-subtitle">@titulo@(p.OrgaoNome is not null ? $" · {p.OrgaoNome}" : "")</p>
+        <p class="cm-meta mb-0">Gerado em @RelatorioModel.Hora(r.GeradoEm) (Brasília)</p>
+    </div>
+    <div class="page-actions no-print">
+        <button type="button" class="btn btn-secondary" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir / PDF</button>
+        <a asp-page-handler="Excel" asp-route-id="@p.Id" class="btn btn-primary"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Baixar Excel</a>
+    </div>
+</div>
+
+@* 1. Resumo *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-3">1. Resumo</h2>
+    <dl class="cm-field-grid mb-3">
+        <div><div class="cm-field-label">Órgão</div><div class="cm-field-value">@(p.OrgaoNome ?? "—")</div></div>
+        @if (p.ComprasGovId is not null)
+        {
+            <div><div class="cm-field-label">UASG</div><div class="cm-field-value">@p.Uasg</div></div>
+            <div><div class="cm-field-label">Identificador Compras.gov</div><div class="cm-field-value">@p.ComprasGovId</div></div>
+        }
+        @if (p.PncpId is not null) { <div><div class="cm-field-label">Identificador PNCP</div><div class="cm-field-value">@p.PncpId</div></div> }
+        <div><div class="cm-field-label">Modalidade</div><div class="cm-field-value">@(r.ModalidadeNome is null ? $"Código {p.ModalidadeCodigo}" : $"{p.ModalidadeCodigo:D2} – {r.ModalidadeNome}")</div></div>
+        <div><div class="cm-field-label">Número / Ano</div><div class="cm-field-value">@p.Numero/@p.Ano</div></div>
+        @if (p.CriterioJulgamento is not null) { <div><div class="cm-field-label">Critério de julgamento (código do portal)</div><div class="cm-field-value">@p.CriterioJulgamento</div></div> }
+        @if (p.ModoDisputa is not null) { <div><div class="cm-field-label">Modo de disputa (código do portal)</div><div class="cm-field-value">@p.ModoDisputa</div></div> }
+        @if (p.DataPrevistaAberturaSessaoTexto is not null) { <div><div class="cm-field-label">Abertura da sessão</div><div class="cm-field-value">@p.DataPrevistaAberturaSessaoTexto</div></div> }
+        <div><div class="cm-field-label">Status de monitoramento</div><div class="cm-field-value">@p.MonitoringStatus</div></div>
+    </dl>
+    @if (p.Object is not null)
+    {
+        <div class="cm-field-label">Objeto</div>
+        <p class="rel-texto">@p.Object</p>
+    }
+    <div class="rel-kpis">
+        <div class="rel-kpi"><div class="cm-field-label">Estimado (portal)</div><div class="cm-field-value">@RelatorioModel.Moeda(v.EstimadoPortal)</div></div>
+        <div class="rel-kpi"><div class="cm-field-label">Final dos vencedores (portal)</div><div class="cm-field-value">@RelatorioModel.Moeda(v.FinalVencedoresPortal)</div><small class="cm-meta">Economia @RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(v.EstimadoPortal, v.FinalVencedoresPortal))</small></div>
+        <div class="rel-kpi"><div class="cm-field-label">Estimado (API oficial)</div><div class="cm-field-value">@RelatorioModel.Moeda(v.EstimadoOficial)</div></div>
+        <div class="rel-kpi"><div class="cm-field-label">Homologado (API oficial)</div><div class="cm-field-value">@RelatorioModel.Moeda(v.HomologadoOficial)</div><small class="cm-meta">Economia @RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(v.EstimadoOficial, v.HomologadoOficial))</small></div>
+        <div class="rel-kpi"><div class="cm-field-label">Itens</div><div class="cm-field-value">@v.ItensPortal portal · @v.ItensOficiais oficial</div><small class="cm-meta">@v.ItensHomologadosPortal homologado(s) · @v.ItensComResultadoOficial com resultado</small></div>
+        <div class="rel-kpi"><div class="cm-field-label">Licitantes / propostas</div><div class="cm-field-value">@v.Licitantes / @v.Propostas</div><small class="cm-meta">@v.Desclassificacoes desclassificação(ões)</small></div>
+    </div>
+</section>
+
+@* 2. Resultado por item (portal) *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-1">2. Resultado por item / lote</h2>
+    <p class="cm-meta">Capturado no portal pela extensão. Vencedor = proposta adjudicada em item homologado; sem isso, mostra o 1º colocado.</p>
+    @if (r.Itens.Count == 0)
+    {
+        <p class="cm-meta">Nenhum item capturado pela extensão ainda.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table cm-table table-sm mb-0">
+            <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Homologado</th><th class="text-end">Propostas</th><th>Vencedor / 1º</th><th class="text-end">Valor final</th><th class="text-end">Desconto</th><th class="text-end">Sua posição</th></tr></thead>
+            <tbody>
+                @foreach (var i in r.Itens)
+                {
+                    var venc = i.Vencedor;
+                    var estimado = i.Item.ValorEstimadoTotal ?? i.Item.ValorEstimado;
+                    <tr class="@(i.Item.Tipo == "G" ? "fw-semibold" : "")">
+                        <td class="text-nowrap">@RelatorioModel.ItemRotulo(i.Item)</td>
+                        <td>@i.Item.Descricao</td>
+                        <td class="text-end">@i.Item.QuantidadeSolicitada</td>
+                        <td class="text-end text-nowrap">@(i.Item.PossuiOrcamentoSigiloso && estimado is null ? "Sigiloso" : RelatorioModel.Moeda(estimado))</td>
+                        <td>@(i.Item.Homologado ? "Sim" : "Não")</td>
+                        <td class="text-end">@i.Ranking.Count</td>
+                        <td>@(venc is null ? "—" : $"{venc.Licitante.Nome}{(venc.Vencedora ? "" : " (1º colocado)")}")</td>
+                        <td class="text-end text-nowrap">@RelatorioModel.Moeda(venc?.Proposta.ValorFinalTotal)</td>
+                        <td class="text-end">@RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal))</td>
+                        <td class="text-end">@(i.SuaEmpresa is { } s ? (s.Proposta.Classificacao is { } c ? $"{c}º" : s.Situacao) : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>
+
+@* 3. Resultado oficial *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-1">3. Resultado oficial (API de dados abertos)</h2>
+    <p class="cm-meta">Fonte independente da captura do portal — a numeração pode não coincidir com a da seção 2.</p>
+    @if (r.ResultadoOficial.Count == 0)
+    {
+        <p class="cm-meta">Nenhum item oficial sincronizado.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table cm-table table-sm mb-0">
+            <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Situação</th><th>Vencedor</th><th class="text-end">Homologado</th><th class="text-end">Desconto</th><th>Data</th></tr></thead>
+            <tbody>
+                @foreach (var o in r.ResultadoOficial)
+                {
+                    var sua = r.Licitantes.FirstOrDefault(l => l.SuaEmpresa)?.Licitante.Identificacao is { } doc
+                        && new string(doc.Where(char.IsDigit).ToArray()) == new string((o.FornecedorCodigo ?? "").Where(char.IsDigit).ToArray());
+                    <tr class="@(sua ? "rel-sua-empresa" : "")">
+                        <td class="text-nowrap">@(o.NumeroGrupo is > 0 ? $"G{o.NumeroGrupo} / " : "")@o.NumeroItemCompra</td>
+                        <td>@o.DescricaoResumida</td>
+                        <td class="text-end">@o.Quantidade?.ToString("0.##")</td>
+                        <td class="text-end text-nowrap">@RelatorioModel.Moeda(o.ValorTotalEstimado)</td>
+                        <td>@o.SituacaoCompraItemNome</td>
+                        <td>@(o.TemResultado ? $"{o.FornecedorNome} ({RelatorioModel.FormatarDocumento(o.FornecedorCodigo ?? "")})" : "—")</td>
+                        <td class="text-end text-nowrap">@(o.TemResultado ? RelatorioModel.Moeda(o.ValorTotalResultado) : "—")</td>
+                        <td class="text-end">@(o.TemResultado ? RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(o.ValorTotalEstimado, o.ValorTotalResultado)) : "—")</td>
+                        <td class="text-nowrap">@(o.DataResultado is { } d ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(d, "dd/MM/yyyy") : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>
+
+@* 4. Quadro por licitante *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-3">4. Licitantes</h2>
+    @if (r.Licitantes.Count == 0)
+    {
+        <p class="cm-meta">Nenhum licitante capturado ainda.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table cm-table table-sm mb-0">
+            <thead><tr><th>Licitante</th><th>UF</th><th class="text-end">Itens disputados</th><th class="text-end">1º lugar</th><th class="text-end">Vencidos (portal)</th><th class="text-end">Desclassif.</th><th class="text-end">Melhor posição</th><th class="text-end">Valor vencido (portal)</th><th class="text-end">Vencidos (oficial)</th><th class="text-end">Homologado (oficial)</th></tr></thead>
+            <tbody>
+                @foreach (var l in r.Licitantes)
+                {
+                    <tr class="@(l.SuaEmpresa ? "rel-sua-empresa" : "")">
+                        <td>@RelatorioModel.Licitante(l.Licitante)@(l.SuaEmpresa ? " — sua empresa" : "")</td>
+                        <td>@l.Licitante.Uf</td>
+                        <td class="text-end">@l.ItensDisputados</td>
+                        <td class="text-end">@l.PrimeiroLugar</td>
+                        <td class="text-end">@l.Vencidos</td>
+                        <td class="text-end">@l.Desclassificacoes</td>
+                        <td class="text-end">@(l.MelhorPosicao is { } m ? $"{m}º" : "—")</td>
+                        <td class="text-end text-nowrap">@RelatorioModel.Moeda(l.ValorVencidoPortal)</td>
+                        <td class="text-end">@l.ItensVencidosOficial</td>
+                        <td class="text-end text-nowrap">@RelatorioModel.Moeda(l.ValorHomologadoOficial)</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>
+
+@* 5. Ranking por item *@
+<section class="cm-card mb-4 rel-secao rel-quebra">
+    <h2 class="cm-card-title mb-1">5. Posição de cada licitante por item / lote</h2>
+    <p class="cm-meta">Ordenado pela classificação do portal; desclassificadas por último. Redução = valor final frente ao inicial ofertado.</p>
+    @foreach (var i in r.Itens.Where(i => i.Ranking.Count > 0))
+    {
+        <div class="rel-item">
+            <h3 class="h6 mb-1">@RelatorioModel.ItemRotulo(i.Item) — @i.Item.Descricao</h3>
+            <p class="cm-meta mb-2">Estimado: @RelatorioModel.Moeda(i.Item.ValorEstimadoTotal ?? i.Item.ValorEstimado) · Qtd.: @(i.Item.QuantidadeSolicitada?.ToString() ?? "—") @i.Item.UnidadeFornecimento · Homologado: @(i.Item.Homologado ? "Sim" : "Não")</p>
+            <div class="table-responsive"><table class="table cm-table table-sm mb-0">
+                <thead><tr><th class="text-end">Pos.</th><th>Licitante</th><th>ME/EPP</th><th>Marca / modelo</th><th class="text-end">Inicial</th><th class="text-end">Final</th><th class="text-end">Redução</th><th>Situação</th></tr></thead>
+                <tbody>
+                    @foreach (var pos in i.Ranking)
+                    {
+                        <tr class="@(pos.SuaEmpresa ? "rel-sua-empresa" : "")">
+                            <td class="text-end">@(pos.Proposta.Classificacao is { } c ? $"{c}º" : "—")</td>
+                            <td>@RelatorioModel.Licitante(pos.Licitante)</td>
+                            <td>@(pos.Proposta.DeclaracaoMeEpp ? "Sim" : "Não")</td>
+                            <td>@(string.Join(" / ", new[] { pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } mm ? mm : "—")</td>
+                            <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.Proposta.ValorInicialTotal ?? pos.Proposta.ValorInicialInformado)</td>
+                            <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.Proposta.ValorFinalTotal ?? pos.Proposta.ValorFinalInformado)</td>
+                            <td class="text-end">@RelatorioModel.Pct(pos.ReducaoLances)</td>
+                            <td>@pos.Situacao</td>
+                        </tr>
+                        @if (!string.IsNullOrWhiteSpace(pos.Proposta.MotivoDesclassificacao))
+                        {
+                            <tr class="@(pos.SuaEmpresa ? "rel-sua-empresa" : "")"><td></td><td colspan="7" class="small text-danger rel-texto">Motivo: @pos.Proposta.MotivoDesclassificacao</td></tr>
+                        }
+                    }
+                </tbody>
+            </table></div>
+        </div>
+    }
+    @if (!r.Itens.Any(i => i.Ranking.Count > 0))
+    {
+        <p class="cm-meta">Nenhuma proposta capturada ainda — abra as propostas dos itens no portal com a extensão ativa.</p>
+    }
+</section>
+
+@* 6. Desclassificações *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-3">6. Desclassificações</h2>
+    @if (r.Desclassificacoes.Count == 0)
+    {
+        <p class="cm-meta">Nenhuma desclassificação registrada.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table cm-table table-sm mb-0">
+            <thead><tr><th>Item</th><th>Licitante</th><th>Motivo registrado pelo pregoeiro</th></tr></thead>
+            <tbody>
+                @foreach (var d in r.Desclassificacoes)
+                {
+                    <tr class="@(d.SuaEmpresa ? "rel-sua-empresa" : "")">
+                        <td class="text-nowrap">@RelatorioModel.ItemRotulo(d.Item)</td>
+                        <td>@RelatorioModel.Licitante(d.Licitante)</td>
+                        <td class="rel-texto">@(d.Motivo ?? "Não informado")</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>
+
+@* 7. Habilitação e diligências *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-1">7. Habilitação e diligências</h2>
+    <p class="cm-meta">Situação da última solicitação de anexos e da última diligência por proposta (códigos do portal, ainda sem tabela de significados) e convocações do chat.</p>
+    @if (r.Habilitacao.Count == 0)
+    {
+        <p class="cm-meta">Nenhuma solicitação de anexos ou diligência registrada nas propostas.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table cm-table table-sm mb-3">
+            <thead><tr><th>Item</th><th>Licitante</th><th>Anexos</th><th>Diligência</th></tr></thead>
+            <tbody>
+                @foreach (var h in r.Habilitacao)
+                {
+                    <tr class="@(h.SuaEmpresa ? "rel-sua-empresa" : "")">
+                        <td class="text-nowrap">@RelatorioModel.ItemRotulo(h.Item)</td>
+                        <td>@RelatorioModel.Licitante(h.Licitante)</td>
+                        <td>@(h.SituacaoAnexos ?? "—")</td>
+                        <td>@(h.SituacaoDiligencia ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+    @{ var convocacoes = r.LinhaDoTempo.Where(e => e.Fonte == "Chat · convocação de anexos").ToList(); }
+    @if (convocacoes.Count > 0)
+    {
+        <h3 class="h6">Convocações para envio de anexos</h3>
+        @foreach (var e in convocacoes)
+        {
+            <div class="border-bottom py-2"><strong>@RelatorioModel.Quando(e)</strong>@(e.Item is not null ? $" · Item {e.Item}" : "")@(e.Autor is not null ? $" · {e.Autor}" : "")<div class="rel-texto small">@e.Texto</div></div>
+        }
+    }
+</section>
+
+@* 8. Recursos *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-1">8. Recursos</h2>
+    <div class="alert alert-light border small">
+        Recursos e contrarrazões ainda não são capturados como dado estruturado do portal. Abaixo estão as mensagens do chat
+        e os avisos do quadro informativo que <strong>mencionam</strong> recurso, identificados por texto.
+    </div>
+    @if (r.MencoesRecurso.Count == 0)
+    {
+        <p class="cm-meta">Nenhuma menção a recurso nas mensagens e avisos capturados.</p>
+    }
+    else
+    {
+        @foreach (var e in r.MencoesRecurso)
+        {
+            <div class="border-bottom py-2"><strong>@RelatorioModel.Quando(e)</strong> · @e.Fonte@(e.Item is not null ? $" · Item {e.Item}" : "")@(e.Autor is not null ? $" · {e.Autor}" : "")<div class="rel-texto small">@e.Texto</div></div>
+        }
+    }
+</section>
+
+@* 9. Quadro informativo *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-3">9. Esclarecimentos, impugnações e avisos</h2>
+    @if (r.Informativos.Count == 0)
+    {
+        <p class="cm-meta">Nenhum registro do quadro informativo capturado.</p>
+    }
+    else
+    {
+        @foreach (var info in r.Informativos)
+        {
+            var tipo = info.Tipo switch { "A" => "Aviso", "E" => "Esclarecimento", "I" => "Impugnação", _ => info.Tipo ?? "—" };
+            <div class="border-bottom py-2">
+                <strong>@info.DataHoraInclusao.ToString("dd/MM/yyyy HH:mm")</strong> · @tipo
+                <div class="rel-texto small">@info.Mensagem</div>
+                @if (info.Resposta is not null) { <div class="rel-texto small mt-1"><strong>Resposta do órgão:</strong> @info.Resposta</div> }
+            </div>
+        }
+    }
+</section>
+
+@* 10. Linha do tempo *@
+<section class="cm-card mb-4 rel-secao rel-quebra">
+    <h2 class="cm-card-title mb-1">10. Linha do tempo</h2>
+    <p class="cm-meta">Chat, quadro informativo e agenda em ordem cronológica · @r.LinhaDoTempo.Count registro(s) · horário de Brasília.</p>
+    @foreach (var e in r.LinhaDoTempo)
+    {
+        <div class="border-bottom py-2"><strong>@RelatorioModel.Quando(e)</strong> · @e.Fonte@(e.Item is not null ? $" · Item {e.Item}" : "")@(e.Autor is not null ? $" · {e.Autor}" : "")<div class="rel-texto small">@e.Texto</div></div>
+    }
+</section>
+
+@* 11. Origem dos dados *@
+<section class="cm-card mb-4 rel-secao">
+    <h2 class="cm-card-title mb-3">11. Origem dos dados</h2>
+    <dl class="cm-field-grid mb-0">
+        <div><div class="cm-field-label">Itens (extensão) — última captura</div><div class="cm-field-value">@RelatorioModel.Hora(r.Origem.ItensColetadosEm)</div></div>
+        <div><div class="cm-field-label">Propostas (extensão) — última captura</div><div class="cm-field-value">@RelatorioModel.Hora(r.Origem.PropostasColetadasEm)</div></div>
+        <div><div class="cm-field-label">Resultado oficial (API) — última consulta</div><div class="cm-field-value">@RelatorioModel.Hora(r.Origem.OficialConsultadoEm)</div></div>
+        <div><div class="cm-field-label">Mensagens do chat</div><div class="cm-field-value">@r.Origem.Mensagens · última captura @RelatorioModel.Hora(r.Origem.UltimaMensagemColetadaEm)</div></div>
+        <div><div class="cm-field-label">Registros do quadro informativo</div><div class="cm-field-value">@r.Origem.Informativos</div></div>
+    </dl>
+    <p class="cm-meta mt-3 mb-0">Ainda não capturados: termos de julgamento e de homologação, documentos de habilitação, histórico de lances e recursos estruturados.</p>
+</section>

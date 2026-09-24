@@ -203,6 +203,16 @@ a.cm-portal:hover { filter: brightness(0.92); }
 .cm-item-heading { background: var(--cm-surface-secondary); border-radius: var(--cm-radius) var(--cm-radius) 0 0; }
 .cm-item[open] > .cm-item-heading { border-radius: var(--cm-radius) var(--cm-radius) 0 0; }
 .cm-item-heading > span:first-child { flex: 1; font-weight: 600; }
+/* Seções recolhíveis da tela de detalhes (mensagens, quadro informativo, participantes...):
+   mesmo comportamento visual dos grupos/itens — começam fechadas, seta à direita. */
+.cm-secao > summary { cursor: pointer; list-style: none; align-items: center; }
+.cm-secao > summary::-webkit-details-marker { display: none; }
+.cm-secao > summary::after {
+  content: "\F282"; font-family: "bootstrap-icons"; font-size: 16px; color: var(--cm-primary); margin-left: auto;
+}
+.cm-secao[open] > summary::after { content: "\F286"; }
+.cm-secao:not([open]) > summary { margin-bottom: 0; }
+.cm-secao > summary:focus-visible { outline: 2px solid var(--cm-primary); outline-offset: 2px; }
 .cm-summary-value { text-align: right; white-space: nowrap; font-size: 13px; color: var(--cm-text-secondary); }
 .cm-item-body { padding: var(--cm-space-4); border-top: 1px solid var(--cm-border); }
 .cm-fornecedor { border: 1px solid var(--cm-border); border-radius: var(--cm-radius-sm); margin-bottom: 6px; margin-left: var(--cm-space-4); }
