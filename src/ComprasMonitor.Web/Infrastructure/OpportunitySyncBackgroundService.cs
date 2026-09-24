@@ -47,7 +47,7 @@ public sealed class OpportunitySyncBackgroundService(IConfiguration config, ILog
         var connectionString = config.GetConnectionString("ComprasMonitor")!;
         await using var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty);
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
         var connectors = new List<IOpportunityConnector>
         {
             new FiemgConnector(http),
