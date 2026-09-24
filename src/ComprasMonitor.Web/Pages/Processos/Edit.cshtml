@@ -43,8 +43,9 @@
                 <span asp-validation-for="Input.Uasg" class="text-danger"></span>
             </div>
             <div class="form-group mb-3 col-6">
-                <label asp-for="Input.ModalidadeCodigo" class="form-label"></label>
-                <input asp-for="Input.ModalidadeCodigo" class="form-control" />
+                <label asp-for="Input.ModalidadeCodigo" class="form-label" for="modalidade-opcao"></label>
+                <partial name="_ModalidadeOpcoes" model="Model.Input.ModalidadeCodigo" />
+                <input asp-for="Input.ModalidadeCodigo" class="form-control mt-2" placeholder="Código de 2 dígitos" />
                 <span asp-validation-for="Input.ModalidadeCodigo" class="text-danger"></span>
             </div>
         </div>

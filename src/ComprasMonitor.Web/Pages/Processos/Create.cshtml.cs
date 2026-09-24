@@ -92,7 +92,7 @@ public class CreateModel(
         public int Uasg { get; set; }
 
         [Required]
-        [Range(0, 99, ErrorMessage = "Modalidade deve ter até 2 dígitos.")]
+        [Range(1, 99, ErrorMessage = "Selecione a modalidade (código de 1 a 99).")]
         [Display(Name = "Código da modalidade")]
         public int ModalidadeCodigo { get; set; }
 

@@ -1,0 +1,29 @@
+@model int
+@using ComprasMonitor.Web.Infrastructure
+@{
+    var outro = Model > 0 && ModalidadesCompra.Conhecidas.All(m => m.Codigo != Model);
+}
+@* Lista das modalidades conhecidas + "Outro código". O valor enviado é sempre o input
+   numérico Input_ModalidadeCodigo logo abaixo (com a validação do InputModel); a lista só o
+   preenche e o esconde, salvo em "Outro". Sem JS o input continua visível e funcional. *@
+<select class="form-select" id="modalidade-opcao" aria-label="Código da modalidade">
+    <option value="0" selected="@(Model <= 0)">Selecione…</option>
+    @foreach (var m in ModalidadesCompra.Conhecidas)
+    {
+        <option value="@m.Codigo" selected="@(m.Codigo == Model)">@m.Codigo.ToString("D2") – @m.Nome</option>
+    }
+    <option value="outro" selected="@outro">Outro código…</option>
+</select>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const opcao = document.getElementById('modalidade-opcao');
+        const codigo = document.getElementById('Input_ModalidadeCodigo');
+        const sincronizar = () => codigo.classList.toggle('d-none', opcao.value !== 'outro');
+        opcao.addEventListener('change', () => {
+            codigo.value = opcao.value === 'outro' ? '' : opcao.value;
+            sincronizar();
+            if (opcao.value === 'outro') codigo.focus();
+        });
+        sincronizar();
+    });
+</script>
