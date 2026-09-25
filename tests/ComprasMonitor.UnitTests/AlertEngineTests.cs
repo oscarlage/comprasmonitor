@@ -252,7 +252,7 @@ public class AlertEngineTests
         var oportunidade = new Opportunity
         {
             Id = Guid.NewGuid(), Portal = "fieb", Connector = "fieb.processos", SourceType = OpportunitySourceType.Processo,
-            ExternalId = "PRC1", ProcessNumber = "PRC1", Object = "Aquisição de Access Point", RelevanceScore = 50,
+            ExternalId = "PRC1", ProcessNumber = "PRC1", Object = "Aquisição de Access Point", RelevanceScore = 50, ProposalEndAt = agora.AddDays(5),
             RelevanceLevel = RelevanceLevel.Analisar, CapturedAt = agora, FirstSeenAt = agora, LastSeenAt = agora, UpdatedAt = agora,
         };
         f.Db.Opportunities.Add(oportunidade);
@@ -286,6 +286,21 @@ public class AlertEngineTests
         await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
 
         Assert.Single(await f.Db.Alerts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task OportunidadeComPrazoPassadoOuSemData_NaoAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, _) = await SeedOportunidadeAsync(f);
+        var passada = oportunidade.ProposalEndAt!.Value.AddDays(-30);
+
+        oportunidade.ProposalEndAt = passada;
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+        oportunidade.ProposalEndAt = null;
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+
+        Assert.Empty(await f.Db.Alerts.ToListAsync());
     }
 
     [Fact]

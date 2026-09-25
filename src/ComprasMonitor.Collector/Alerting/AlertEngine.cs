@@ -1,3 +1,4 @@
+using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -128,11 +129,15 @@ public static class AlertEngine
     /// `oportunidade_relevante`: oportunidade de conector que atingiu o score de alerta (ver
     /// OpportunitySyncService.AlertThreshold). Não há processo — os destinatários caem no
     /// fallback "processo sem vendedor" (gerentes comerciais). Oportunidade que a empresa já
-    /// adicionou aos processos não alerta: ela já está sendo acompanhada.
+    /// adicionou aos processos não alerta: ela já está sendo acompanhada. Só alerta oportunidade
+    /// atual ou futura — mesma regra do filtro "Futuros" da lista (OpportunityFilters.ByPeriod);
+    /// sem nenhuma data não dá para saber, então não alerta. Alertas de processo não têm esse corte.
     /// </summary>
     public static async Task EvaluateOportunidadesRelevantesAsync(
-        ComprasMonitorDbContext db, Guid companyId, IReadOnlyList<Opportunity> oportunidades, CancellationToken cancellationToken = default)
+        ComprasMonitorDbContext db, Guid companyId, IReadOnlyList<Opportunity> oportunidades, CancellationToken cancellationToken = default,
+        DateTimeOffset? agora = null)
     {
+        oportunidades = oportunidades.AsQueryable().ByPeriod(OpportunityPeriod.Futuros, agora ?? DateTimeOffset.UtcNow).ToList();
         if (oportunidades.Count == 0)
             return;
 
