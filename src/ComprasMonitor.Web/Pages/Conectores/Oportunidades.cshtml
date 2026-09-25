@@ -90,11 +90,27 @@
         ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Futuros => "com prazo ou abertura a partir de agora",
         ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Historico => "com prazo ou abertura já passados",
         _ => "em qualquer data"
-    }) — mostrando até 100, ordenadas por relevância.
+    }) — mostrando as 100 mais recentes, agrupadas por data de coleta e ordenadas por relevância.
 </p>
 
-@foreach (var opp in Model.Oportunidades)
+@{ var primeiroDia = true; }
+@foreach (var dia in Model.PorDataDeColeta)
 {
+    <details class="cm-card mb-3 cm-secao" open="@primeiroDia">
+        <summary class="cm-card-header">
+            <div>
+                <h2 class="cm-card-title">Coletadas em @dia.Key.ToString("dd/MM/yyyy")</h2>
+                <p class="cm-card-subtitle">
+                    @dia.Count() oportunidade(s)
+                    @if (dia.Count(o => o.RelevanceLevel is RelevanceLevel.Alta or RelevanceLevel.MuitoAlta) is > 0 and var relevantes)
+                    {
+                        <text> · @relevantes com relevância alta</text>
+                    }
+                </p>
+            </div>
+        </summary>
+    @foreach (var opp in dia)
+    {
     var levelClass = opp.RelevanceLevel switch
     {
         RelevanceLevel.MuitoAlta => "status-success",
@@ -103,7 +119,7 @@
         _ => "status-encerrado"
     };
 
-    <div class="cm-card mb-3">
+    <div class="border rounded p-3 mb-2">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
             <div>
                 <span class="badge bg-secondary text-uppercase">@opp.Portal</span>
@@ -165,6 +181,9 @@
             }
         </div>
     </div>
+    }
+    </details>
+    primeiroDia = false;
 }
 
 @if (Model.Oportunidades.Count == 0)

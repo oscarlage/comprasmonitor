@@ -23,6 +23,14 @@ public class OportunidadesModel(ComprasMonitorDbContext db, ICurrentCompanyAcces
     public static string Chave(string portal, string externalId) => $"{portal}|{externalId}";
     public int Total { get; set; }
 
+    /// <summary>Oportunidades agrupadas pelo dia (Brasília) em que foram coletadas pela primeira
+    /// vez, dias mais recentes primeiro; dentro do dia, por relevância.</summary>
+    public IEnumerable<IGrouping<DateOnly, Opportunity>> PorDataDeColeta =>
+        Oportunidades
+            .OrderByDescending(o => o.RelevanceScore).ThenByDescending(o => o.LastSeenAt)
+            .GroupBy(o => BrasiliaTime.Date(o.FirstSeenAt))
+            .OrderByDescending(g => g.Key);
+
     public string? Portal { get; set; }
     public OpportunitySourceType? SourceType { get; set; }
     public string? Status { get; set; }
@@ -69,9 +77,10 @@ public class OportunidadesModel(ComprasMonitorDbContext db, ICurrentCompanyAcces
             query = query.Where(o => o.RelevanceScore >= MinScore);
 
         Total = await query.CountAsync();
+        // Mais recentes primeiro: a página agrupa por dia de coleta (ver PorDataDeColeta).
         Oportunidades = await query
-            .OrderByDescending(o => o.RelevanceScore)
-            .ThenByDescending(o => o.LastSeenAt)
+            .OrderByDescending(o => o.FirstSeenAt)
+            .ThenByDescending(o => o.RelevanceScore)
             .Take(100)
             .ToListAsync();
 

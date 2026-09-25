@@ -12,6 +12,10 @@ public static class BrasiliaTime
     public static string Format(DateTimeOffset utc, string format = "dd/MM/yyyy HH:mm") =>
         Format(utc.UtcDateTime, format);
 
+    /// <summary>Dia (no calendário de Brasília) de um horário UTC — para agrupar por data.</summary>
+    public static DateOnly Date(DateTimeOffset utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc.UtcDateTime, Zone));
+
     /// <summary>Converte um horário informado pelo usuário (ex.: campo datetime-local de um
     /// formulário), sempre tratado como Brasília, para UTC — para gravar no banco.</summary>
     public static DateTimeOffset ToUtc(DateTime brasiliaLocal) =>
