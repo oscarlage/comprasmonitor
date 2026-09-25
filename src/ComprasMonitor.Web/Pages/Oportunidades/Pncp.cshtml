@@ -32,10 +32,10 @@
         <div class="col-md-4"><label asp-for="Filtro.Modalidade" class="form-label">Modalidade PNCP</label><select asp-for="Filtro.Modalidade" class="form-select">
             <option value="">Todas</option><option value="6">Pregão eletrônico</option><option value="4">Concorrência eletrônica</option><option value="8">Dispensa de licitação</option><option value="9">Inexigibilidade</option><option value="7">Pregão presencial</option><option value="5">Concorrência presencial</option><option value="1">Leilão eletrônico</option><option value="2">Diálogo competitivo</option><option value="3">Concurso</option><option value="10">Manifestação de interesse</option><option value="11">Pré-qualificação</option><option value="12">Credenciamento</option><option value="13">Leilão presencial</option><option value="14">Inaplicabilidade</option>
         </select></div>
-        <div class="col-md-4"><label asp-for="Filtro.DataInicial" class="form-label">Encerramento de propostas — início do período</label><input asp-for="Filtro.DataInicial" type="date" class="form-control" required /></div>
-        <div class="col-md-4"><label asp-for="Filtro.DataFinal" class="form-label">Encerramento de propostas — fim do período</label><input asp-for="Filtro.DataFinal" type="date" class="form-control" required /></div>
+        <div class="col-md-4"><label asp-for="Filtro.DataInicial" class="form-label">Data do certame — de</label><input asp-for="Filtro.DataInicial" type="date" class="form-control" required /></div>
+        <div class="col-md-4"><label asp-for="Filtro.DataFinal" class="form-label">Data do certame — até</label><input asp-for="Filtro.DataFinal" type="date" class="form-control" required /></div>
         <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Buscar oportunidades</button></div>
-        <div class="col-12 cm-meta">Selecione o período de encerramento das propostas. O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados.</div>
+        <div class="col-12 cm-meta">No PNCP, a data do certame é o encerramento do recebimento de propostas (quando a disputa começa). O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados.</div>
     </form>
 </div>
 
@@ -54,9 +54,10 @@
     {
         <article class="cm-card mb-3">
             <h2 class="cm-h3">@item.OrgaoEntidade.RazaoSocial — @item.ModalidadeNome @item.NumeroCompra/@item.AnoCompra</h2>
+            <p class="mb-2"><i class="bi bi-calendar-event" aria-hidden="true"></i> Certame: <strong>@PncpModel.FormatarData(item.DataEncerramentoProposta)</strong></p>
             <p>@item.ObjetoCompra</p>
             <p class="cm-meta">@item.UnidadeOrgao.NomeUnidade (@item.UnidadeOrgao.CodigoUnidade) · @item.UnidadeOrgao.MunicipioNome / @item.UnidadeOrgao.UfSigla<br />
-                Abertura: @(item.DataAberturaProposta ?? "Não informada") · Encerramento: @(item.DataEncerramentoProposta ?? "Não informado")</p>
+                Abertura das propostas: @PncpModel.FormatarData(item.DataAberturaProposta) · Encerramento: @PncpModel.FormatarData(item.DataEncerramentoProposta)</p>
             <div class="d-flex gap-2 flex-wrap">
                 <a href="@item.PortalUrl" target="_blank" rel="noopener noreferrer" class="btn btn-ghost"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver no PNCP</a>
                 @if (Model.Cadastrados.TryGetValue(item.NumeroControlePNCP, out var processId))

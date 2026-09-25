@@ -38,13 +38,18 @@ public class IndexModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor curr
     public OpportunityPeriod Periodo { get; set; }
     public string? Busca { get; set; }
     public bool ComPalavraChave { get; set; }
+    public DateOnly? CertameDe { get; set; }
+    public DateOnly? CertameAte { get; set; }
 
     public List<string> StatusDisponiveis { get; set; } = [];
 
     public async Task OnGetAsync(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
-        OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false)
+        OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false,
+        DateOnly? certameDe = null, DateOnly? certameAte = null)
     {
+        CertameDe = certameDe;
+        CertameAte = certameAte;
         ComPalavraChave = comPalavraChave;
         Periodo = periodo;
         Busca = string.IsNullOrWhiteSpace(busca) ? null : busca.Trim();
@@ -65,7 +70,11 @@ public class IndexModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor curr
         var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable()
             .ByPeriod(Periodo, DateTimeOffset.UtcNow)
             .BySearch(Busca)
-            .ByKeywordHit(ComPalavraChave);
+            .ByKeywordHit(ComPalavraChave)
+            // Datas digitadas são dias de Brasília; o banco guarda UTC.
+            .ByCertameDate(
+                CertameDe is { } de ? BrasiliaTime.ToUtc(de.ToDateTime(TimeOnly.MinValue)) : null,
+                CertameAte is { } ate ? BrasiliaTime.ToUtc(ate.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null);
 
         if (Portal is not null)
             query = query.Where(o => o.Portal == Portal);

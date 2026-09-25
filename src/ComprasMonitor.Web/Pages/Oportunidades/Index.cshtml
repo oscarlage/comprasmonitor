@@ -63,7 +63,7 @@
             }
         </select>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label class="form-label">Status</label>
         <select name="status" class="form-select" asp-for="Status">
             <option value="">Todos</option>
@@ -77,8 +77,17 @@
         <label class="form-label">Score mínimo</label>
         <input type="number" name="minScore" class="form-control" min="0" max="100" asp-for="MinScore" />
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
+        <label class="form-label" for="certameDe">Certame de</label>
+        <input type="date" id="certameDe" name="certameDe" class="form-control" value="@Model.CertameDe?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="certameAte">Certame até</label>
+        <input type="date" id="certameAte" name="certameAte" class="form-control" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-12 d-flex align-items-center gap-3 flex-wrap">
         <button type="submit" class="btn btn-primary">Filtrar</button>
+        <span class="cm-meta">Data do certame = abertura da sessão; quando o portal não informa, o prazo final das propostas.</span>
     </div>
 </form>
 
@@ -124,6 +133,10 @@
                 <span class="badge bg-secondary text-uppercase">@opp.Portal</span>
                 <span class="badge bg-light text-dark">@opp.SourceType</span>
                 <strong class="ms-2">@(opp.ProcessNumber ?? opp.ExternalId)</strong>
+                <span class="ms-2 text-nowrap" title="@(opp.SessionAt is not null ? "Abertura da sessão" : "Prazo final das propostas (o portal não informa a sessão)")">
+                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                    Certame: <strong>@(ComprasMonitor.Collector.Opportunities.OpportunityFilters.CertameAt(opp) is { } certame ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(certame) : "não informado")</strong>
+                </span>
                 @if (opp.Status is not null)
                 {
                     <span class="text-muted ms-2">@opp.Status</span>

@@ -34,6 +34,24 @@ public class OpportunityFiltersTests
     }
 
     [Fact]
+    public void ByCertameDate_UsaSessaoDepoisPrazoEExcluiSemData()
+    {
+        var dados = new[]
+        {
+            Opp("sessao-dentro", prazo: Agora.AddDays(-30), sessao: Agora.AddDays(2)),
+            Opp("sessao-fora", prazo: Agora.AddDays(2), sessao: Agora.AddDays(20)),
+            Opp("so-prazo-dentro", prazo: Agora.AddDays(3)),
+            Opp("no-limite-final", sessao: Agora.AddDays(5)),
+            Opp("sem-data", inicio: Agora.AddDays(2)),
+        }.AsQueryable();
+
+        var resultado = dados.ByCertameDate(Agora, Agora.AddDays(5)).Select(o => o.ExternalId);
+
+        Assert.Equal(["sessao-dentro", "so-prazo-dentro"], resultado);
+        Assert.Equal(5, dados.ByCertameDate(null, null).Count());
+    }
+
+    [Fact]
     public void BySearch_IgnoraAcentoECaixaEExigeTodosOsTermos()
     {
         var dados = new[]

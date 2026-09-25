@@ -41,6 +41,25 @@ public static class OpportunityFilters
             _ => query
         };
 
+    /// <summary>
+    /// Filtro pela data do certame: abertura da sessão, ou o prazo final das propostas quando o
+    /// portal não informa a sessão (ex.: FIEB) — mesma regra de <see cref="CertameAt"/>.
+    /// Limites em UTC; <paramref name="toExclusive"/> é o início do dia seguinte ao "até".
+    /// Sem data do certame, a oportunidade fica fora sempre que algum limite é informado.
+    /// </summary>
+    public static IQueryable<Opportunity> ByCertameDate(
+        this IQueryable<Opportunity> query, DateTimeOffset? from, DateTimeOffset? toExclusive)
+    {
+        if (from is { } inicio)
+            query = query.Where(o => (o.SessionAt ?? o.ProposalEndAt) >= inicio);
+        if (toExclusive is { } fim)
+            query = query.Where(o => (o.SessionAt ?? o.ProposalEndAt) < fim);
+        return query;
+    }
+
+    /// <summary>Data do certame exibida na lista (ver <see cref="ByCertameDate"/>).</summary>
+    public static DateTimeOffset? CertameAt(Opportunity opportunity) => opportunity.SessionAt ?? opportunity.ProposalEndAt;
+
     /// <summary>Só oportunidades em que o RelevanceEngine encontrou alguma palavra-chave
     /// configurada (há OpportunityKeywordHit) — independe do score.</summary>
     public static IQueryable<Opportunity> ByKeywordHit(this IQueryable<Opportunity> query, bool onlyWithHits) =>

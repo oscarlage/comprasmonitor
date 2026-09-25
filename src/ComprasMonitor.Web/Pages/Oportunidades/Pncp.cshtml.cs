@@ -51,6 +51,14 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         return Page();
     }
 
+    /// <summary>Datas do PNCP vêm como texto no horário local da fonte (sem offset), ex.:
+    /// "2026-10-01T09:00:00" — só reformata, sem converter fuso.</summary>
+    public static string FormatarData(string? valor) =>
+        valor is null ? "não informada"
+        : DateTime.TryParse(valor, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var data)
+            ? data.ToString(data.TimeOfDay == TimeSpan.Zero ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm")
+            : valor;
+
     private static bool IsProviderFailure(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException or JsonException || ex is OperationCanceledException && !ct.IsCancellationRequested;
 
