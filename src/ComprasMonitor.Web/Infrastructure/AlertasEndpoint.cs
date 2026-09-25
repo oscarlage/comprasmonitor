@@ -31,7 +31,7 @@ public static class AlertasEndpoint
         return Results.Ok(pendentes.Select(p => new PendenteView(
             p.Id, p.AlertId, p.Titulo, p.Corpo, p.Severidade.ToString(), p.ProcessId, p.CreatedAt,
             Link: p.ProcessId is { } processId ? $"/Processos/Details/{processId}"
-                : p.OportunidadeBusca is { } busca ? $"/Conectores/Oportunidades?periodo=Todos&busca={Uri.EscapeDataString(busca)}"
+                : p.OportunidadeBusca is { } busca ? $"/Oportunidades?periodo=Todos&busca={Uri.EscapeDataString(busca)}"
                 : null,
             LinkTexto: p.ProcessId is not null ? "Abrir processo" : p.OportunidadeBusca is not null ? "Ver oportunidade" : null)).ToList());
     }

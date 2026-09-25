@@ -1,64 +1,104 @@
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
-using ComprasMonitor.Collector;
-using ComprasMonitor.Persistence;
+using ComprasMonitor.Collector.Opportunities;
+using ComprasMonitor.Domain;
+using ComprasMonitor.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using ComprasMonitor.Domain.Entities;
+using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Web.Pages.Oportunidades;
 
-public class IndexModel(PncpClient client, PncpImportService importer, ComprasMonitorDbContext db,
-    ILogger<IndexModel> logger) : PageModel
+/// <summary>
+/// Lista as oportunidades apuradas pelos conectores, com filtro por período (futuros/histórico),
+/// busca livre, "só com palavra-chave encontrada", portal, fonte, status e relevância — o "resultado" do que os conectores
+/// descobriram, para revisão humana. Padrão é "futuros": a maior parte da base é histórico.
+/// </summary>
+public class IndexModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
 {
-    [BindProperty(SupportsGet = true)] public PncpSearch Filtro { get; set; } = new();
-    [BindProperty(SupportsGet = true)] public bool Buscar { get; set; }
-    public PncpPage? Resultado { get; set; }
-    public Dictionary<string, Guid> Cadastrados { get; set; } = [];
-    public string? Erro { get; set; }
+    public List<Opportunity> Oportunidades { get; set; } = [];
+    /// <summary>Oportunidades da lista que a empresa já adicionou aos processos: chave
+    /// "portal|idExterno" → processo.</summary>
+    public Dictionary<string, Guid> Adicionadas { get; set; } = [];
+    public static string Chave(string portal, string externalId) => $"{portal}|{externalId}";
+    public int Total { get; set; }
 
-    public async Task OnGetAsync(CancellationToken ct)
+    /// <summary>Oportunidades agrupadas pelo dia (Brasília) em que foram coletadas pela primeira
+    /// vez, dias mais recentes primeiro; dentro do dia, por relevância.</summary>
+    public IEnumerable<IGrouping<DateOnly, Opportunity>> PorDataDeColeta =>
+        Oportunidades
+            .OrderByDescending(o => o.RelevanceScore).ThenByDescending(o => o.LastSeenAt)
+            .GroupBy(o => BrasiliaTime.Date(o.FirstSeenAt))
+            .OrderByDescending(g => g.Key);
+
+    public string? Portal { get; set; }
+    public OpportunitySourceType? SourceType { get; set; }
+    public string? Status { get; set; }
+    public int MinScore { get; set; }
+    public OpportunityPeriod Periodo { get; set; }
+    public string? Busca { get; set; }
+    public bool ComPalavraChave { get; set; }
+
+    public List<string> StatusDisponiveis { get; set; } = [];
+
+    public async Task OnGetAsync(
+        string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
+        OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false)
     {
-        if (!Buscar || !ModelState.IsValid) return;
-        try
-        {
-            Resultado = await client.SearchAsync(Filtro, ct);
-            var ids = Resultado.Data.Select(x => x.NumeroControlePNCP).ToArray();
-            Cadastrados = await db.Processes.Where(p => p.PncpId != null && ids.Contains(p.PncpId))
-                .ToDictionaryAsync(p => p.PncpId!, p => p.Id, ct);
-        }
-        catch (ValidationException ex) { ModelState.AddModelError(string.Empty, ex.Message); }
-        catch (Exception ex) when (IsProviderFailure(ex, ct))
-        {
-            logger.LogWarning(ex, "Falha na consulta PNCP, página {Pagina}", Filtro.Pagina);
-            Erro = "Não foi possível consultar o PNCP agora. Tente novamente em alguns instantes.";
-        }
+        ComPalavraChave = comPalavraChave;
+        Periodo = periodo;
+        Busca = string.IsNullOrWhiteSpace(busca) ? null : busca.Trim();
+        Portal = string.IsNullOrWhiteSpace(portal) ? null : portal;
+        SourceType = sourceType;
+        Status = string.IsNullOrWhiteSpace(status) ? null : status;
+        MinScore = minScore;
+
+        // Status é texto livre por portal (cada um usa seus próprios rótulos — ver Opportunity.Status),
+        // então o filtro lista o que existe de fato na base em vez de um enum fixo.
+        StatusDisponiveis = await db.Opportunities
+            .Where(o => o.Status != null)
+            .Select(o => o.Status!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToListAsync();
+
+        var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable()
+            .ByPeriod(Periodo, DateTimeOffset.UtcNow)
+            .BySearch(Busca)
+            .ByKeywordHit(ComPalavraChave);
+
+        if (Portal is not null)
+            query = query.Where(o => o.Portal == Portal);
+        if (SourceType is not null)
+            query = query.Where(o => o.SourceType == SourceType);
+        if (Status is not null)
+            query = query.Where(o => o.Status == Status);
+        if (MinScore > 0)
+            query = query.Where(o => o.RelevanceScore >= MinScore);
+
+        Total = await query.CountAsync();
+        // Mais recentes primeiro: a página agrupa por dia de coleta (ver PorDataDeColeta).
+        Oportunidades = await query
+            .OrderByDescending(o => o.FirstSeenAt)
+            .ThenByDescending(o => o.RelevanceScore)
+            .Take(100)
+            .ToListAsync();
+
+        var ids = Oportunidades.Select(o => o.ExternalId).Distinct().ToList();
+        Adicionadas = (await db.ProcessSources.AsNoTracking()
+                .Where(ps => ids.Contains(ps.ExternalProcessId))
+                .Select(ps => new { ps.Portal, ps.ExternalProcessId, ps.ProcessId })
+                .ToListAsync())
+            .GroupBy(x => Chave(x.Portal, x.ExternalProcessId))
+            .ToDictionary(g => g.Key, g => g.First().ProcessId);
     }
 
-    public async Task<IActionResult> OnPostAdicionarAsync(string pncpId, CancellationToken ct)
+    /// <summary>Adiciona a oportunidade aos processos monitorados e abre o processo criado (ou o
+    /// já existente, se a empresa já a tinha adicionado).</summary>
+    public async Task<IActionResult> OnPostAdicionarAsync(Guid opportunityId, CancellationToken ct)
     {
-        try
-        {
-            var id = await importer.ImportAsync(pncpId, ct);
-            return RedirectToPage("/Processos/Details", new { id });
-        }
-        catch (ValidationException ex) { ModelState.AddModelError(string.Empty, ex.Message); }
-        catch (Exception ex) when (IsProviderFailure(ex, ct))
-        {
-            logger.LogWarning(ex, "Falha ao importar oportunidade PNCP {PncpId}", pncpId);
-            Erro = "Não foi possível confirmar os dados no PNCP. A oportunidade não foi adicionada; tente novamente.";
-        }
-        return Page();
+        var resultado = await OportunidadeParaProcesso.AdicionarAsync(db, currentCompany.CompanyId, opportunityId, ct);
+        if (resultado is not { } r) return NotFound();
+        return RedirectToPage("/Processos/Details", new { id = r.ProcessId });
     }
-
-    private static bool IsProviderFailure(Exception ex, CancellationToken ct) =>
-        ex is HttpRequestException or JsonException || ex is OperationCanceledException && !ct.IsCancellationRequested;
-
-    public Dictionary<string, string> PageRoute(int page) => new()
-    {
-        ["Buscar"] = "true", ["Filtro.Pagina"] = page.ToString(), ["Filtro.DataFinal"] = Filtro.DataFinal,
-        ["Filtro.DataInicial"] = Filtro.DataInicial,
-        ["Filtro.Uf"] = Filtro.Uf ?? "", ["Filtro.Cnpj"] = Filtro.Cnpj ?? "", ["Filtro.Unidade"] = Filtro.Unidade ?? "",
-        ["Filtro.Modalidade"] = Filtro.Modalidade?.ToString() ?? "", ["Filtro.Termo"] = Filtro.Termo ?? ""
-    };
 }
