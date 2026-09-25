@@ -19,8 +19,21 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
     /// segundo nível").</summary>
     private const int DetailFetchThreshold = 40;
 
+    /// <summary>Score a partir do qual (inclusive) a oportunidade gera o alerta `oportunidade_relevante`
+    /// (ver AlertEngine.EvaluateOportunidadesRelevantesAsync).</summary>
+    public const int AlertThreshold = 50;
+
+    private readonly List<Opportunity> _relevantes = [];
+
+    /// <summary>Oportunidades da última execução de <see cref="RunAsync"/> que passaram a atingir
+    /// <see cref="AlertThreshold"/> — novas já com esse score, ou existentes cujo score subiu
+    /// e cruzou o limiar. Quem gera os alertas por empresa é o chamador: este serviço roda num
+    /// contexto global (sem empresa), e alertas são por empresa (RLS).</summary>
+    public IReadOnlyList<Opportunity> RelevantesNaUltimaExecucao => _relevantes;
+
     public async Task<ConnectorRunLog> RunAsync(IOpportunityConnector connector, CancellationToken cancellationToken)
     {
+        _relevantes.Clear();
         var log = new ConnectorRunLog
         {
             Id = Guid.NewGuid(),
@@ -101,6 +114,7 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
         var rawHash = ChangeDetector.ComputeRawHash(normalized);
         var contentHash = ChangeDetector.ComputeContentHash(normalized);
         var topKeyword = finalResult.Hits.OrderByDescending(h => h.Keyword.Weight).FirstOrDefault()?.Keyword.Keyword;
+        Opportunity? atingiuLimiar = null;
 
         if (existing is null)
         {
@@ -155,6 +169,8 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
                 });
 
             AddHits(opportunity.Id, finalResult, now);
+            if (opportunity.RelevanceScore >= AlertThreshold)
+                atingiuLimiar = opportunity;
             db.OpportunityChangeEvents.Add(new OpportunityChangeEvent
             {
                 Id = Guid.NewGuid(), OpportunityId = opportunity.Id, EventType = OpportunityChangeEventType.NewOpportunity, DetectedAt = now
@@ -195,6 +211,8 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
             if (existing.ContentHash != contentHash)
             {
                 existing.ContentHash = contentHash;
+                if (existing.RelevanceScore < AlertThreshold && finalResult.Score >= AlertThreshold)
+                    atingiuLimiar = existing;
                 existing.RelevanceScore = finalResult.Score;
                 existing.RelevanceLevel = finalResult.Level;
                 existing.DiscoveryKeyword = topKeyword ?? existing.DiscoveryKeyword;
@@ -212,6 +230,8 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (atingiuLimiar is not null)
+            _relevantes.Add(atingiuLimiar);
     }
 
     // Sempre via db.Set().Add() explícito com a FK já setada, nunca opportunity.Colecao.Add(...):

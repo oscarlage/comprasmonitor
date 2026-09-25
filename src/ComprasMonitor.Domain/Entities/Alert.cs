@@ -11,8 +11,14 @@ public sealed class Alert
     public Guid CompanyId { get; set; }
     public Company? Company { get; set; }
 
-    public Guid ProcessId { get; set; }
+    /// <summary>Nulo em alertas que não pertencem a um processo monitorado — hoje, só
+    /// `oportunidade_relevante` (ver OpportunityId).</summary>
+    public Guid? ProcessId { get; set; }
     public Process? Process { get; set; }
+
+    /// <summary>Oportunidade de conector que originou o alerta (`oportunidade_relevante`).</summary>
+    public Guid? OpportunityId { get; set; }
+    public Opportunity? Opportunity { get; set; }
 
     public Guid? ProcessItemId { get; set; }
     public ProcessItem? ProcessItem { get; set; }
@@ -29,11 +35,11 @@ public sealed class Alert
     /// <summary>Trecho de onde o prazo foi extraído — sempre exibido junto do prazo interpretado.</summary>
     public string? TrechoOriginal { get; set; }
 
-    /// <summary>"message" | "proposal" | "item" | "informativo".</summary>
+    /// <summary>"message" | "proposal" | "item" | "informativo" | "opportunity".</summary>
     public required string OrigemTipo { get; set; }
     public Guid OrigemId { get; set; }
 
-    /// <summary>"{evento}:{process_id}:{origem_id}" — chave de deduplicação.</summary>
+    /// <summary>"{evento}:{process_id}:{origem_id}" — chave de deduplicação (alertas de oportunidade: "{evento}:{opportunity_id}").</summary>
     public required string DedupKey { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

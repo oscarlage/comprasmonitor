@@ -62,7 +62,9 @@
     atual = item;
     tituloEl.textContent = item.titulo;
     corpoEl.textContent = item.corpo;
-    abrirEl.href = `/Processos/Details/${item.processId}`;
+    abrirEl.hidden = !item.link;
+    abrirEl.href = item.link ?? "#";
+    abrirEl.textContent = item.linkTexto ?? "";
     overlay.hidden = false;
 
     if (audioAtivado()) {

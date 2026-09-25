@@ -94,6 +94,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("OpportunityId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("OrigemId")
                         .HasColumnType("uuid");
 
@@ -104,7 +107,7 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PrazoEm")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("ProcessId")
+                    b.Property<Guid?>("ProcessId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ProcessItemId")
@@ -122,6 +125,8 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId");
 
                     b.HasIndex("ProcessItemId");
 
@@ -1798,11 +1803,15 @@ namespace ComprasMonitor.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
                         .WithMany()
                         .HasForeignKey("ProcessId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ComprasMonitor.Domain.Entities.ProcessItem", "ProcessItem")
                         .WithMany()
@@ -1810,6 +1819,8 @@ namespace ComprasMonitor.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Company");
+
+                    b.Navigation("Opportunity");
 
                     b.Navigation("Process");
 

@@ -11,7 +11,8 @@ namespace ComprasMonitor.Collector.Alerting;
 ///
 /// Cobre `convocacao_dirigida` (destinatário exato), `mencao_empresa` (CNPJ/razão
 /// social/alias em qualquer mensagem — ver MencaoDetector) e `palavra_chave_processo`
-/// (palavras-chave/concorrentes cadastrados por processo — ver KeywordDetector). Os
+/// (palavras-chave/concorrentes cadastrados por processo — ver KeywordDetector), além de
+/// `oportunidade_relevante` (conectores de oportunidades, sem processo). Os
 /// demais eventos do catálogo (DefaultAlertRules) entram depois, reusando
 /// ResolveDestinatariosAsync/CriarEntregasAsync.
 /// </summary>
@@ -123,11 +124,57 @@ public static class AlertEngine
         }
     }
 
-    private static async Task CriarAlertaSeNovoAsync(
+    /// <summary>
+    /// `oportunidade_relevante`: oportunidade de conector que atingiu o score de alerta (ver
+    /// OpportunitySyncService.AlertThreshold). Não há processo — os destinatários caem no
+    /// fallback "processo sem vendedor" (gerentes comerciais). Oportunidade que a empresa já
+    /// adicionou aos processos não alerta: ela já está sendo acompanhada.
+    /// </summary>
+    public static async Task EvaluateOportunidadesRelevantesAsync(
+        ComprasMonitorDbContext db, Guid companyId, IReadOnlyList<Opportunity> oportunidades, CancellationToken cancellationToken = default)
+    {
+        if (oportunidades.Count == 0)
+            return;
+
+        var rule = await db.AlertRules.FirstOrDefaultAsync(
+            r => r.CompanyId == companyId && r.Evento == "oportunidade_relevante" && r.Ativo, cancellationToken);
+        if (rule is null)
+            return;
+
+        var externalIds = oportunidades.Select(o => o.ExternalId).Distinct().ToList();
+        var jaAdicionadas = (await db.ProcessSources
+                .Where(ps => ps.CompanyId == companyId && externalIds.Contains(ps.ExternalProcessId))
+                .Select(ps => new { ps.Portal, ps.ExternalProcessId })
+                .ToListAsync(cancellationToken))
+            .Select(x => (x.Portal, x.ExternalProcessId))
+            .ToHashSet();
+
+        foreach (var opp in oportunidades)
+        {
+            if (jaAdicionadas.Contains((opp.Portal, opp.ExternalId)))
+                continue;
+
+            var prazo = opp.ProposalEndAt ?? opp.SessionAt;
+            await CriarAlertaAsync(db, rule, companyId, processId: null, opportunityId: opp.Id, "opportunity", opp.Id,
+                corpo: opp.Object ?? opp.Title ?? opp.ExternalId,
+                titulo: $"Oportunidade relevante ({opp.RelevanceScore}%) — {opp.Portal.ToUpperInvariant()} {opp.ProcessNumber ?? opp.ExternalId}",
+                prazoEm: prazo, trechoOriginal: null, dedupKey: $"{rule.Evento}:{opp.Id}", cancellationToken);
+        }
+    }
+
+    private static Task CriarAlertaSeNovoAsync(
         ComprasMonitorDbContext db, AlertRule rule, Guid companyId, Guid processId, string origemTipo, Guid origemId, string corpo,
         string titulo, DateTimeOffset? prazoEm, string? trechoOriginal, CancellationToken cancellationToken, string? dedupSuffix = null)
     {
         var dedupKey = dedupSuffix is null ? $"{rule.Evento}:{processId}:{origemId}" : $"{rule.Evento}:{processId}:{origemId}:{dedupSuffix}";
+        return CriarAlertaAsync(db, rule, companyId, processId, opportunityId: null, origemTipo, origemId, corpo, titulo, prazoEm, trechoOriginal,
+            dedupKey, cancellationToken);
+    }
+
+    private static async Task CriarAlertaAsync(
+        ComprasMonitorDbContext db, AlertRule rule, Guid companyId, Guid? processId, Guid? opportunityId, string origemTipo, Guid origemId,
+        string corpo, string titulo, DateTimeOffset? prazoEm, string? trechoOriginal, string dedupKey, CancellationToken cancellationToken)
+    {
         var jaExiste = await db.Alerts.AnyAsync(a => a.CompanyId == companyId && a.DedupKey == dedupKey, cancellationToken);
         if (jaExiste)
             return;
@@ -137,6 +184,7 @@ public static class AlertEngine
             Id = Guid.NewGuid(),
             CompanyId = companyId,
             ProcessId = processId,
+            OpportunityId = opportunityId,
             Evento = rule.Evento,
             Severidade = rule.Severidade,
             Titulo = titulo,
@@ -190,13 +238,13 @@ public static class AlertEngine
 
     /// <summary>
     /// Resolução de destinatários (ver módulo de alertas §6): vendedores atribuídos
-    /// e/ou gerentes comerciais conforme a regra; processo sem vendedor atribuído
-    /// força o envio ao(s) gerente(s), mesmo que a regra não marque NotificarGerente.
+    /// e/ou gerentes comerciais conforme a regra; processo sem vendedor atribuído (ou alerta
+    /// sem processo) força o envio ao(s) gerente(s), mesmo que a regra não marque NotificarGerente.
     /// </summary>
     private static async Task<IReadOnlyList<User>> ResolveDestinatariosAsync(
-        ComprasMonitorDbContext db, Guid companyId, Guid processId, AlertRule rule, CancellationToken cancellationToken)
+        ComprasMonitorDbContext db, Guid companyId, Guid? processId, AlertRule rule, CancellationToken cancellationToken)
     {
-        var vendedores = await db.ProcessAssignments
+        var vendedores = processId is null ? [] : await db.ProcessAssignments
             .Where(a => a.ProcessId == processId && a.Papel == AssignmentRole.Vendedor)
             .Select(a => a.User!)
             .Where(u => u.Active)

@@ -78,8 +78,8 @@ public class MeusCanaisModel(ComprasMonitorDbContext db) : PageModel
     /// <summary>
     /// Cria um alerta crítico de mentira, só para o usuário confirmar que o alerta visual/
     /// sonoro do canal Sistema está funcionando (ver seção 22 do documento de arquitetura:
-    /// botão "Testar alerta"). Precisa de um processo já cadastrado para anexar o alerta —
-    /// Alert.ProcessId não é opcional.
+    /// botão "Testar alerta"). Anexado a um processo já cadastrado para o botão "Abrir
+    /// processo" do alerta ter para onde levar.
     /// </summary>
     public async Task<IActionResult> OnPostTestarAlertaAsync()
     {

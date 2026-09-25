@@ -11,17 +11,29 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// </summary>
 public static class AlertasEndpoint
 {
-    public sealed record PendenteView(Guid DeliveryId, Guid AlertId, string Titulo, string Corpo, string Severidade, Guid ProcessId, DateTimeOffset CriadoEm);
+    /// <summary>`Link`/`LinkTexto`: o que o botão do alerta abre — o processo, ou, em alertas de
+    /// oportunidade de conector (sem processo), a lista de oportunidades já filtrada nela.</summary>
+    public sealed record PendenteView(Guid DeliveryId, Guid AlertId, string Titulo, string Corpo, string Severidade, Guid? ProcessId, DateTimeOffset CriadoEm,
+        string? Link, string? LinkTexto);
 
     public static async Task<IResult> HandlePendentesAsync(ComprasMonitorDbContext db, Guid userId, CancellationToken cancellationToken)
     {
         var pendentes = await db.AlertDeliveries
             .Where(d => d.UserId == userId && d.TipoCanal == NotificationChannelType.Sistema
                 && (d.Status == AlertDeliveryStatus.Pendente || d.Status == AlertDeliveryStatus.Enviado))
-            .Select(d => new PendenteView(d.Id, d.AlertId, d.Alert!.Titulo, d.Alert.Corpo, d.Alert.Severidade.ToString(), d.Alert.ProcessId, d.Alert.CreatedAt))
+            .Select(d => new
+            {
+                d.Id, d.AlertId, d.Alert!.Titulo, d.Alert.Corpo, d.Alert.Severidade, d.Alert.ProcessId, d.Alert.CreatedAt,
+                OportunidadeBusca = d.Alert.Opportunity != null ? d.Alert.Opportunity.ProcessNumber ?? d.Alert.Opportunity.Object : null,
+            })
             .ToListAsync(cancellationToken);
 
-        return Results.Ok(pendentes);
+        return Results.Ok(pendentes.Select(p => new PendenteView(
+            p.Id, p.AlertId, p.Titulo, p.Corpo, p.Severidade.ToString(), p.ProcessId, p.CreatedAt,
+            Link: p.ProcessId is { } processId ? $"/Processos/Details/{processId}"
+                : p.OportunidadeBusca is { } busca ? $"/Conectores/Oportunidades?periodo=Todos&busca={Uri.EscapeDataString(busca)}"
+                : null,
+            LinkTexto: p.ProcessId is not null ? "Abrir processo" : p.OportunidadeBusca is not null ? "Ver oportunidade" : null)).ToList());
     }
 
     public static async Task<IResult> HandleReconhecerAsync(ComprasMonitorDbContext db, Guid userId, Guid deliveryId, CancellationToken cancellationToken)

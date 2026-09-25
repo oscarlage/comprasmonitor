@@ -29,6 +29,7 @@ public static class DefaultAlertRules
         new("concorrente_desclassificado", AlertSeverity.Medio, true, false, ["telegram"], false),
         new("novo_informativo", AlertSeverity.Medio, true, false, ["telegram"], false),
         new("certame_homologado", AlertSeverity.Medio, true, false, ["telegram"], false),
+        new("oportunidade_relevante", AlertSeverity.Alto, true, true, ["sistema", "telegram", "email"], false),
         new("mensagem_geral", AlertSeverity.Baixo, false, false, [], false),
         new("proposta_atualizada", AlertSeverity.Baixo, false, false, [], false),
     ];

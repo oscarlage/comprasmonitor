@@ -71,6 +71,36 @@ public class OpportunitySyncServiceTests
     }
 
     [Fact]
+    public async Task OportunidadeNovaNoLimiarDeAlerta_EntraEmRelevantes_SoNaPrimeiraColeta()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        await SeedAccessPointKeywordAsync(factory.Db);
+
+        var connector = new FakeConnector(() => [BaseOpportunity()]);
+        var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
+
+        await service.RunAsync(connector, CancellationToken.None);
+        Assert.Equal("PRC1", Assert.Single(service.RelevantesNaUltimaExecucao).ExternalId);
+
+        await service.RunAsync(connector, CancellationToken.None);
+        Assert.Empty(service.RelevantesNaUltimaExecucao);
+    }
+
+    [Fact]
+    public async Task OportunidadeAbaixoDoLimiar_NaoEntraEmRelevantes()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        await SeedAccessPointKeywordAsync(factory.Db);
+
+        var connector = new FakeConnector(() => [BaseOpportunity(objeto: "Aquisição de cadeiras de escritório")]);
+        var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
+
+        await service.RunAsync(connector, CancellationToken.None);
+
+        Assert.Empty(service.RelevantesNaUltimaExecucao);
+    }
+
+    [Fact]
     public async Task SegundaColeta_SemAlteracao_NaoDuplicaENaoGeraEvento()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());

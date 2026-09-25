@@ -1,4 +1,5 @@
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Alerting;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
@@ -71,6 +72,7 @@ public sealed class OpportunitySyncBackgroundService(
                     continue;
 
                 var log = await syncService.RunAsync(connector, ct);
+                await AlertarRelevantesAsync(connectionString, syncService.RelevantesNaUltimaExecucao, ct);
 
                 setting.LastRunAt = now;
                 setting.NextRunAt = now.AddMinutes(setting.IntervalMinutes);
@@ -83,6 +85,31 @@ public sealed class OpportunitySyncBackgroundService(
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Falha ao sincronizar o conector {ConnectorId}", connector.Info.ConnectorId);
+            }
+        }
+    }
+
+    /// <summary>Oportunidades são globais, alertas são por empresa (RLS): gera o alerta
+    /// `oportunidade_relevante` uma vez para cada empresa, cada uma no seu próprio contexto.</summary>
+    private async Task AlertarRelevantesAsync(string connectionString, IReadOnlyList<Opportunity> relevantes, CancellationToken ct)
+    {
+        if (relevantes.Count == 0)
+            return;
+
+        List<Guid> empresas;
+        await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
+            empresas = await lookupDb.Companies.Select(c => c.Id).ToListAsync(ct);
+
+        foreach (var companyId in empresas)
+        {
+            try
+            {
+                await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
+                await AlertEngine.EvaluateOportunidadesRelevantesAsync(db, companyId, relevantes, ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Falha ao gerar alertas de oportunidade para a empresa {CompanyId}", companyId);
             }
         }
     }

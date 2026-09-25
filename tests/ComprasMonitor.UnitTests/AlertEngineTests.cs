@@ -233,4 +233,76 @@ public class AlertEngineTests
 
         Assert.Empty(await f.Db.Alerts.ToListAsync());
     }
+
+    private static async Task<(Opportunity Oportunidade, Guid GerenteId)> SeedOportunidadeAsync(TestDbContextFactory f)
+    {
+        var (_, _) = await SeedAsync(f, comRegraMencao: false);
+        var gerenteId = Guid.NewGuid();
+        f.Db.Users.Add(new User { Id = gerenteId, CompanyId = f.CompanyId, Name = "Gerente", Email = "gerente@teste.com", PasswordHash = "x", GerenteComercial = true });
+        f.Db.NotificationChannels.Add(new NotificationChannel
+        {
+            Id = Guid.NewGuid(), UserId = gerenteId, Tipo = NotificationChannelType.Sistema, Endereco = "", Verificado = true, Ativo = true,
+        });
+        f.Db.AlertRules.Add(new AlertRule
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, Evento = "oportunidade_relevante", Severidade = AlertSeverity.Alto,
+            NotificarVendedor = true, NotificarGerente = true, Canais = ["sistema"], IgnoraSilencio = false, Ativo = true,
+        });
+        var agora = DateTimeOffset.UtcNow;
+        var oportunidade = new Opportunity
+        {
+            Id = Guid.NewGuid(), Portal = "fieb", Connector = "fieb.processos", SourceType = OpportunitySourceType.Processo,
+            ExternalId = "PRC1", ProcessNumber = "PRC1", Object = "Aquisição de Access Point", RelevanceScore = 50,
+            RelevanceLevel = RelevanceLevel.Analisar, CapturedAt = agora, FirstSeenAt = agora, LastSeenAt = agora, UpdatedAt = agora,
+        };
+        f.Db.Opportunities.Add(oportunidade);
+        await f.Db.SaveChangesAsync();
+        return (oportunidade, gerenteId);
+    }
+
+    [Fact]
+    public async Task OportunidadeRelevante_CriaAlertaSemProcessoEEntregaAoGerente()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, gerenteId) = await SeedOportunidadeAsync(f);
+
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+
+        var alert = await f.Db.Alerts.SingleAsync();
+        Assert.Equal("oportunidade_relevante", alert.Evento);
+        Assert.Null(alert.ProcessId);
+        Assert.Equal(oportunidade.Id, alert.OpportunityId);
+        var entrega = await f.Db.AlertDeliveries.SingleAsync();
+        Assert.Equal(gerenteId, entrega.UserId);
+    }
+
+    [Fact]
+    public async Task MesmaOportunidadeAvaliadaDeNovo_NaoDuplicaAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, _) = await SeedOportunidadeAsync(f);
+
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+
+        Assert.Single(await f.Db.Alerts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task OportunidadeJaAdicionadaAosProcessos_NaoAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, _) = await SeedOportunidadeAsync(f);
+        var processId = await f.Db.Processes.Select(p => p.Id).FirstAsync();
+        f.Db.ProcessSources.Add(new ProcessSource
+        {
+            Id = Guid.NewGuid(), ProcessId = processId, CompanyId = f.CompanyId, Portal = "fieb", Connector = "fieb.processos",
+            ExternalProcessId = "PRC1", CreatedAt = DateTimeOffset.UtcNow,
+        });
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+
+        Assert.Empty(await f.Db.Alerts.ToListAsync());
+    }
 }
