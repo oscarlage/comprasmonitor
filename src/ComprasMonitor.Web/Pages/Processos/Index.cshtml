@@ -61,6 +61,7 @@ else
                         <th>Portal</th>
                         <th>Processo</th>
                         <th>Órgão</th>
+                        <th title="Abertura da sessão; sem ela, fim do prazo de propostas">Certame</th>
                         <th>Origem</th>
                         <th>Status</th>
                         <th>Atualização</th>
@@ -68,6 +69,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
+                    @{ var agora = DateTimeOffset.UtcNow; }
                     @foreach (var processo in Model.Processos)
                     {
                         var identificador = processo.ComprasGovId ?? processo.PncpId ?? "—";
@@ -90,6 +92,18 @@ else
                                 </a>
                             </td>
                             <td>@(processo.OrgaoNome ?? "—")</td>
+                            <td class="text-nowrap">
+                                @if (ComprasMonitor.Web.Infrastructure.DataCertame.De(processo) is { } certame)
+                                {
+                                    var passado = certame < agora;
+                                    <div class="@(passado ? "cm-meta" : "cm-id-strong")">@IndexModel.HoraBrasilia(certame.UtcDateTime)</div>
+                                    <div class="cm-id-muted">@ComprasMonitor.Web.Infrastructure.DataCertame.Relativo(certame, agora)</div>
+                                }
+                                else
+                                {
+                                    <span class="cm-meta">—</span>
+                                }
+                            </td>
                             <td>@processo.Origin</td>
                             <td><partial name="_StatusBadge" model="@processo.MonitoringStatus" /></td>
                             <td class="cm-meta">@(processo.LastSyncAt is { } ls ? IndexModel.HoraBrasilia(ls.UtcDateTime) : "Nunca sincronizado")</td>

@@ -68,6 +68,10 @@ public sealed class Process
     /// <summary>Código bruto do critério de julgamento observado no portal. Nunca enum.</summary>
     public string? CriterioJulgamento { get; set; }
 
+    /// <summary>Valor estimado total divulgado pelo portal de origem (hoje só a FIEB, que o
+    /// exibe arredondado ao real). Nos processos Compras.gov o estimado fica nos itens.</summary>
+    public decimal? ValorEstimadoTotal { get; set; }
+
     public ProcessOrigin Origin { get; set; } = ProcessOrigin.Manual;
     public MonitoringStatus MonitoringStatus { get; set; } = MonitoringStatus.Interesse;
     public bool MonitoringEnabled { get; set; } = true;
@@ -83,6 +87,7 @@ public sealed class Process
     public ICollection<Participant> Participants { get; set; } = new List<Participant>();
     public ICollection<Message> Messages { get; set; } = new List<Message>();
     public ICollection<Informativo> Informativos { get; set; } = new List<Informativo>();
+    public ICollection<ProcessDocument> Documents { get; set; } = new List<ProcessDocument>();
 
     /// <summary>Identidades externas deste processo por portal — ver ProcessSource e
     /// docs/ARQUITETURA_CONECTORES.md. Coexiste, por ora, com ComprasGovId/Pncp* acima.</summary>

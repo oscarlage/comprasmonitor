@@ -14,7 +14,9 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// busca livre, "só com palavra-chave encontrada", portal, fonte, status e relevância — o "resultado" do que os conectores
 /// descobriram, para revisão humana. Padrão é "futuros": a maior parte da base é histórico.
 /// </summary>
-public class IndexModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
+public class IndexModel(
+    ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany,
+    ComprasMonitor.Collector.ConnectorProcessSyncService conectorSync, ILogger<IndexModel> logger) : PageModel
 {
     public List<Opportunity> Oportunidades { get; set; } = [];
     /// <summary>Oportunidades da lista que a empresa já adicionou aos processos: chave
@@ -108,6 +110,16 @@ public class IndexModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor curr
     {
         var resultado = await OportunidadeParaProcesso.AdicionarAsync(db, currentCompany.CompanyId, opportunityId, ct);
         if (resultado is not { } r) return NotFound();
+        if (r.Novo)
+        {
+            // Já abre o processo com itens, esclarecimentos e documentos do portal; se o portal
+            // não responder agora, o ciclo automático completa depois.
+            try { await conectorSync.SyncAsync(db, r.ProcessId, ct: ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Primeira leitura do portal falhou para o processo {ProcessId}", r.ProcessId);
+            }
+        }
         return RedirectToPage("/Processos/Details", new { id = r.ProcessId });
     }
 }

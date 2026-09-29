@@ -14,6 +14,8 @@ public static class SyncRunOrigens
     public const string Coletor = "COLETOR";
     public const string ApiOficial = "API_OFICIAL";
     public const string Extensao = "EXTENSAO";
+    /// <summary>Conector HTTP do portal de origem (FIEB) — ver ConnectorProcessSyncService.</summary>
+    public const string Conector = "CONECTOR";
 }
 
 public sealed class SyncRun

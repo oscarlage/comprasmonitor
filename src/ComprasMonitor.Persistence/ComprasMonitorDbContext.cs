@@ -29,6 +29,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<AgendaEvento> AgendaEventos => Set<AgendaEvento>();
     public DbSet<Informativo> Informativos => Set<Informativo>();
+    public DbSet<ProcessDocument> ProcessDocuments => Set<ProcessDocument>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<DiagnosticCapture> DiagnosticCaptures => Set<DiagnosticCapture>();
@@ -78,6 +79,7 @@ public sealed class ComprasMonitorDbContext(
         {
             b.HasIndex(x => new { x.CompanyId, x.ComprasGovId }).IsUnique();
             b.Property(x => x.PncpId).HasMaxLength(40);
+            b.Property(x => x.ValorEstimadoTotal).HasPrecision(18, 4);
             b.HasIndex(x => new { x.CompanyId, x.PncpId }).IsUnique();
             b.HasOne(x => x.Company).WithMany(x => x.Processes).HasForeignKey(x => x.CompanyId);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
@@ -156,6 +158,13 @@ public sealed class ComprasMonitorDbContext(
         {
             b.HasIndex(x => new { x.ProcessId, x.ContentHash }).IsUnique();
             b.HasOne(x => x.Process).WithMany(x => x.Informativos).HasForeignKey(x => x.ProcessId);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ProcessDocument>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.Url }).IsUnique();
+            b.HasOne(x => x.Process).WithMany(x => x.Documents).HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
         });
 

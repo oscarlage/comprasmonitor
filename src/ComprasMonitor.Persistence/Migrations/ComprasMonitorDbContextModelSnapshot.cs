@@ -1338,6 +1338,10 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<int>("Uasg")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("ValorEstimadoTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "ComprasGovId")
@@ -1376,6 +1380,40 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ProcessAssignments");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Info")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessId", "Url")
+                        .IsUnique();
+
+                    b.ToTable("ProcessDocuments");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessItem", b =>
@@ -2064,6 +2102,17 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessDocument", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithMany("Documents")
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Process");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessItem", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.ProcessItem", "ParentItem")
@@ -2188,6 +2237,8 @@ namespace ComprasMonitor.Persistence.Migrations
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Process", b =>
                 {
+                    b.Navigation("Documents");
+
                     b.Navigation("Informativos");
 
                     b.Navigation("Items");

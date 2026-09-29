@@ -98,6 +98,10 @@
         <div class="cm-summary-value"><span class="cm-dot @(Model.Processo.MonitoringEnabled ? "cm-dot-on" : "cm-dot-off")"></span>@(Model.Processo.MonitoringEnabled ? "Ativo" : "Inativo")</div>
     </div>
     <div class="cm-summary-item">
+        <div class="cm-summary-label">Data do certame</div>
+        <div class="cm-summary-value">@(Model.DataCertame is { } certame ? $"{ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(certame)} · {ComprasMonitor.Web.Infrastructure.DataCertame.Relativo(certame, DateTimeOffset.UtcNow)}" : "Não informada")</div>
+    </div>
+    <div class="cm-summary-item">
         <div class="cm-summary-label">Origem</div>
         <div class="cm-summary-value">@Model.Processo.Origin</div>
     </div>
@@ -163,6 +167,51 @@
         </div>
     }
 </div>
+
+@if (Model.FonteConector is { } fonte)
+{
+    var portalLabel = ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Portals
+        .FirstOrDefault(x => x.Portal == fonte.Portal).Label ?? fonte.Portal.ToUpperInvariant();
+    <section id="portal" class="cm-card mb-4">
+        <div class="cm-card-header">
+            <div>
+                <h2 class="cm-card-title">Portal de origem — @portalLabel</h2>
+                <p class="cm-card-subtitle">Lido direto da página pública do portal a cada 30 minutos, sem extensão. Propostas, lances e resultado ficam na área autenticada do fornecedor e não são coletados.</p>
+            </div>
+            <form method="post" asp-page-handler="AtualizarPortal" asp-route-id="@Model.Processo.Id" class="m-0">
+                <button type="submit" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Atualizar agora</button>
+            </form>
+        </div>
+        <dl class="cm-field-grid">
+            <div><div class="cm-field-label">Processo no portal</div><div class="cm-field-value">@if (fonte.ExternalUrl is not null) { <a href="@fonte.ExternalUrl" target="_blank" rel="noopener noreferrer">@fonte.ExternalProcessId <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a> } else { @fonte.ExternalProcessId }</div></div>
+            <div><div class="cm-field-label">Status no portal</div><div class="cm-field-value">@(fonte.StatusPortal ?? "—")</div></div>
+            <div><div class="cm-field-label">Critério</div><div class="cm-field-value">@(Model.Processo.CriterioJulgamento ?? "—")</div></div>
+            <div><div class="cm-field-label">Valor estimado</div><div class="cm-field-value">@(Model.Processo.ValorEstimadoTotal is { } valor ? DetailsModel.Moeda(valor) : "Não divulgado")</div></div>
+            <div><div class="cm-field-label">Última leitura do portal</div><div class="cm-field-value">@(fonte.LastSyncAt is { } lido ? DetailsModel.HoraBrasilia(lido.UtcDateTime) : "Ainda não lido")</div></div>
+        </dl>
+        <hr class="my-3" style="border-color: var(--cm-border);" />
+        <div class="cm-field-label mb-2">Documentos (@Model.Documentos.Count)</div>
+        @if (Model.Documentos.Count == 0)
+        {
+            <p class="cm-meta mb-0">Nenhum documento lido ainda.</p>
+        }
+        else
+        {
+            <ul class="list-unstyled mb-0">
+                @foreach (var documento in Model.Documentos)
+                {
+                    var novo = documento.FirstSeenAt > DateTimeOffset.UtcNow.AddDays(-3);
+                    <li class="mb-1">
+                        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
+                        <a href="@documento.Url" target="_blank" rel="noopener noreferrer">@documento.Nome</a>
+                        @if (documento.Info is not null) { <small class="cm-meta">· @documento.Info</small> }
+                        @if (novo) { <span class="badge bg-warning text-dark ms-1" title="Visto pela primeira vez em @DetailsModel.HoraBrasilia(documento.FirstSeenAt.UtcDateTime)">novo</span> }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
 
 <div class="cm-card mb-4">
     <div class="cm-card-header">
@@ -238,7 +287,28 @@
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
             Icon: "list-check",
             Title: "Nenhum item coletado ainda",
-            Description: "Itens aparecem aqui após uma captura da extensão de navegador."))" />
+            Description: Model.FonteConector is not null
+                ? "Itens aparecem aqui após a leitura do portal de origem (botão Atualizar agora no card do portal)."
+                : "Itens aparecem aqui após uma captura da extensão de navegador."))" />
+    }
+    else if (Model.FonteConector is not null)
+    {
+        @* Portal lido pelo servidor: só lotes/itens publicados, sem propostas (área autenticada). *@
+        <div class="table-responsive"><table class="table cm-table table-sm mb-0">
+            <thead><tr><th>Lote / item</th><th>Descrição</th><th class="text-end">Qtd.</th><th>Unidade</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model.ItensOrdenados)
+                {
+                    var grupo = item.Tipo == "G";
+                    <tr class="@(grupo ? "fw-semibold" : "")">
+                        <td class="text-nowrap">@(item.ParentItemId is null ? "" : "↳ ")@item.Identificador</td>
+                        <td>@item.Descricao</td>
+                        <td class="text-end">@(grupo ? $"{item.QtdeItensDoGrupo} item(ns)" : item.QuantidadeSolicitada?.ToString() ?? "—")</td>
+                        <td>@(grupo ? "" : item.UnidadeFornecimento)</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
     }
     else
     {

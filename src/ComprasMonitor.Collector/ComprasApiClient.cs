@@ -29,7 +29,10 @@ public sealed class ComprasApiClient(HttpClient http)
         [property: JsonPropertyName("codigoModalidade")] int? CodigoModalidade,
         [property: JsonPropertyName("modalidadeNome")] string? ModalidadeNome,
         [property: JsonPropertyName("objetoCompra")] string? ObjetoCompra,
-        [property: JsonPropertyName("orgaoEntidadeRazaoSocial")] string? OrgaoEntidadeRazaoSocial);
+        [property: JsonPropertyName("orgaoEntidadeRazaoSocial")] string? OrgaoEntidadeRazaoSocial,
+        // Texto cru, sem fuso (horário de Brasília) — mesmo formato dos campos Pncp* de Process.
+        [property: JsonPropertyName("dataAberturaPropostaPncp")] string? DataAberturaPropostaPncp = null,
+        [property: JsonPropertyName("dataEncerramentoPropostaPncp")] string? DataEncerramentoPropostaPncp = null);
 
     public sealed record ItemContratacao(
         [property: JsonPropertyName("idCompra")] string IdCompra,

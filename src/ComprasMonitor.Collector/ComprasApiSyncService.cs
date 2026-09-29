@@ -71,6 +71,10 @@ public sealed class ComprasApiSyncService(ComprasApiClient client)
         // em branco, nunca sobrescreve o que ele digitou (mesma regra de PncpImportService).
         process.Object ??= contratacao.ObjetoCompra;
         process.OrgaoNome ??= contratacao.OrgaoEntidadeRazaoSocial;
+        // Datas são do órgão e podem ser remarcadas — sempre as da última consulta. O
+        // encerramento das propostas é a data do certame na ausência da abertura da sessão.
+        process.PncpAberturaProposta = contratacao.DataAberturaPropostaPncp ?? process.PncpAberturaProposta;
+        process.PncpEncerramentoProposta = contratacao.DataEncerramentoPropostaPncp ?? process.PncpEncerramentoProposta;
 
         var itens = await client.BuscarItensAsync(contratacao.IdCompra, ct);
         run.EndpointsCalled = 2;

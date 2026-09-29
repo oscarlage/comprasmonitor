@@ -50,6 +50,10 @@ builder.Services.AddHttpClient(ComprasMonitor.Collector.Opportunities.Opportunit
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.KeywordService>();
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.OpportunitySyncService>();
 builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
+// Processos adicionados a partir dos conectores (FIEB): página pública do portal, sem extensão.
+builder.Services.AddScoped(sp => new ConnectorProcessSyncService(sp.GetRequiredService<IHttpClientFactory>()
+    .CreateClient(ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.HttpClientName)));
+builder.Services.AddHostedService<ConnectorProcessSyncBackgroundService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

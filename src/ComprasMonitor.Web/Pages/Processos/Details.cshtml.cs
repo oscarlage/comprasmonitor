@@ -9,7 +9,7 @@ namespace ComprasMonitor.Web.Pages.Processos;
 
 public class DetailsModel(
     ComprasMonitorDbContext db, ComprasGovSyncService syncService, ComprasApiSyncService apiSync,
-    ILogger<DetailsModel> logger) : PageModel
+    ConnectorProcessSyncService conectorSync, ILogger<DetailsModel> logger) : PageModel
 {
     public Process Processo { get; set; } = null!;
     public IList<SyncRun> SyncRuns { get; set; } = [];
@@ -33,9 +33,14 @@ public class DetailsModel(
     {
         SyncRunOrigens.ApiOficial => "API oficial",
         SyncRunOrigens.Extensao => "Extensão",
+        SyncRunOrigens.Conector => "Portal de origem",
         _ => "Coletor automático",
     };
     public IList<Informativo> Informativos { get; set; } = [];
+    public IList<ProcessDocument> Documentos { get; set; } = [];
+    /// <summary>Fonte de um portal lido pelo servidor (FIEB) — nulo nos demais processos.</summary>
+    public ProcessSource? FonteConector => Processo.Sources.FirstOrDefault(s => ConnectorProcessSyncService.Suporta(s.Portal));
+    public DateTimeOffset? DataCertame => ComprasMonitor.Web.Infrastructure.DataCertame.De(Processo);
     public IList<AgendaEvento> EventosAgenda { get; set; } = [];
     public Dictionary<Guid, int> PropostasPorItem { get; set; } = [];
     public Dictionary<Guid, List<Proposal>> TodasPropostasPorItem { get; set; } = [];
@@ -99,6 +104,8 @@ public class DetailsModel(
             .OrderBy(i => i.NumeroGrupo).ThenBy(i => i.NumeroItemCompra).ToListAsync();
         Informativos = await db.Informativos.AsNoTracking().Where(i => i.ProcessId == id)
             .OrderByDescending(i => i.DataHoraInclusao).ToListAsync();
+        Documentos = await db.ProcessDocuments.AsNoTracking().Where(d => d.ProcessId == id)
+            .OrderBy(d => d.FirstSeenAt).ThenBy(d => d.Nome).ToListAsync();
         EventosAgenda = await db.AgendaEventos.AsNoTracking().Where(e => e.ProcessId == id)
             .OrderByDescending(e => e.CreatedAt).ToListAsync();
 
@@ -241,6 +248,29 @@ public class DetailsModel(
             TempData["OficialErro"] = true;
         }
         return RedirectToPage(null, null, new { id }, "oficial");
+    }
+
+    /// <summary>Lê a página pública do portal de origem (FIEB) na hora, sem esperar o ciclo de 30min.</summary>
+    public async Task<IActionResult> OnPostAtualizarPortalAsync(Guid id)
+    {
+        if (!await db.Processes.AnyAsync(p => p.Id == id))
+            return NotFound();
+
+        try
+        {
+            var resultado = await conectorSync.SyncAsync(db, id, ct: HttpContext.RequestAborted);
+            TempData["OficialStatus"] = resultado is { } r
+                ? $"Portal lido agora: {r.Itens} item(ns), {r.EsclarecimentosNovos} esclarecimento(s) novo(s), {r.DocumentosNovos} documento(s) novo(s)."
+                : "Este processo não tem vínculo com um portal lido automaticamente.";
+            TempData["OficialErro"] = resultado is null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or DbUpdateException)
+        {
+            logger.LogWarning(ex, "Falha ao ler o portal de origem do processo {ProcessId}", id);
+            TempData["OficialStatus"] = $"O portal não respondeu como esperado: {ex.Message} O ciclo automático tenta de novo a cada 30 minutos.";
+            TempData["OficialErro"] = true;
+        }
+        return RedirectToPage(null, null, new { id }, "portal");
     }
 
     public sealed class AtribuirInput
