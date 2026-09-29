@@ -25,10 +25,6 @@
             {
                 <partial name="_PortalBadge" model="@badge" />
             }
-            @foreach (var fonte in Model.Processo.Sources.Where(f => f.Portal is not ComprasMonitor.Domain.Connectors.PortalIds.ComprasGov and not ComprasMonitor.Domain.Connectors.PortalIds.Pncp))
-            {
-                <partial name="_PortalBadge" model="@(new ComprasMonitor.Web.Pages.Shared.PortalBadgeViewModel(fonte.Portal, fonte.ExternalUrl))" />
-            }
             <partial name="_StatusBadge" model="@Model.Processo.MonitoringStatus" />
             <span class="cm-status @(Model.Processo.MonitoringEnabled ? "status-success" : "status-encerrado")">
                 <span class="cm-dot @(Model.Processo.MonitoringEnabled ? "cm-dot-on" : "cm-dot-off")"></span>

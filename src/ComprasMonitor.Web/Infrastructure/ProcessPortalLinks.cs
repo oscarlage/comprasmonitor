@@ -7,20 +7,32 @@ using ComprasMonitor.Web.Pages.Shared;
 namespace ComprasMonitor.Web.Infrastructure;
 
 /// <summary>
-/// Sempre expõe os dois portais conhecidos hoje (Compras.gov e PNCP) para um processo, cada um
-/// com link se o processo já tiver identidade externa naquele portal, ou nulo caso contrário —
-/// para o usuário sempre ver os dois, mesmo quando só um está vinculado. Usa as colunas legadas
-/// de Process (fonte de verdade nesta fase, ver docs/ARQUITETURA_CONECTORES.md), não
-/// Process.Sources, para não depender do backfill/escrita dupla ter rodado.
+/// Badges de portal de um processo — mesma regra na lista, no detalhe e na agenda.
+/// Compras.gov e PNCP vêm das colunas legadas de Process (fonte de verdade nesta fase, ver
+/// docs/ARQUITETURA_CONECTORES.md), não de Process.Sources, para não depender do backfill/escrita
+/// dupla ter rodado; aparecem sempre (com ou sem link) para processos desses portais. Os demais
+/// portais (FIEB, FIEMG, ...) vêm de Process.Sources — a query precisa incluir Sources. Processo
+/// só de outro portal mostra só esse portal, sem os badges apagados de Compras.gov/PNCP.
 /// </summary>
 public static class ProcessPortalLinks
 {
-    public static IReadOnlyList<PortalBadgeViewModel> For(Process processo) =>
-    [
-        new(PortalIds.ComprasGov, processo.ComprasGovId is null ? null
-            : ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(processo.ComprasGovId)),
-        new(PortalIds.Pncp, processo.PncpId is null ? null : PncpUrl(processo)),
-    ];
+    public static IReadOnlyList<PortalBadgeViewModel> For(Process processo)
+    {
+        var outros = processo.Sources
+            .Where(f => f.Portal is not PortalIds.ComprasGov and not PortalIds.Pncp)
+            .DistinctBy(f => f.Portal)
+            .Select(f => new PortalBadgeViewModel(f.Portal, f.ExternalUrl))
+            .ToList();
+        if (outros.Count > 0 && processo.ComprasGovId is null && processo.PncpId is null) return outros;
+
+        return
+        [
+            new(PortalIds.ComprasGov, processo.ComprasGovId is null ? null
+                : ConnectorCatalog.GetForPortal(PortalIds.ComprasGov).GetProcessUrl(processo.ComprasGovId)),
+            new(PortalIds.Pncp, processo.PncpId is null ? null : PncpUrl(processo)),
+            .. outros,
+        ];
+    }
 
     // Nunca deve derrubar a tela inteira por causa de um PncpId mal formatado num único
     // processo (ex.: dado de origem externa que mudou de formato) — degrada para "sem link"

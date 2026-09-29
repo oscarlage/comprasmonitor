@@ -85,7 +85,7 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
         // Ordena em memória (não em SQL) — ORDER BY sobre DateTimeOffset não traduz em todo
         // provider (ex. SQLite, usado nos testes); a lista aqui é sempre pequena.
         var agendados = (await db.AgendaEventos.AsNoTracking()
-            .Include(e => e.Process)
+            .Include(e => e.Process).ThenInclude(p => p!.Sources)
             .Where(e => e.Status == AgendaEventoStatus.Agendado && e.DataHoraEvento >= limite)
             .ToListAsync())
             .OrderBy(e => e.DataHoraEvento)

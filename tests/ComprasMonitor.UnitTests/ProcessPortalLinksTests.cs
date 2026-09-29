@@ -32,4 +32,26 @@ public class ProcessPortalLinksTests
         var pncp = Assert.Single(badges, b => b.Portal == PortalIds.Pncp);
         Assert.NotNull(pncp.Url);
     }
+
+    [Fact]
+    public void ProcessoSoDeOutroPortal_MostraSoEssePortal_ComLink()
+    {
+        var processo = new Process { Id = Guid.NewGuid(), CompanyId = Guid.NewGuid() };
+        processo.Sources.Add(new ProcessSource { Portal = PortalIds.Fieb, Connector = "fieb", ExternalProcessId = "123", ExternalUrl = "https://fieb.example/123" });
+
+        var badge = Assert.Single(ProcessPortalLinks.For(processo));
+
+        Assert.Equal(PortalIds.Fieb, badge.Portal);
+        Assert.Equal("https://fieb.example/123", badge.Url);
+    }
+
+    [Fact]
+    public void ProcessoComprasGov_ComOutraFonte_MostraOsTresSemDuplicar()
+    {
+        var processo = new Process { Id = Guid.NewGuid(), CompanyId = Guid.NewGuid(), ComprasGovId = "15812205900332024" };
+        processo.Sources.Add(new ProcessSource { Portal = PortalIds.ComprasGov, Connector = "comprasgov", ExternalProcessId = "15812205900332024" });
+        processo.Sources.Add(new ProcessSource { Portal = PortalIds.Fieb, Connector = "fieb", ExternalProcessId = "123", ExternalUrl = "https://fieb.example/123" });
+
+        Assert.Equal([PortalIds.ComprasGov, PortalIds.Pncp, PortalIds.Fieb], ProcessPortalLinks.For(processo).Select(b => b.Portal));
+    }
 }

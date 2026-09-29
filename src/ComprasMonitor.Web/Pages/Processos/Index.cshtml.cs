@@ -14,6 +14,7 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
     public async Task OnGetAsync()
     {
         Processos = await db.Processes
+            .Include(p => p.Sources)
             .OrderByDescending(p => p.LastSyncAt)
             .ThenByDescending(p => p.Ano)
             .ToListAsync();
