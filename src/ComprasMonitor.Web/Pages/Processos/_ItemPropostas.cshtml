@@ -3,7 +3,7 @@
 @model ItemPropostasModel
 @{
     var item = Model.Item;
-    var propostas = Model.Page.TodasPropostasPorItem.GetValueOrDefault(item.Id) ?? [];
+    var propostas = Model.Page.RankingPorItem.GetValueOrDefault(item.Id) ?? [];
     var children = Model.Page.ItensOrdenados.Where(i => i.ParentItemId == item.Id).ToList();
     // Só abre quando o usuário pediu esse item na URL — por padrão tudo começa recolhido.
     var expanded = Model.Page.ItemExpandido is { } alvo && (alvo == item.Id || children.Any(i => i.Id == alvo));
@@ -12,9 +12,7 @@
         : item.TipoTratamentoDiferenciadoMeEpp is null or "0" ? "Não"
         : $"Código {item.TipoTratamentoDiferenciadoMeEpp}";
     var ehGrupo = item.Tipo == "G";
-    bool Desclassificada(ComprasMonitor.Domain.Entities.Proposal p) =>
-        SituacaoProposta.Desclassificada(p) || SituacaoProposta.DesclassificadaNoGrupo(p, item, Model.Page.DesclassificacoesDeGrupo);
-    var qtdDesclassificadas = propostas.Count(Desclassificada);
+    var qtdDesclassificadas = propostas.Count(r => r.Desclassificada);
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
     <summary class="cm-item-heading">
@@ -56,15 +54,15 @@
         }
         <h4 class="h6">Propostas — @item.Identificador</h4>
         @if (propostas.Count == 0) { <p>Nenhuma proposta coletada para este item. Abra suas propostas no portal com a extensão ativa.</p> }
-        @foreach (var proposta in propostas)
+        @foreach (var ranqueada in propostas)
         {
-            var noGrupo = SituacaoProposta.DesclassificadaNoGrupo(proposta, item, Model.Page.DesclassificacoesDeGrupo);
-            var desclassificada = Desclassificada(proposta);
-            var situacao = SituacaoProposta.Rotulo(proposta, item, noGrupo);
+            var proposta = ranqueada.Proposta;
+            var desclassificada = ranqueada.Desclassificada;
+            var situacao = SituacaoProposta.Rotulo(proposta, item, ranqueada.DesclassificadaNoGrupo);
             <details class="cm-fornecedor">
                 <summary>
                     <span class="cm-supplier-name"><strong>@if (desclassificada) { <i class="bi bi-x-octagon-fill text-danger me-1" title="@situacao" aria-label="@situacao"></i> }@proposta.Participant?.Nome</strong><small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
-                    <span><span class="badge @(desclassificada ? "bg-danger" : "bg-secondary")">@situacao</span><small>Classificação: @(proposta.Classificacao?.ToString() ?? "Não informada")</small></span>
+                    <span><span class="badge @(desclassificada ? "bg-danger" : "bg-secondary")">@situacao</span><small>Posição: @(ranqueada.Posicao is { } pos ? $"{pos}º" : "—")@(proposta.Classificacao is { } c && c != ranqueada.Posicao ? $" · portal: {c}º" : "")</small></span>
                     <span class="cm-summary-value"><strong>@DetailsModel.Moeda(proposta.ValorFinalTotal ?? proposta.ValorFinalInformado)</strong><small>@(proposta.ValorFinalTotal.HasValue ? "Total após lances" : "Valor informado após lances")</small></span>
                 </summary>
                 <div class="cm-proposal-body">

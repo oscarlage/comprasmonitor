@@ -102,7 +102,7 @@
                         <td>@(venc is null ? "—" : $"{venc.Licitante.Nome}{(venc.Vencedora ? "" : " (melhor colocado)")}")</td>
                         <td class="text-end text-nowrap">@RelatorioModel.Moeda(venc?.Proposta.ValorFinalTotal)</td>
                         <td class="text-end">@RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal))</td>
-                        <td class="text-end">@(i.SuaEmpresa is { } s ? (!s.Desclassificada && s.Proposta.Classificacao is { } c ? $"{c}º" : s.Situacao) : "—")</td>
+                        <td class="text-end">@(i.SuaEmpresa is { } s ? (s.Posicao is { } c ? $"{c}º" : s.Situacao) : "—")</td>
                         <td class="text-end">@(i.SuaEmpresa is { } sua ? RelatorioModel.Diferenca(i.DiferencaParaReferencia(sua)) : "—")</td>
                     </tr>
                 }
@@ -180,7 +180,7 @@
 @* 5. Ranking por item *@
 <section class="cm-card mb-4 rel-secao rel-quebra">
     <h2 class="cm-card-title mb-1">5. Posição de cada licitante por item / lote</h2>
-    <p class="cm-meta">Ordenado pela classificação do portal; desclassificadas por último. <strong>Dif. p/ homologada</strong> = quanto o valor final ficou acima da proposta homologada (que é 0%); em item ainda não homologado, a referência é o melhor colocado não desclassificado. <strong>Redução</strong> = valor final frente ao inicial ofertado.</p>
+    <p class="cm-meta">Ordenado por valor final crescente (itens de grupo seguem a posição do licitante no grupo); desclassificadas por último, em valor decrescente, e as demais renumeradas. <strong>Dif. p/ homologada</strong> = quanto o valor final ficou acima da proposta homologada (que é 0%); em item ainda não homologado, a referência é o melhor colocado não desclassificado. <strong>Redução</strong> = valor final frente ao inicial ofertado.</p>
     @foreach (var i in r.Itens.Where(i => i.Ranking.Count > 0))
     {
         <div class="rel-item">
@@ -192,7 +192,7 @@
                     @foreach (var pos in i.Ranking)
                     {
                         <tr class="@(pos.SuaEmpresa ? "rel-sua-empresa" : "")">
-                            <td class="text-end">@(pos.Proposta.Classificacao is { } c ? $"{c}º" : "—")</td>
+                            <td class="text-end">@(pos.Posicao is { } c ? $"{c}º" : "—")</td>
                             <td>@RelatorioModel.Licitante(pos.Licitante)</td>
                             <td>@(pos.Proposta.DeclaracaoMeEpp ? "Sim" : "Não")</td>
                             <td>@(string.Join(" / ", new[] { pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } mm ? mm : "—")</td>

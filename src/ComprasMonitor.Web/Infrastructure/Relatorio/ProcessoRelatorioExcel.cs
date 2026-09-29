@@ -82,7 +82,7 @@ public static class ProcessoRelatorioExcel
                     ItemRotulo(i.Item), i.Item.Descricao, i.Item.QuantidadeSolicitada, i.Item.UnidadeFornecimento,
                     i.Item.ValorEstimadoUnitario, estimado, SimNao(i.Item.PossuiOrcamentoSigiloso), i.Item.Fase, SimNao(i.Item.Homologado),
                     i.Ranking.Count, venc?.Licitante.Nome, venc?.Proposta.ValorFinalTotal,
-                    ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal), i.SuaEmpresa?.Proposta.Classificacao,
+                    ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal), i.SuaEmpresa?.Posicao,
                     i.SuaEmpresa is { } sua ? i.DiferencaParaReferencia(sua) : null,
                 };
             }));
@@ -91,7 +91,7 @@ public static class ProcessoRelatorioExcel
             [null, null, null, null, null, null, null, null, null, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoPctSinal, FormatoPct, null, null, null, null, null],
             r.Itens.SelectMany(i => i.Ranking.Select(pos => new object?[]
             {
-                ItemRotulo(i.Item), pos.Proposta.Classificacao, pos.Licitante.Nome, pos.Licitante.Identificacao, pos.Licitante.Uf,
+                ItemRotulo(i.Item), pos.Posicao, pos.Licitante.Nome, pos.Licitante.Identificacao, pos.Licitante.Uf,
                 SimNao(pos.Proposta.DeclaracaoMeEpp), pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao, pos.Proposta.QuantidadeOfertada,
                 pos.Proposta.ValorInicialUnitario, pos.Proposta.ValorInicialTotal, pos.Proposta.ValorFinalUnitario, pos.Proposta.ValorFinalTotal,
                 i.DiferencaParaReferencia(pos), pos.ReducaoLances, pos.Situacao, pos.Proposta.MotivoDesclassificacao,

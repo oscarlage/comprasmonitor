@@ -46,9 +46,9 @@ public sealed record ResumoValores(
 
 public sealed record ItemRelatorio(ProcessItem Item, IReadOnlyList<PosicaoRelatorio> Ranking)
 {
-    /// <summary>A proposta homologada/adjudicada; sem ela, o melhor colocado não desclassificado
-    /// (o 1º do portal pode ter sido desclassificado no grupo).</summary>
-    public PosicaoRelatorio? Vencedor => Ranking.FirstOrDefault(p => p.Vencedora) ?? Ranking.FirstOrDefault(p => p.Proposta.Classificacao is not null && !p.Desclassificada);
+    /// <summary>A proposta homologada/adjudicada; sem ela, o 1º do ranking calculado
+    /// (<see cref="RankingPropostas"/>).</summary>
+    public PosicaoRelatorio? Vencedor => Ranking.FirstOrDefault(p => p.Vencedora) ?? Ranking.FirstOrDefault(p => p.Posicao == 1);
     public PosicaoRelatorio? SuaEmpresa => Ranking.FirstOrDefault(p => p.SuaEmpresa);
 
     /// <summary>Referência da comparação: a proposta homologada/adjudicada; sem ela, o melhor colocado não desclassificado.</summary>
@@ -65,7 +65,8 @@ public sealed record ItemRelatorio(ProcessItem Item, IReadOnlyList<PosicaoRelato
 
 /// <param name="DesclassificadaNoGrupo">O licitante foi desclassificado no grupo a que o item
 /// pertence — vale para todos os itens do grupo, mesmo que a proposta do item não diga.</param>
-public sealed record PosicaoRelatorio(Proposal Proposta, Participant Licitante, bool SuaEmpresa, bool DesclassificadaNoGrupo = false)
+/// <param name="Posicao">Posição no ranking calculado (<see cref="RankingPropostas"/>); nula quando desclassificada.</param>
+public sealed record PosicaoRelatorio(Proposal Proposta, Participant Licitante, bool SuaEmpresa, bool DesclassificadaNoGrupo = false, int? Posicao = null)
 {
     public bool Desclassificada => DesclassificadaNoGrupo || SituacaoProposta.Desclassificada(Proposta);
     public bool Vencedora => !DesclassificadaNoGrupo && SituacaoProposta.Vencedora(Proposta, Proposta.ProcessItem);
@@ -121,6 +122,60 @@ public static class SituacaoProposta
         : $"Situação {p.Situacao}";
 }
 
+/// <summary>Proposta no ranking calculado de um item/grupo. <see cref="Posicao"/> nula = desclassificada.</summary>
+public sealed record PropostaRanqueada(Proposal Proposta, bool DesclassificadaNoGrupo, int? Posicao)
+{
+    public bool Desclassificada => DesclassificadaNoGrupo || SituacaoProposta.Desclassificada(Proposta);
+}
+
+/// <summary>
+/// Ranking calculado pelo sistema, independente da classificação informada pelo portal:
+/// <list type="bullet">
+/// <item>Ativas por valor final crescente, numeradas 1..n — a cada desclassificação as demais sobem.</item>
+/// <item>Itens de grupo seguem a ordem do grupo (valor final total do grupo do licitante), não o
+/// próprio preço do item — o licitante ocupa no item a mesma posição que tem no grupo.</item>
+/// <item>Desclassificadas (no item ou no grupo) vão para o fim, por valor decrescente: como a
+/// desclassificação corre de cima para baixo no ranking, a última desclassificada fica em primeiro
+/// entre as desclassificadas.</item>
+/// </list>
+/// </summary>
+public static class RankingPropostas
+{
+    /// <summary>Total após lances; sem ele, o informado no portal.</summary>
+    public static decimal? ValorFinal(Proposal p) => p.ValorFinalTotal ?? p.ValorFinalInformado;
+
+    public static Dictionary<Guid, List<PropostaRanqueada>> PorItem(IEnumerable<Proposal> propostas, IEnumerable<ProcessItem> itens)
+    {
+        var lista = propostas.ToList();
+        var itensPorId = itens.ToDictionary(i => i.Id);
+        var desclassificacoesDeGrupo = SituacaoProposta.DesclassificacoesDeGrupo(lista, itensPorId.Values);
+        var valorNoGrupo = lista
+            .Where(p => itensPorId.GetValueOrDefault(p.ProcessItemId)?.Tipo == "G")
+            .GroupBy(p => (p.ProcessItemId, p.ParticipantId))
+            .ToDictionary(g => g.Key, g => ValorFinal(g.First()));
+
+        return lista.GroupBy(p => p.ProcessItemId).ToDictionary(g => g.Key, g =>
+        {
+            var item = itensPorId.GetValueOrDefault(g.Key);
+            // Chave principal nos itens de grupo; nula em item avulso (todos empatam e decide o próprio valor).
+            decimal? ValorGrupo(Proposal p) =>
+                item?.ParentItemId is { } grupo && valorNoGrupo.TryGetValue((grupo, p.ParticipantId), out var v) ? v : null;
+            var candidatas = g.Select(p => new PropostaRanqueada(p, SituacaoProposta.DesclassificadaNoGrupo(p, item, desclassificacoesDeGrupo), null)).ToList();
+
+            var ativas = candidatas.Where(r => !r.Desclassificada)
+                .OrderBy(r => ValorGrupo(r.Proposta) is null).ThenBy(r => ValorGrupo(r.Proposta))
+                .ThenBy(r => ValorFinal(r.Proposta) is null).ThenBy(r => ValorFinal(r.Proposta))
+                .ThenBy(r => r.Proposta.Classificacao ?? int.MaxValue).ThenBy(r => r.Proposta.Participant?.Nome).ThenBy(r => r.Proposta.Id)
+                .Select((r, i) => r with { Posicao = i + 1 });
+            var desclassificadas = candidatas.Where(r => r.Desclassificada)
+                .OrderBy(r => ValorGrupo(r.Proposta) is null).ThenByDescending(r => ValorGrupo(r.Proposta))
+                .ThenBy(r => ValorFinal(r.Proposta) is null).ThenByDescending(r => ValorFinal(r.Proposta))
+                .ThenBy(r => r.Proposta.Participant?.Nome).ThenBy(r => r.Proposta.Id);
+            return ativas.Concat(desclassificadas).ToList();
+        });
+    }
+}
+
 public static partial class ProcessoRelatorioBuilder
 {
     public static async Task<ProcessoRelatorio?> BuildAsync(
@@ -157,14 +212,11 @@ public static partial class ProcessoRelatorioBuilder
         var validas = propostas.Where(p => p.ProcessItem is not null && p.Participant is not null).ToList();
 
         var ordenados = OrdemItens.Ordenar(processo.Items);
-        var desclassificacoesDeGrupo = SituacaoProposta.DesclassificacoesDeGrupo(validas, processo.Items);
+        var ranking = RankingPropostas.PorItem(validas, processo.Items);
 
-        var itens = ordenados.Select(item => new ItemRelatorio(item, validas
-                .Where(p => p.ProcessItemId == item.Id)
-                .Select(p => new PosicaoRelatorio(p, p.Participant!, EhSuaEmpresa(p.Participant!.Identificacao),
-                    SituacaoProposta.DesclassificadaNoGrupo(p, item, desclassificacoesDeGrupo)))
-                .OrderBy(p => p.Desclassificada).ThenBy(p => p.Proposta.Classificacao is null).ThenBy(p => p.Proposta.Classificacao)
-                .ThenBy(p => p.Proposta.ValorFinalTotal ?? decimal.MaxValue)
+        var itens = ordenados.Select(item => new ItemRelatorio(item, (ranking.GetValueOrDefault(item.Id) ?? [])
+                .Select(r => new PosicaoRelatorio(r.Proposta, r.Proposta.Participant!, EhSuaEmpresa(r.Proposta.Participant!.Identificacao),
+                    r.DesclassificadaNoGrupo, r.Posicao))
                 .ToList()))
             .ToList();
         var posicoes = itens.SelectMany(i => i.Ranking).ToList();
@@ -177,11 +229,11 @@ public static partial class ProcessoRelatorioBuilder
                 return new LicitanteRelatorio(
                     l, EhSuaEmpresa(l.Identificacao),
                     ItensDisputados: dele.Count,
-                    PrimeiroLugar: dele.Count(p => p.Proposta.Classificacao == 1),
+                    PrimeiroLugar: dele.Count(p => p.Posicao == 1),
                     Vencidos: dele.Count(p => p.Vencedora),
                     // Conta o evento (a proposta do grupo), não cada item que herdou a desclassificação.
                     Desclassificacoes: dele.Count(p => SituacaoProposta.Desclassificada(p.Proposta)),
-                    MelhorPosicao: dele.Where(p => p.Proposta.Classificacao is not null).Min(p => p.Proposta.Classificacao),
+                    MelhorPosicao: dele.Min(p => p.Posicao),
                     ValorVencidoPortal: dele.Where(p => p.Vencedora).Sum(p => p.Proposta.ValorFinalTotal ?? 0),
                     ItensVencidosOficial: oficiaisDele.Count,
                     ValorHomologadoOficial: oficiaisDele.Sum(o => o.ValorTotalResultado ?? 0));

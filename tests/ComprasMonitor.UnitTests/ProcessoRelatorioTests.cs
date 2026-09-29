@@ -142,4 +142,39 @@ public class ProcessoRelatorioTests
         // Evento contado uma vez (no grupo), não repetido por item.
         Assert.Single(r.Desclassificacoes);
     }
+
+    /// <summary>Grupo por valor total crescente; itens do grupo repetem a posição do grupo (não o
+    /// preço do item); desclassificadas no fim por valor decrescente e as demais renumeradas.</summary>
+    [Fact]
+    public void RankingPropostas_OrdemDoGrupo_DesclassificadasNoFimDecrescente_Renumera()
+    {
+        var pid = Guid.NewGuid();
+        var grupo = Item(pid, -1, "G", "G1");
+        var filho = Item(pid, 1, "S", "1", grupo.Id);
+        var avulso = Item(pid, 2, "I", "2");
+        Participant L(string nome) => new() { Id = Guid.NewGuid(), ProcessId = pid, Identificacao = nome, Nome = nome };
+        var (a, b, c, d) = (L("A"), L("B"), L("C"), L("D"));
+        Proposal P(ProcessItem i, Participant l, decimal valor, string? situacao = null, int? classificacao = null) => new()
+        {
+            Id = Guid.NewGuid(), ProcessId = pid, ProcessItemId = i.Id, ParticipantId = l.Id, Participant = l,
+            ValorFinalTotal = valor, Situacao = situacao, Classificacao = classificacao, ContentHash = "h", ParserVersion = "t",
+        };
+        var propostas = new[]
+        {
+            // Grupo: A (1000) foi desclassificada, depois B (1100). Restam C e D, renumeradas 1º e 2º.
+            P(grupo, a, 1000m, "2", 1), P(grupo, b, 1100m, "1", 2), P(grupo, c, 1200m, null, 3), P(grupo, d, 1300m, null, 4),
+            // No item, D tem o menor preço, mas a posição segue a do grupo.
+            P(filho, a, 100m), P(filho, b, 110m), P(filho, c, 90m), P(filho, d, 50m),
+            // Item avulso: ordem pelo próprio valor; desclassificada no fim.
+            P(avulso, a, 30m, "2"), P(avulso, b, 20m), P(avulso, c, 10m),
+        };
+
+        var r = RankingPropostas.PorItem(propostas, [grupo, filho, avulso]);
+
+        string Linha(Guid item) => string.Join(" ", r[item].Select(x => $"{x.Proposta.Participant!.Nome}{x.Posicao?.ToString() ?? "x"}"));
+        Assert.Equal("C1 D2 Bx Ax", Linha(grupo.Id));
+        Assert.Equal("C1 D2 Bx Ax", Linha(filho.Id));
+        Assert.True(r[filho.Id].Single(x => x.Proposta.ParticipantId == a.Id).DesclassificadaNoGrupo);
+        Assert.Equal("C1 B2 Ax", Linha(avulso.Id));
+    }
 }

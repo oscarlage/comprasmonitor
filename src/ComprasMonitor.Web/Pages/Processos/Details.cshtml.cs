@@ -39,7 +39,7 @@ public class DetailsModel(
     public IList<AgendaEvento> EventosAgenda { get; set; } = [];
     public Dictionary<Guid, int> PropostasPorItem { get; set; } = [];
     public Dictionary<Guid, List<Proposal>> TodasPropostasPorItem { get; set; } = [];
-    public HashSet<(Guid GrupoId, Guid ParticipanteId)> DesclassificacoesDeGrupo { get; set; } = [];
+    public Dictionary<Guid, List<ComprasMonitor.Web.Infrastructure.Relatorio.PropostaRanqueada>> RankingPorItem { get; set; } = [];
     public int TotalPropostas { get; set; }
     public int TotalMensagens { get; set; }
     public int PaginasPropostas => Math.Max(1, (int)Math.Ceiling(TotalPropostas / 25d));
@@ -75,7 +75,7 @@ public class DetailsModel(
             .ThenBy(p => p.Participant!.Nome).ThenBy(p => p.Id).ToListAsync();
         TodasPropostasPorItem = allProposals.GroupBy(p => p.ProcessItemId).ToDictionary(g => g.Key, g => g.ToList());
         PropostasPorItem = TodasPropostasPorItem.ToDictionary(g => g.Key, g => g.Value.Count);
-        DesclassificacoesDeGrupo = ComprasMonitor.Web.Infrastructure.Relatorio.SituacaoProposta.DesclassificacoesDeGrupo(allProposals, processo.Items);
+        RankingPorItem = ComprasMonitor.Web.Infrastructure.Relatorio.RankingPropostas.PorItem(allProposals, processo.Items);
         if (ItemId.HasValue)
         {
             TotalPropostas = PropostasPorItem.GetValueOrDefault(ItemId.Value);
