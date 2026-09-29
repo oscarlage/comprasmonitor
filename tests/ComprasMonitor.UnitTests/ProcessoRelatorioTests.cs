@@ -100,4 +100,46 @@ public class ProcessoRelatorioTests
         Assert.Contains(wb.Worksheets, ws => ws.Name == "Ranking por item");
         Assert.Equal("Rival", wb.Worksheet("Ranking por item").Cell(2, 3).GetString());
     }
+
+    [Fact]
+    public async Task BuildAsync_DesclassificadaNoGrupo_FicaDesclassificadaNosItensDoGrupo()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        var db = factory.Db;
+        db.Companies.Add(new Company { Id = company, Name = "Minha Empresa", Document = "11.111.111/0001-11" });
+        var pid = Guid.NewGuid();
+        db.Processes.Add(new Process { Id = pid, CompanyId = company, Uasg = 158122, ModalidadeCodigo = 5, Numero = 90034, Ano = 2024, ComprasGovId = "15812205900342024" });
+        var grupo = Item(pid, 1, "G", "G1");
+        var filho = Item(pid, 2, "S", "1");
+        filho.ParentItemId = grupo.Id;
+        filho.Homologado = true;
+        db.ProcessItems.AddRange(grupo, filho);
+        var fora = new Participant { Id = Guid.NewGuid(), ProcessId = pid, Identificacao = "33333333000133", Nome = "Fora" };
+        var rival = new Participant { Id = Guid.NewGuid(), ProcessId = pid, Identificacao = "22222222000122", Nome = "Rival" };
+        db.Participants.AddRange(fora, rival);
+        Proposal Proposta(ProcessItem i, Participant p, int? classificacao, string? situacao) => new()
+        {
+            Id = Guid.NewGuid(), ProcessId = pid, ProcessItemId = i.Id, ParticipantId = p.Id, Classificacao = classificacao,
+            Situacao = situacao, ValorFinalTotal = 100m, ContentHash = "h", ParserVersion = "t",
+        };
+        db.Proposals.AddRange(
+            Proposta(grupo, fora, null, "2"), Proposta(grupo, rival, 1, null),
+            // No item, o portal ainda mostra "Fora" em 1º e com situação 6.
+            Proposta(filho, fora, 1, "6"), Proposta(filho, rival, 2, null));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var r = await ProcessoRelatorioBuilder.BuildAsync(db, pid, company);
+
+        var linha = r!.Itens.Single(i => i.Item.Id == filho.Id);
+        var posFora = linha.Ranking.Single(p => p.Licitante.Id == fora.Id);
+        Assert.True(posFora.Desclassificada);
+        Assert.False(posFora.Vencedora);
+        Assert.Equal("Desclassificada no grupo", posFora.Situacao);
+        Assert.Equal(["Rival", "Fora"], linha.Ranking.Select(p => p.Licitante.Nome));
+        Assert.Equal("Rival", linha.Vencedor!.Licitante.Nome);
+        // Evento contado uma vez (no grupo), não repetido por item.
+        Assert.Single(r.Desclassificacoes);
+    }
 }

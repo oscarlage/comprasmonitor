@@ -1,4 +1,5 @@
 @using ComprasMonitor.Web.Pages.Processos
+@using ComprasMonitor.Web.Infrastructure.Relatorio
 @model ItemPropostasModel
 @{
     var item = Model.Item;
@@ -11,11 +12,14 @@
         : item.TipoTratamentoDiferenciadoMeEpp is null or "0" ? "Não"
         : $"Código {item.TipoTratamentoDiferenciadoMeEpp}";
     var ehGrupo = item.Tipo == "G";
+    bool Desclassificada(ComprasMonitor.Domain.Entities.Proposal p) =>
+        SituacaoProposta.Desclassificada(p) || SituacaoProposta.DesclassificadaNoGrupo(p, item, Model.Page.DesclassificacoesDeGrupo);
+    var qtdDesclassificadas = propostas.Count(Desclassificada);
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
     <summary class="cm-item-heading">
         <span><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span></span>
-        <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
+        <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)@if (qtdDesclassificadas > 0) { <span class="text-danger ms-1" title="@qtdDesclassificadas proposta(s) desclassificada(s)@(item.ParentItemId is null ? "" : " — inclui desclassificação no grupo")"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i> @qtdDesclassificadas desclassificada(s)</span> }<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
     </summary>
     <div class="cm-item-body">
         @if (item.Homologado) { <span class="badge bg-success mb-2">Homologado</span> }
@@ -54,11 +58,12 @@
         @if (propostas.Count == 0) { <p>Nenhuma proposta coletada para este item. Abra suas propostas no portal com a extensão ativa.</p> }
         @foreach (var proposta in propostas)
         {
-            var desclassificada = proposta.Situacao is "1" or "2";
-            var situacao = desclassificada ? "Desclassificada" : proposta.Situacao == "6" && item.Homologado ? "Vencedora / adjudicada" : proposta.Situacao is null ? "Ativa" : $"Situação {proposta.Situacao}";
+            var noGrupo = SituacaoProposta.DesclassificadaNoGrupo(proposta, item, Model.Page.DesclassificacoesDeGrupo);
+            var desclassificada = Desclassificada(proposta);
+            var situacao = SituacaoProposta.Rotulo(proposta, item, noGrupo);
             <details class="cm-fornecedor">
                 <summary>
-                    <span class="cm-supplier-name"><strong>@proposta.Participant?.Nome</strong><small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
+                    <span class="cm-supplier-name"><strong>@if (desclassificada) { <i class="bi bi-x-octagon-fill text-danger me-1" title="@situacao" aria-label="@situacao"></i> }@proposta.Participant?.Nome</strong><small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
                     <span><span class="badge @(desclassificada ? "bg-danger" : "bg-secondary")">@situacao</span><small>Classificação: @(proposta.Classificacao?.ToString() ?? "Não informada")</small></span>
                     <span class="cm-summary-value"><strong>@DetailsModel.Moeda(proposta.ValorFinalTotal ?? proposta.ValorFinalInformado)</strong><small>@(proposta.ValorFinalTotal.HasValue ? "Total após lances" : "Valor informado após lances")</small></span>
                 </summary>
