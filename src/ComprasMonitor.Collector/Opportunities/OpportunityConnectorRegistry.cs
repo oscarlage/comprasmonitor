@@ -37,6 +37,7 @@ public static class OpportunityConnectorRegistry
         new FiegConnector(http, FiegListing.Cotacoes),
         new ParadigmaMuralConnector(http, ParadigmaPortal.Fiesc),
         new ParadigmaMuralConnector(http, ParadigmaPortal.Fiergs),
+        new ParadigmaMuralConnector(http, ParadigmaPortal.Fiems),
         new PortalLicitacoesConnector(http, PortalLicitacoesSite.Fiepi),
         new PortalLicitacoesConnector(http, PortalLicitacoesSite.Fieam),
         new PortalLicitacoesConnector(http, PortalLicitacoesSite.Fiero),

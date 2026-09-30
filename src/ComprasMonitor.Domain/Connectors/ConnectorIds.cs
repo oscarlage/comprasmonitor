@@ -19,6 +19,7 @@ public static class ConnectorIds
     public const string FiernTransparencia = "fiern.transparencia";
     public const string FiescMural = "fiesc.mural";
     public const string FiergsMural = "fiergs.mural";
+    public const string FiemsMural = "fiems.mural";
     public const string FieamLicitacoes = "fieam.licitacoes";
     public const string FieroLicitacoes = "fiero.licitacoes";
     public const string FieacEditais = "fieac.editais";

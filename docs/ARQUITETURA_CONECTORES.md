@@ -99,7 +99,7 @@ painel `/Conectores`, seletores de palavra-chave e filtro de portal leem dela.
 
 | Conector | Fonte | Técnica |
 | --- | --- | --- |
-| `fiemg.mural`, `fiemt.mural`, `fiec.mural`, `findes.mural`, `firjan.mural`, `fiesc.mural`, `fiergs.mural` | `/portal/Mural.aspx` (plataforma Paradigma WBC) | API JSON interna `Servicos.asmx`, ordenada por `TDTINICIAL DESC` — um único `ParadigmaMuralConnector` parametrizado por `ParadigmaPortal` |
+| `fiemg.mural`, `fiemt.mural`, `fiec.mural`, `findes.mural`, `firjan.mural`, `fiesc.mural`, `fiergs.mural`, `fiems.mural` | `/portal/Mural.aspx` (plataforma Paradigma WBC) | API JSON interna `Servicos.asmx`, ordenada por `TDTINICIAL DESC` — um único `ParadigmaMuralConnector` parametrizado por `ParadigmaPortal` |
 | `fieb.processos`, `fieb.cotacoes` | `sca.fieb.org.br` | HTML renderizado no servidor |
 | `fieg.licitacoes`, `fieg.cotacoes` | `fieg.com.br/licitacao/site/` | HTML (Struts + displaytag), paginado, ISO-8859-1 |
 | `fiepi.licitacoes`, `fieam.licitacoes`, `fiero.licitacoes` | portal de licitações Django | API REST `/api/licitacoes/?status=A` — `PortalLicitacoesConnector` + `PortalLicitacoesSite` |

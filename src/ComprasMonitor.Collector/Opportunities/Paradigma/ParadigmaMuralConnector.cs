@@ -20,6 +20,7 @@ public sealed record ParadigmaPortal(string Portal, string ConnectorId, string D
     public static readonly ParadigmaPortal Firjan = new(PortalIds.Firjan, ConnectorIds.FirjanMural, "FIRJAN - Mural de Compras", "https://portaldecompras.firjan.com.br");
     public static readonly ParadigmaPortal Fiesc = new(PortalIds.Fiesc, ConnectorIds.FiescMural, "FIESC - Mural de Compras", "https://portaldecompras.fiesc.com.br");
     public static readonly ParadigmaPortal Fiergs = new(PortalIds.Fiergs, ConnectorIds.FiergsMural, "FIERGS - Mural de Compras", "https://compras.sistemafiergs.org.br");
+    public static readonly ParadigmaPortal Fiems = new(PortalIds.Fiems, ConnectorIds.FiemsMural, "FIEMS - Mural de Compras", "https://compras.fiems.com.br");
 }
 
 /// <summary>
