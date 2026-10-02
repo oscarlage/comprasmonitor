@@ -21,10 +21,15 @@ public sealed class OportunidadeAdicionar(
     /// <summary>`Aviso`: o processo foi criado, mas com dados parciais (ex.: PNCP fora do ar).</summary>
     public sealed record Resultado(Guid? ProcessId, string? Erro, string? Aviso = null);
 
-    public async Task<Resultado?> AdicionarAsync(Guid opportunityId, CancellationToken ct)
+    /// <param name="consultarPncp">false = processo PNCP direto com os dados da coleta (decisão em
+    /// lote: consultar o PNCP para cada uma estouraria o tempo da requisição); o ciclo em segundo
+    /// plano completa depois.</param>
+    public async Task<Resultado?> AdicionarAsync(Guid opportunityId, CancellationToken ct, bool consultarPncp = true)
     {
         var oportunidadePncp = await db.Opportunities.AsNoTracking()
             .FirstOrDefaultAsync(o => o.Id == opportunityId && o.Portal == PortalIds.Pncp, ct);
+        if (oportunidadePncp is not null && !consultarPncp)
+            return new Resultado(await pncpImport.CriarComDadosDaColetaAsync(oportunidadePncp, ct), null);
         if (oportunidadePncp is not null)
         {
             try { return new Resultado(await pncpImport.ImportAsync(oportunidadePncp.ExternalId, ct), null); }

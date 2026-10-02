@@ -100,6 +100,45 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
     }
 
+    /// <summary>
+    /// Decisão em lote das oportunidades marcadas. "Participar" cria um processo por oportunidade
+    /// (as do PNCP com os dados da coleta, completadas em segundo plano) e continua na lista com um
+    /// resumo — não abre cada processo. Falha numa não impede as demais.
+    /// </summary>
+    public async Task<IActionResult> OnPostLoteAsync(Guid[] selecionadas, string acao, CancellationToken ct)
+    {
+        var ids = selecionadas.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            TempData["Erro"] = "Nenhuma oportunidade selecionada.";
+            return VoltarParaLista(null);
+        }
+
+        if (acao != "participar")
+        {
+            var existentes = await db.Opportunities.Where(o => ids.Contains(o.Id)).Select(o => o.Id).ToListAsync(ct);
+            foreach (var id in existentes)
+                await DecidirAsync(id, OpportunityDecisionType.NaoParticipar, ct);
+            TempData["Ok"] = $"{existentes.Count} oportunidade(s) marcada(s) como não participar.";
+            return VoltarParaLista(null);
+        }
+
+        int criados = 0, parciais = 0, falhas = 0;
+        foreach (var id in ids)
+        {
+            var resultado = await adicionar.AdicionarAsync(id, ct, consultarPncp: false);
+            if (resultado is null || resultado.Erro is not null) { falhas++; continue; }
+            await DecidirAsync(id, OpportunityDecisionType.Participar, ct);
+            criados++;
+            if (resultado.Aviso is not null) parciais++;
+        }
+        var resumo = $"{criados} oportunidade(s) adicionada(s) aos processos — veja em Processos (status Interesse).";
+        if (parciais > 0) resumo += $" {parciais} com dados parciais (serão completadas automaticamente).";
+        if (falhas > 0) resumo += $" {falhas} não puderam ser adicionadas.";
+        TempData[falhas > 0 && criados == 0 ? "Erro" : "Ok"] = resumo;
+        return VoltarParaLista(null);
+    }
+
     /// <param name="proximo">Cartão seguinte na lista — onde a página volta, já que este some.</param>
     public async Task<IActionResult> OnPostNaoParticiparAsync(Guid opportunityId, Guid? proximo, CancellationToken ct)
     {

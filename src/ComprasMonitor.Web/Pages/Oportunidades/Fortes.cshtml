@@ -51,6 +51,38 @@
     }
 
     var ordem = Model.PorEsfera.SelectMany(g => g.Itens).Select(o => o.Id).ToList();
+    @if (Model.Pendentes.Count > 0)
+    {
+        @* Formulário do lote: as caixas dos cartões apontam para ele via atributo form="lote"
+           (os cartões já têm forms próprios, e form não pode ser aninhado). *@
+        <form method="post" asp-page-handler="Lote" id="lote" class="cm-card d-flex gap-2 flex-wrap align-items-center mb-3 sticky-top" style="top: 4rem; z-index: 5">
+            <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" />
+            <div class="form-check m-0">
+                <input class="form-check-input" type="checkbox" id="selecionarTodas" />
+                <label class="form-check-label" for="selecionarTodas">Selecionar todas (@Model.Pendentes.Count)</label>
+            </div>
+            <span class="cm-meta" id="contadorSelecionadas">0 selecionada(s)</span>
+            <button type="submit" name="acao" value="participar" class="btn btn-primary btn-sm" disabled data-lote
+                    onclick="return confirm('Adicionar as oportunidades selecionadas aos processos?')"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar das selecionadas</button>
+            <button type="submit" name="acao" value="nao" class="btn btn-outline-secondary btn-sm" disabled data-lote
+                    onclick="return confirm('Marcar as oportunidades selecionadas como não participar?')"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar das selecionadas</button>
+        </form>
+        <script>
+            (() => {
+                const todas = document.getElementById('selecionarTodas');
+                const caixas = () => [...document.querySelectorAll('input[name="selecionadas"]')];
+                const atualizar = () => {
+                    const n = caixas().filter(c => c.checked).length;
+                    document.getElementById('contadorSelecionadas').textContent = `${n} selecionada(s)`;
+                    document.querySelectorAll('[data-lote]').forEach(b => b.disabled = n === 0);
+                    todas.checked = n > 0 && n === caixas().length;
+                    todas.indeterminate = n > 0 && n < caixas().length;
+                };
+                todas.addEventListener('change', () => { caixas().forEach(c => c.checked = todas.checked); atualizar(); });
+                document.addEventListener('change', e => { if (e.target.name === 'selecionadas') atualizar(); });
+            })();
+        </script>
+    }
     @foreach (var (tituloEsfera, grupo) in Model.PorEsfera)
     {
     <h2 class="cm-h3 mt-4 mb-2">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2>
@@ -63,6 +95,7 @@
         <article class="cm-card mb-3" id="opp-@opp.Id" style="scroll-margin-top: 5rem">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
                 <div>
+                    <input class="form-check-input me-2" type="checkbox" name="selecionadas" value="@opp.Id" form="lote" aria-label="Selecionar esta oportunidade" />
                     <span class="badge bg-secondary text-uppercase">@opp.Portal</span>
                     <strong class="ms-2">@(opp.Title ?? opp.ProcessNumber ?? opp.ExternalId)</strong>
                     <span class="ms-2 text-nowrap">
