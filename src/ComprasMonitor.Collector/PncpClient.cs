@@ -97,6 +97,8 @@ public sealed class PncpScan
     public int TotalPaginas { get; set; }
     public int TotalRegistros { get; set; }
     public bool Truncado => PaginasLidas < TotalPaginas;
+    /// <summary>Motivo de a varredura ter parado antes do fim (ex.: rate limit persistente).</summary>
+    public string? Interrompido { get; set; }
 }
 
 public sealed class PncpPage
@@ -183,7 +185,13 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
         return result;
     }
 
-    private static readonly TimeSpan ScanPageDelay = TimeSpan.FromMilliseconds(250);
+    /// <summary>Pausa entre páginas da varredura. Com 250ms o PNCP devolveu 429 depois de ~3min
+    /// (02/10/2026); 1s mantém a varredura completa em ~10min.</summary>
+    public TimeSpan ScanPageDelay { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Esperas antes de tentar de novo uma página que falhou mesmo após as tentativas
+    /// curtas de <see cref="GetAsync{T}"/> — o bloqueio por 429 dura dezenas de segundos.</summary>
+    public TimeSpan[] ScanRetryDelays { get; init; } = [TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)];
 
     /// <summary>
     /// Percorre todas as páginas do filtro (até <paramref name="maxPages"/>), em sequência, com os
@@ -202,7 +210,23 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
                 Unidade = filter.Unidade, Modalidade = filter.Modalidade, Termo = filter.Termo, Pagina = pagina
             };
             var cached = cache.TryGetValue($"pncp-search:{paged.Query()}", out _);
-            var page = await SearchAsync(paged, ct);
+            PncpPage? page = null;
+            for (var tentativa = 0; page is null; tentativa++)
+            {
+                try { page = await SearchAsync(paged, ct); }
+                catch (Exception ex) when (pagina > 1 && (ex is HttpRequestException or IOException or JsonException
+                    || ex is TaskCanceledException && !ct.IsCancellationRequested))
+                {
+                    // Na primeira página a falha sobe (nada coletado); depois dela, guarda o que
+                    // já foi lido em vez de perder a varredura inteira.
+                    if (tentativa >= ScanRetryDelays.Length)
+                    {
+                        scan.Interrompido = $"Página {pagina}: {ex.Message}";
+                        return scan;
+                    }
+                    await Task.Delay(ScanRetryDelays[tentativa], ct);
+                }
+            }
             scan.PaginasLidas = pagina;
             scan.TotalPaginas = page.TotalPaginas;
             scan.TotalRegistros = page.TotalRegistros;

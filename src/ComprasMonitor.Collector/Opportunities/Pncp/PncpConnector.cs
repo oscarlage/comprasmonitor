@@ -27,6 +27,10 @@ public sealed class PncpConnector(HttpClient http) : IOpportunityConnector
 
     private readonly PncpClient _client = new(http, new MemoryCache(new MemoryCacheOptions()));
 
+    /// <summary>Para testes: pausa e esperas da varredura (ver PncpClient.ScanPageDelay).</summary>
+    public PncpConnector(HttpClient http, TimeSpan scanPageDelay, TimeSpan[] scanRetryDelays) : this(http) =>
+        _client = new PncpClient(http, new MemoryCache(new MemoryCacheOptions())) { ScanPageDelay = scanPageDelay, ScanRetryDelays = scanRetryDelays };
+
     public ConnectorInfo Info { get; } = new(
         PortalIds.Pncp, ConnectorIds.PncpApi, "PNCP - Contratações abertas",
         new ConnectorCapabilities(ProcessDiscovery: true, Items: true));

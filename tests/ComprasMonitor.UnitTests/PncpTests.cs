@@ -68,11 +68,26 @@ public class PncpTests
             var body = request.RequestUri.Query.Contains("pagina=1&") ? Compra : Compra + "," + outra;
             return Json("{\"data\":[" + body + "],\"totalPaginas\":2,\"totalRegistros\":3}");
         }));
-        var scan = await NewClient(http).ScanAsync(new PncpSearch { DataInicial = "2026-09-01", DataFinal = "2026-09-30" }, maxPages: 10);
+        var client = new PncpClient(http, new MemoryCache(new MemoryCacheOptions())) { ScanPageDelay = TimeSpan.Zero };
+        var scan = await client.ScanAsync(new PncpSearch { DataInicial = "2026-09-01", DataFinal = "2026-09-30" }, maxPages: 10);
         Assert.Equal(2, paginas.Count);
         Assert.Equal(2, scan.PaginasLidas);
         Assert.False(scan.Truncado);
         Assert.Equal(2, scan.Data.Count);
+    }
+
+    [Fact]
+    public async Task Scan_KeepsPagesAlreadyRead_WhenRateLimitPersists()
+    {
+        using var http = new HttpClient(new Handler(request => request.RequestUri!.Query.Contains("pagina=1&")
+            ? Json("{\"data\":[" + Compra + "],\"totalPaginas\":3,\"totalRegistros\":3}")
+            : new HttpResponseMessage((HttpStatusCode)429)));
+        var client = new PncpClient(http, new MemoryCache(new MemoryCacheOptions()))
+        { ScanPageDelay = TimeSpan.Zero, ScanRetryDelays = [TimeSpan.Zero] };
+        var scan = await client.ScanAsync(new PncpSearch { DataInicial = "2026-09-01", DataFinal = "2026-09-30" }, maxPages: 10);
+        Assert.Single(scan.Data);
+        Assert.True(scan.Truncado);
+        Assert.Contains("Página 2", scan.Interrompido);
     }
 
     [Fact]
