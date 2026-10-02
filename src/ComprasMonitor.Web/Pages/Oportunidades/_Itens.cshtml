@@ -1,0 +1,37 @@
+@* Itens coletados da oportunidade (ex.: lista de itens do PNCP), recolhidos por padrão — para
+   avaliar sem abrir o portal. Termos que bateram palavra-chave em item aparecem destacados. *@
+@model ComprasMonitor.Domain.Entities.Opportunity
+@{
+    var itens = Model.Items.OrderBy(i => i.Number).ToList();
+    var itensComPalavra = Model.KeywordHits
+        .Where(h => h.SourceSection == ComprasMonitor.Domain.Entities.KeywordHitSection.Item && h.SourceReference != null)
+        .Select(h => h.SourceReference!).ToHashSet();
+}
+@if (itens.Count > 0)
+{
+    <details class="mt-2">
+        <summary class="small">
+            <i class="bi bi-list-ul" aria-hidden="true"></i> Itens (@itens.Count)
+            @if (itensComPalavra.Count > 0) { <span class="text-muted">· @itensComPalavra.Count com palavra-chave</span> }
+        </summary>
+        <div class="table-responsive mt-2" style="max-height: 24rem; overflow-y: auto">
+            <table class="table table-sm table-striped align-middle mb-0 small">
+                <thead class="sticky-top bg-body">
+                    <tr><th scope="col" class="text-end">Nº</th><th scope="col">Descrição</th><th scope="col" class="text-end">Qtd.</th><th scope="col">Unid.</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var item in itens)
+                {
+                    var comPalavra = itensComPalavra.Contains($"Item {item.Number}");
+                    <tr class="@(comPalavra ? "table-warning" : null)">
+                        <td class="text-end">@item.Number</td>
+                        <td>@item.Description @if (comPalavra) { <i class="bi bi-tag-fill text-warning-emphasis" title="Palavra-chave encontrada neste item" aria-label="Palavra-chave encontrada"></i> }</td>
+                        <td class="text-end text-nowrap">@(item.Quantity?.ToString("#,##0.####", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "—")</td>
+                        <td>@item.Unit</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </details>
+}

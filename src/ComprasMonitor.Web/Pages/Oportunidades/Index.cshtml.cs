@@ -69,7 +69,7 @@ public class IndexModel(
             .OrderBy(s => s)
             .ToListAsync();
 
-        var query = db.Opportunities.Include(o => o.KeywordHits).AsQueryable()
+        var query = db.Opportunities.Include(o => o.KeywordHits).Include(o => o.Items).AsSplitQuery().AsQueryable()
             .ByPeriod(Periodo, DateTimeOffset.UtcNow)
             .BySearch(Busca)
             .ByKeywordHit(ComPalavraChave)

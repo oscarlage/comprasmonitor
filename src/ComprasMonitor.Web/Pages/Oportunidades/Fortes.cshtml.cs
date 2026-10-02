@@ -45,7 +45,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             return;
         }
 
-        Pendentes = await PendentesQuery().Include(o => o.KeywordHits)
+        Pendentes = await PendentesQuery().Include(o => o.KeywordHits).Include(o => o.Items).AsSplitQuery()
             .OrderByDescending(o => o.RelevanceScore).ThenBy(o => o.SessionAt ?? o.ProposalEndAt)
             .Take(Limite).ToListAsync(ct);
     }
