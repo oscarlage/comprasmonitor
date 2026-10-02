@@ -280,7 +280,9 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
     public async Task<PncpCompra> GetCompraAsync(string id, CancellationToken ct = default)
     {
         var key = Identity(id);
-        var item = await GetAsync<PncpCompra>($"https://pncp.gov.br/api/pncp/v1/orgaos/{key.Cnpj}/compras/{key.Ano}/{key.Sequencial}", ct)
+        // Em 02/10/2026 o PNCP passou a responder 301 em /api/pncp/v1/orgaos/... (detalhe da compra),
+        // apontando para /api/consulta/v1; os itens continuam só em /api/pncp/v1 (o novo dá 404).
+        var item = await GetAsync<PncpCompra>($"https://pncp.gov.br/api/consulta/v1/orgaos/{key.Cnpj}/compras/{key.Ano}/{key.Sequencial}", ct)
             ?? throw new HttpRequestException("Contratação não encontrada no PNCP.");
         Validate(item);
         if (Identity(item.NumeroControlePNCP) != key)

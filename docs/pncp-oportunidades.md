@@ -11,7 +11,7 @@ Implementado em 15/09/2026: `/Oportunidades`, acessível apenas após login, con
 - O período de encerramento possui data inicial e final obrigatórias, validadas e inclusivas. A API recebe a data final; o cliente filtra os dias de encerramento publicados pela fonte na página retornada, sem converter fuso horário. Datas ausentes/inválidas não correspondem ao período.
 - Palavras são filtradas sem diferenciação de acentos/maiúsculas no objeto, órgão e unidade dos 50 registros da página. Não é uma pesquisa textual global. Os totais são da API, anteriores aos filtros locais de período, palavras e unidade sem CNPJ, e a navegação preserva todos os filtros.
 - Esta consulta cobre editais com propostas abertas, não itens de planos anuais de contratação (PCA).
-- Importação reconsulta `GET https://pncp.gov.br/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}` e valida a identidade retornada. Não confia em metadados enviados pelo navegador.
+- Importação reconsulta `GET https://pncp.gov.br/api/consulta/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}` (até 02/10/2026 era `/api/pncp/v1/...`, que passou a responder 301) e valida a identidade retornada. Não confia em metadados enviados pelo navegador.
 - Timeout de 25 segundos, limite de resposta de 10 MiB, URLs fixas, sem redirects, cancelamento e logs de falhas. HTTP 204 representa página vazia; erro HTTP/JSON/timeout não é tratado como ausência de oportunidades.
 
 ## Banco e compatibilidade

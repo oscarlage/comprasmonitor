@@ -161,7 +161,7 @@ public class PncpTests
         await factory.Db.SaveChangesAsync();
         using var http = new HttpClient(new Handler(request =>
         {
-            Assert.Equal("/api/pncp/v1/orgaos/00394460000141/compras/2026/123", request.RequestUri!.AbsolutePath);
+            Assert.Equal("/api/consulta/v1/orgaos/00394460000141/compras/2026/123", request.RequestUri!.AbsolutePath);
             return Json(Compra);
         }));
         var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));

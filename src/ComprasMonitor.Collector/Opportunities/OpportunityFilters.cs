@@ -91,7 +91,7 @@ public static class OpportunityFilters
         OpportunitySphere.Estadual => "Estadual",
         OpportunitySphere.Municipal => "Municipal",
         OpportunitySphere.Distrital => "Distrital",
-        _ => "Sem esfera (federações)"
+        _ => "Sem esfera informada"
     };
 
     /// <summary>Só oportunidades em que o RelevanceEngine encontrou alguma palavra-chave
