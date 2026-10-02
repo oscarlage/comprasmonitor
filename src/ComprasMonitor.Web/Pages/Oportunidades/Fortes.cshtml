@@ -29,11 +29,6 @@
     <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="true" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
 </div>
 
-@if (TempData["ProcessoId"] is string processoCriado)
-{
-    <div class="alert alert-success py-2"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Processo criado. <a asp-page="/Processos/Details" asp-route-id="@processoCriado">Abrir processo</a></div>
-}
-
 @if (!Model.Decididas)
 {
     @if (Model.Pendentes.Count == 0)

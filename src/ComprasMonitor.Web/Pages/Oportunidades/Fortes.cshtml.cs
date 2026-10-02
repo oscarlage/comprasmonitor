@@ -13,7 +13,7 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// <summary>
 /// Fila de decisão das oportunidades fortes (score >= OpportunitySyncService.AlertThreshold,
 /// atuais/futuras) — destino do alerta único "N oportunidades fortes encontradas". Cada uma é
-/// decidida aqui: Participar (vira processo monitorado) ou Não participar. Some da fila o que já
+/// decidida aqui: Participar (vira processo monitorado e abre o processo) ou Não participar. Some da fila o que já
 /// foi adicionado aos processos ou decidido; a aba Decididas mostra o histórico e permite desfazer.
 /// </summary>
 public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar) : PageModel
@@ -68,9 +68,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             return RedirectToPage();
         }
         await DecidirAsync(opportunityId, OpportunityDecisionType.Participar, ct);
-        TempData["Ok"] = "Oportunidade adicionada aos processos.";
-        TempData["ProcessoId"] = resultado.ProcessId.ToString();
-        return RedirectToPage();
+        return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
     }
 
     public async Task<IActionResult> OnPostNaoParticiparAsync(Guid opportunityId, CancellationToken ct)
