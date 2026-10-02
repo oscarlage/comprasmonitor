@@ -49,6 +49,15 @@ public class PncpTests
     }
 
     [Fact]
+    public async Task Search_RemovesDuplicatedContratacoes()
+    {
+        using var http = new HttpClient(new Handler(_ =>
+            Json("{\"data\":[" + Compra + "," + Compra + "],\"totalPaginas\":1,\"totalRegistros\":2}")));
+        var page = await NewClient(http).SearchAsync(new PncpSearch { DataInicial = "2026-09-01", DataFinal = "2026-09-30" });
+        Assert.Equal(Id, Assert.Single(page.Data).NumeroControlePNCP);
+    }
+
+    [Fact]
     public void UnitFilter_AllowsOptionalCnpj_AndDatesMustBeValid()
     {
         var query = new PncpSearch { Unidade = "927919" }.Query();

@@ -34,14 +34,19 @@
         </select></div>
         <div class="col-md-4"><label asp-for="Filtro.DataInicial" class="form-label">Data do certame — de</label><input asp-for="Filtro.DataInicial" type="date" class="form-control" required /></div>
         <div class="col-md-4"><label asp-for="Filtro.DataFinal" class="form-label">Data do certame — até</label><input asp-for="Filtro.DataFinal" type="date" class="form-control" required /></div>
-        <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Buscar oportunidades</button></div>
+        <div class="col-md-4 d-flex align-items-end gap-3 flex-wrap">
+            <input type="checkbox" class="btn-check" asp-for="SomentePalavrasChave" id="somentePalavrasChave" autocomplete="off" />
+            <label class="btn btn-outline-secondary" for="somentePalavrasChave" title="Lista apenas as oportunidades em que alguma palavra-chave dos conectores foi encontrada"><i class="bi bi-tags" aria-hidden="true"></i> Palavras-chave</label>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Buscar oportunidades</button>
+        </div>
         <div class="col-12 cm-meta">No PNCP, a data do certame é o encerramento do recebimento de propostas (quando a disputa começa). O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados.</div>
     </form>
 </div>
 
 @if (Model.Resultado is { } resultado)
 {
-    <p class="cm-meta">@resultado.TotalRegistros registro(s) no PNCP antes dos filtros da página. Página @Model.Filtro.Pagina de @Math.Max(1, resultado.TotalPaginas).</p>
+    <p class="cm-meta">@resultado.TotalRegistros registro(s) no PNCP antes dos filtros da página. Página @Model.Filtro.Pagina de @Math.Max(1, resultado.TotalPaginas).
+        @if (Model.SomentePalavrasChave) { <text>@Model.OcultasSemPalavraChave oportunidade(s) desta página ocultada(s) por não conter palavra-chave.</text> }</p>
     @if (resultado.Data.Count == 0)
     {
         <div class="cm-card">
@@ -52,10 +57,29 @@
     }
     @foreach (var item in resultado.Data)
     {
+        var classificacao = Model.Classificacao.GetValueOrDefault(item.NumeroControlePNCP);
+        var levelClass = classificacao?.Level switch
+        {
+            ComprasMonitor.Domain.Entities.RelevanceLevel.MuitoAlta or ComprasMonitor.Domain.Entities.RelevanceLevel.Alta => "status-success",
+            ComprasMonitor.Domain.Entities.RelevanceLevel.Analisar => "status-analisar",
+            _ => "status-encerrado"
+        };
         <article class="cm-card mb-3">
+            @if (classificacao is not null)
+            {
+                <span class="cm-status @levelClass float-end">@classificacao.Level — @classificacao.Score%</span>
+            }
             <h2 class="cm-h3">@item.OrgaoEntidade.RazaoSocial — @item.ModalidadeNome @item.NumeroCompra/@item.AnoCompra</h2>
             <p class="mb-2"><i class="bi bi-calendar-event" aria-hidden="true"></i> Certame: <strong>@PncpModel.FormatarData(item.DataEncerramentoProposta)</strong></p>
-            <p>@item.ObjetoCompra</p>
+            <p class="mb-1">@item.ObjetoCompra</p>
+            @if (classificacao is { Hits.Count: > 0 })
+            {
+                <div class="small text-muted mb-2">Encontrado: @string.Join(" · ", classificacao.Hits.Select(h => $"{h.Keyword.Keyword} ({h.Section})").Distinct())</div>
+            }
+            else
+            {
+                <div class="small text-muted mb-2">Nenhuma palavra-chave configurada bateu nesta oportunidade.</div>
+            }
             <p class="cm-meta">@item.UnidadeOrgao.NomeUnidade (@item.UnidadeOrgao.CodigoUnidade) · @item.UnidadeOrgao.MunicipioNome / @item.UnidadeOrgao.UfSigla<br />
                 Abertura das propostas: @PncpModel.FormatarData(item.DataAberturaProposta) · Encerramento: @PncpModel.FormatarData(item.DataEncerramentoProposta)</p>
             <div class="d-flex gap-2 flex-wrap">

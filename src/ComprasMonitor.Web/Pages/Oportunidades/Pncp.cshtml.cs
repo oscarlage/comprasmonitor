@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Opportunities;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -9,10 +11,14 @@ using Microsoft.EntityFrameworkCore;
 namespace ComprasMonitor.Web.Pages.Oportunidades;
 
 public class PncpModel(PncpClient client, PncpImportService importer, ComprasMonitorDbContext db,
-    ILogger<PncpModel> logger) : PageModel
+    KeywordService keywordService, ILogger<PncpModel> logger) : PageModel
 {
     [BindProperty(SupportsGet = true)] public PncpSearch Filtro { get; set; } = new();
     [BindProperty(SupportsGet = true)] public bool Buscar { get; set; }
+    /// <summary>Mostra só as contratações em que alguma palavra-chave dos conectores bateu.</summary>
+    [BindProperty(SupportsGet = true)] public bool SomentePalavrasChave { get; set; }
+    public Dictionary<string, RelevanceResult> Classificacao { get; set; } = [];
+    public int OcultasSemPalavraChave { get; set; }
     public PncpPage? Resultado { get; set; }
     public Dictionary<string, Guid> Cadastrados { get; set; } = [];
     public string? Erro { get; set; }
@@ -23,6 +29,7 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         try
         {
             Resultado = await client.SearchAsync(Filtro, ct);
+            await ClassificarAsync(Resultado, ct);
             var ids = Resultado.Data.Select(x => x.NumeroControlePNCP).ToArray();
             Cadastrados = await db.Processes.Where(p => p.PncpId != null && ids.Contains(p.PncpId))
                 .ToDictionaryAsync(p => p.PncpId!, p => p.Id, ct);
@@ -34,6 +41,36 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
             Erro = "Não foi possível consultar o PNCP agora. Tente novamente em alguns instantes.";
         }
     }
+
+    /// <summary>
+    /// Classifica com as mesmas palavras-chave (globais + específicas do conector PNCP) e o
+    /// mesmo RelevanceEngine da coleta dos conectores. Nunca altera o resultado cacheado do
+    /// PncpClient: trabalha sobre uma cópia da lista.
+    /// </summary>
+    private async Task ClassificarAsync(PncpPage pagina, CancellationToken ct)
+    {
+        var keywords = await keywordService.GetEffectiveKeywordsAsync(ConnectorIds.PncpApi, ct);
+        foreach (var item in pagina.Data)
+            Classificacao[item.NumeroControlePNCP] = RelevanceEngine.Score(Normalizar(item), keywords);
+
+        var itens = pagina.Data.OrderByDescending(x => Classificacao[x.NumeroControlePNCP].Score).ToList();
+        if (SomentePalavrasChave)
+        {
+            var total = itens.Count;
+            itens = itens.Where(x => Classificacao[x.NumeroControlePNCP].Hits.Count > 0).ToList();
+            OcultasSemPalavraChave = total - itens.Count;
+        }
+        Resultado = new PncpPage { Data = itens, TotalPaginas = pagina.TotalPaginas, TotalRegistros = pagina.TotalRegistros };
+    }
+
+    private static NormalizedOpportunity Normalizar(PncpCompra compra) => new()
+    {
+        Portal = Domain.Connectors.PortalIds.Pncp, Connector = ConnectorIds.PncpApi,
+        SourceType = Domain.Entities.OpportunitySourceType.Processo, ExternalId = compra.NumeroControlePNCP,
+        Title = $"{compra.ModalidadeNome} {compra.NumeroCompra}/{compra.AnoCompra}",
+        Object = compra.ObjetoCompra, BuyerEntity = compra.OrgaoEntidade.RazaoSocial,
+        BuyerUnit = compra.UnidadeOrgao.NomeUnidade
+    };
 
     public async Task<IActionResult> OnPostAdicionarAsync(string pncpId, CancellationToken ct)
     {
@@ -67,6 +104,7 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         ["Buscar"] = "true", ["Filtro.Pagina"] = page.ToString(), ["Filtro.DataFinal"] = Filtro.DataFinal,
         ["Filtro.DataInicial"] = Filtro.DataInicial,
         ["Filtro.Uf"] = Filtro.Uf ?? "", ["Filtro.Cnpj"] = Filtro.Cnpj ?? "", ["Filtro.Unidade"] = Filtro.Unidade ?? "",
-        ["Filtro.Modalidade"] = Filtro.Modalidade?.ToString() ?? "", ["Filtro.Termo"] = Filtro.Termo ?? ""
+        ["Filtro.Modalidade"] = Filtro.Modalidade?.ToString() ?? "", ["Filtro.Termo"] = Filtro.Termo ?? "",
+        ["SomentePalavrasChave"] = SomentePalavrasChave ? "true" : "false"
     };
 }

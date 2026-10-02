@@ -172,6 +172,9 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
             ?? new PncpPage();
         if (page.Data is null) throw new JsonException("PNCP retornou uma lista inválida.");
         foreach (var item in page.Data) Validate(item);
+        // O PNCP devolve a mesma contratação mais de uma vez na mesma página (uma linha por
+        // retificação/republicação) — a identidade é o NumeroControlePNCP.
+        page.Data = page.Data.DistinctBy(item => item.NumeroControlePNCP).ToList();
         var initial = DateOnly.ParseExact(filter.DataInicial, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var final = DateOnly.ParseExact(filter.DataFinal, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         page.Data = page.Data.Where(item =>
