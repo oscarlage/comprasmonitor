@@ -51,6 +51,10 @@ public sealed class Opportunity
     public string? BuyerEntity { get; set; }
     public string? BuyerUnit { get; set; }
     public OpportunitySphere? Sphere { get; set; }
+    /// <summary>UF do órgão (PNCP) ou do portal estadual (federações — ver PortalIds.UfDoPortal).</summary>
+    public string? Uf { get; set; }
+    /// <summary>Município do órgão — só o PNCP informa.</summary>
+    public string? City { get; set; }
     public string? Modality { get; set; }
     public string? ProcessType { get; set; }
     public string? Status { get; set; }

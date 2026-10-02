@@ -25,6 +25,8 @@ public sealed record NormalizedOpportunity
     public string? BuyerEntity { get; init; }
     public string? BuyerUnit { get; init; }
     public OpportunitySphere? Sphere { get; init; }
+    public string? Uf { get; init; }
+    public string? City { get; init; }
     public string? Modality { get; init; }
     public string? ProcessType { get; init; }
     public string? Status { get; init; }

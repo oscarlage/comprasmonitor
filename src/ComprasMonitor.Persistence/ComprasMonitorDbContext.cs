@@ -298,6 +298,8 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.SourceType).HasConversion<string>();
             b.Property(x => x.RelevanceLevel).HasConversion<string>();
             b.Property(x => x.Sphere).HasConversion<string>();
+            b.Property(x => x.Uf).HasMaxLength(2);
+            b.HasIndex(x => new { x.Uf, x.City });
             // Sem HasQueryFilter: entidade global, não pertence a uma empresa (ver DbSet acima).
         });
 

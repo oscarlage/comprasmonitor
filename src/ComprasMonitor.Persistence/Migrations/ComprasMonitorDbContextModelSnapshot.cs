@@ -961,6 +961,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<DateTimeOffset>("CapturedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("City")
+                        .HasColumnType("text");
+
                     b.Property<string>("Connector")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1047,12 +1050,18 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("Title")
                         .HasColumnType("text");
 
+                    b.Property<string>("Uf")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
                     b.HasIndex("RelevanceLevel", "LastSeenAt");
+
+                    b.HasIndex("Uf", "City");
 
                     b.HasIndex("Portal", "SourceType", "ExternalId")
                         .IsUnique();

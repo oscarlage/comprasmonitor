@@ -100,6 +100,8 @@ public sealed class PncpConnector(HttpClient http) : IOpportunityConnector
             : null,
         Modality = compra.ModalidadeNome,
         Sphere = compra.OrgaoEntidade.Esfera,
+        Uf = string.IsNullOrWhiteSpace(compra.UnidadeOrgao?.UfSigla) ? null : compra.UnidadeOrgao.UfSigla.Trim().ToUpperInvariant(),
+        City = string.IsNullOrWhiteSpace(compra.UnidadeOrgao?.MunicipioNome) ? null : compra.UnidadeOrgao.MunicipioNome.Trim(),
         ProposalStartAt = Data(compra.DataAberturaProposta),
         ProposalEndAt = Data(compra.DataEncerramentoProposta),
         SourceUrl = compra.PortalUrl,

@@ -79,6 +79,12 @@ public static class OpportunityFilters
     public static IQueryable<Opportunity> BySphere(this IQueryable<Opportunity> query, OpportunitySphere? sphere) =>
         sphere is null ? query : query.Where(o => o.Sphere == sphere);
 
+    public static IQueryable<Opportunity> ByUf(this IQueryable<Opportunity> query, string? uf) =>
+        string.IsNullOrWhiteSpace(uf) ? query : query.Where(o => o.Uf == uf);
+
+    public static IQueryable<Opportunity> ByCity(this IQueryable<Opportunity> query, string? city) =>
+        string.IsNullOrWhiteSpace(city) ? query : query.Where(o => o.City == city);
+
     public static string SphereLabel(OpportunitySphere? sphere) => sphere switch
     {
         OpportunitySphere.Federal => "Federal",

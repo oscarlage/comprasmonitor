@@ -20,6 +20,9 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
     /// <summary>Filtro local (na página retornada) — a API de propostas não filtra por esfera.</summary>
     [BindProperty(SupportsGet = true)] public Domain.Entities.OpportunitySphere? Esfera { get; set; }
     public int OcultasPorEsfera { get; set; }
+    /// <summary>Filtro local por município, entre os presentes na página retornada.</summary>
+    [BindProperty(SupportsGet = true)] public string? Cidade { get; set; }
+    public List<string> CidadesDaPagina { get; set; } = [];
 
     /// <summary>Resultado da página agrupado por esfera do órgão.</summary>
     public IEnumerable<(string Titulo, List<PncpCompra> Itens)> PorEsfera =>
@@ -63,6 +66,10 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
             Classificacao[item.NumeroControlePNCP] = RelevanceEngine.Score(ComprasMonitor.Collector.Opportunities.Pncp.PncpConnector.Normalizar(item), keywords);
 
         var itens = pagina.Data.OrderByDescending(x => Classificacao[x.NumeroControlePNCP].Score).ToList();
+        CidadesDaPagina = itens.Select(x => x.UnidadeOrgao.MunicipioNome).Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c!.Trim()).Distinct().Order().ToList();
+        if (!string.IsNullOrWhiteSpace(Cidade))
+            itens = itens.Where(x => string.Equals(x.UnidadeOrgao.MunicipioNome?.Trim(), Cidade, StringComparison.OrdinalIgnoreCase)).ToList();
         if (Esfera is not null)
         {
             var antes = itens.Count;
@@ -112,6 +119,7 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         ["Filtro.Uf"] = Filtro.Uf ?? "", ["Filtro.Cnpj"] = Filtro.Cnpj ?? "", ["Filtro.Unidade"] = Filtro.Unidade ?? "",
         ["Filtro.Modalidade"] = Filtro.Modalidade?.ToString() ?? "", ["Filtro.Termo"] = Filtro.Termo ?? "",
         ["SomentePalavrasChave"] = SomentePalavrasChave ? "true" : "false",
-        ["Esfera"] = Esfera?.ToString() ?? ""
+        ["Esfera"] = Esfera?.ToString() ?? "",
+        ["Cidade"] = Cidade ?? ""
     };
 }

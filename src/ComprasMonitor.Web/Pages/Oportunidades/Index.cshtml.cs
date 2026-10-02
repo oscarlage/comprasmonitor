@@ -53,6 +53,7 @@ public class IndexModel(
     public OpportunityOrigin Origem { get; set; }
     public OpportunitySphere? Esfera { get; set; }
     public bool AgruparEsfera { get; set; }
+    public LocalFiltroModel Local { get; set; } = new(null, null, [], []);
     public DateOnly? CertameDe { get; set; }
     public DateOnly? CertameAte { get; set; }
 
@@ -62,8 +63,10 @@ public class IndexModel(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
         OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false,
         DateOnly? certameDe = null, DateOnly? certameAte = null, OpportunityOrigin origem = OpportunityOrigin.Todas,
-        OpportunitySphere? esfera = null, bool agruparEsfera = false)
+        OpportunitySphere? esfera = null, bool agruparEsfera = false, string? uf = null, string? cidade = null)
     {
+        uf = string.IsNullOrWhiteSpace(uf) ? null : uf;
+        cidade = string.IsNullOrWhiteSpace(cidade) ? null : cidade;
         Origem = origem;
         Esfera = esfera;
         AgruparEsfera = agruparEsfera;
@@ -105,6 +108,12 @@ public class IndexModel(
             query = query.Where(o => o.Status == Status);
         if (MinScore > 0)
             query = query.Where(o => o.RelevanceScore >= MinScore);
+
+        // Opções de UF/cidade = o que existe na lista com os demais filtros aplicados.
+        var ufs = await query.Where(o => o.Uf != null).Select(o => o.Uf!).Distinct().OrderBy(x => x).ToListAsync();
+        var cidades = await query.ByUf(uf).Where(o => o.City != null).Select(o => o.City!).Distinct().OrderBy(x => x).ToListAsync();
+        Local = new LocalFiltroModel(uf, cidade, ufs, cidades);
+        query = query.ByUf(uf).ByCity(cidade);
 
         Total = await query.CountAsync();
         // Mais recentes primeiro: a página agrupa por dia de coleta (ver PorDataDeColeta).

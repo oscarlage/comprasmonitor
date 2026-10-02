@@ -54,6 +54,10 @@
         <label class="form-label">Esfera (PNCP)</label>
         <partial name="_EsferaFiltro" model="Model.Esfera" />
     </div>
+    <div class="col-md-6">
+        <span class="form-label d-block">UF / cidade</span>
+        <div class="d-flex gap-2"><partial name="_LocalFiltro" model="Model.Local" /></div>
+    </div>
     <div class="col-md-3 d-flex align-items-end">
         <input type="checkbox" class="btn-check" name="agruparEsfera" id="agruparEsfera" value="true" autocomplete="off"
                checked="@Model.AgruparEsfera" onchange="this.form.submit()" />

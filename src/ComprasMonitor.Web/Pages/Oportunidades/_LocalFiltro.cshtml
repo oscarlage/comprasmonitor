@@ -1,0 +1,10 @@
+@* UF e cidade, dentro de um form GET: troca e já envia. Trocar a UF limpa a cidade. *@
+@model ComprasMonitor.Web.Pages.Oportunidades.LocalFiltroModel
+<select name="uf" class="form-select" aria-label="UF" onchange="if (this.form.cidade) this.form.cidade.value=''; this.form.submit()">
+    <option value="">Todas as UFs</option>
+    @foreach (var uf in Model.Ufs) { <option value="@uf" selected="@(Model.Uf == uf)">@uf</option> }
+</select>
+<select name="cidade" class="form-select" aria-label="Cidade" onchange="this.form.submit()" disabled="@(Model.Cidades.Count == 0 && Model.Cidade is null)">
+    <option value="">@(Model.Cidades.Count == 0 ? "Cidade (só PNCP)" : "Todas as cidades")</option>
+    @foreach (var cidade in Model.Cidades) { <option value="@cidade" selected="@(Model.Cidade == cidade)">@cidade</option> }
+</select>

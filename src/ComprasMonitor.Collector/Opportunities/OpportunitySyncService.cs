@@ -132,6 +132,8 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
                 BuyerEntity = normalized.BuyerEntity,
                 BuyerUnit = normalized.BuyerUnit,
                 Sphere = normalized.Sphere,
+                Uf = UfDe(normalized),
+                City = normalized.City,
                 Modality = normalized.Modality,
                 ProcessType = normalized.ProcessType,
                 Status = normalized.Status,
@@ -197,6 +199,8 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
             existing.BuyerEntity = normalized.BuyerEntity;
             existing.BuyerUnit = normalized.BuyerUnit;
             existing.Sphere = normalized.Sphere;
+            existing.Uf = UfDe(normalized);
+            existing.City = normalized.City;
             existing.Modality = normalized.Modality;
             existing.ProcessType = normalized.ProcessType;
             existing.Status = normalized.Status;
@@ -235,6 +239,9 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
         if (atingiuLimiar is not null)
             _relevantes.Add(atingiuLimiar);
     }
+
+    private static string? UfDe(NormalizedOpportunity o) =>
+        o.Uf ?? PortalIds.UfDoPortal.GetValueOrDefault(o.Portal);
 
     // Sempre via db.Set().Add() explícito com a FK já setada, nunca opportunity.Colecao.Add(...):
     // quando "opportunity" é uma entidade já rastreada (Unchanged, veio de uma query anterior),

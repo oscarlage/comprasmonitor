@@ -23,6 +23,9 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
     [BindProperty(SupportsGet = true)] public bool Decididas { get; set; }
     [BindProperty(SupportsGet = true)] public OpportunityOrigin Origem { get; set; }
     [BindProperty(SupportsGet = true)] public OpportunitySphere? Esfera { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Uf { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Cidade { get; set; }
+    public LocalFiltroModel Local { get; set; } = new(null, null, [], []);
 
     /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera).</summary>
     public IEnumerable<(string Titulo, List<Opportunity> Itens)> PorEsfera =>
@@ -37,12 +40,18 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
 
     public async Task OnGetAsync(CancellationToken ct)
     {
+        var semLocal = PendentesQuery(aplicarLocal: false);
+        Local = new LocalFiltroModel(Uf, Cidade,
+            await semLocal.Where(o => o.Uf != null).Select(o => o.Uf!).Distinct().OrderBy(x => x).ToListAsync(ct),
+            await semLocal.ByUf(Uf).Where(o => o.City != null).Select(o => o.City!).Distinct().OrderBy(x => x).ToListAsync(ct));
         TotalPendentes = await PendentesQuery().CountAsync(ct);
         if (Decididas)
         {
             Historico = await db.OpportunityDecisions.AsNoTracking()
                 .Include(d => d.Opportunity).Include(d => d.DecidedByUser)
                 .Where(d => Esfera == null || d.Opportunity!.Sphere == Esfera)
+                .Where(d => Uf == null || d.Opportunity!.Uf == Uf)
+                .Where(d => Cidade == null || d.Opportunity!.City == Cidade)
                 .Where(d => Origem == OpportunityOrigin.Todas
                     || (Origem == OpportunityOrigin.Pncp) == (d.Opportunity!.Portal == Domain.Connectors.PortalIds.Pncp))
                 .OrderByDescending(d => d.DecidedAt).Take(Limite).ToListAsync(ct);
@@ -61,8 +70,8 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             .Take(Limite).ToListAsync(ct);
     }
 
-    private IQueryable<Opportunity> PendentesQuery() =>
-        db.Opportunities.AsNoTracking()
+    private IQueryable<Opportunity> PendentesQuery(bool aplicarLocal = true) =>
+        (aplicarLocal ? db.Opportunities.AsNoTracking().ByUf(Uf).ByCity(Cidade) : db.Opportunities.AsNoTracking())
             .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
             .ByPeriod(OpportunityPeriod.Futuros, DateTimeOffset.UtcNow)
             .ByOrigin(Origem)
@@ -74,7 +83,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
     /// <summary>Volta para a lista já posicionada num cartão (âncora #opp-{id}), para não perder
     /// o lugar depois de decidir.</summary>
     private RedirectToPageResult VoltarParaLista(Guid? ancora) =>
-        RedirectToPage(pageName: null, pageHandler: null, routeValues: new { Origem, Esfera }, fragment: ancora is { } id ? $"opp-{id}" : null);
+        RedirectToPage(pageName: null, pageHandler: null, routeValues: new { Origem, Esfera, Uf, Cidade }, fragment: ancora is { } id ? $"opp-{id}" : null);
 
     public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
     {
@@ -109,7 +118,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         db.OpportunityDecisions.Remove(decisao);
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";
-        return RedirectToPage(new { Decididas = true, Origem, Esfera });
+        return RedirectToPage(new { Decididas = true, Origem, Esfera, Uf, Cidade });
     }
 
     private async Task DecidirAsync(Guid opportunityId, OpportunityDecisionType tipo, CancellationToken ct)
