@@ -1,0 +1,136 @@
+@page
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Web.Infrastructure
+@model ComprasMonitor.Web.Pages.Oportunidades.FortesModel
+@{
+    ViewData["Title"] = "Oportunidades fortes";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Oportunidades</h1>
+        <p class="page-subtitle">
+            Oportunidades fortes (relevância de @ComprasMonitor.Collector.Opportunities.OpportunitySyncService.AlertThreshold% ou mais) ainda abertas.
+            Decida em cada uma se a empresa vai participar.
+        </p>
+    </div>
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Erro"] as string ?? TempData["Ok"] as string, TempData.Peek("Erro") is not null))" />
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link active" asp-page="/Oportunidades/Fortes">Fortes <span class="badge bg-primary">@Model.TotalPendentes</span></a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Index">Conectores</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Pncp">Busca no PNCP</a></li>
+</ul>
+
+<div class="btn-group mb-3" role="group" aria-label="Situação">
+    <a asp-page="/Oportunidades/Fortes" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
+    <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="true" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
+</div>
+
+@if (TempData["ProcessoId"] is string processoCriado)
+{
+    <div class="alert alert-success py-2"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Processo criado. <a asp-page="/Processos/Details" asp-route-id="@processoCriado">Abrir processo</a></div>
+}
+
+@if (!Model.Decididas)
+{
+    @if (Model.Pendentes.Count == 0)
+    {
+        <div class="cm-card">
+            <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+                Icon: "check2-all",
+                Title: "Nenhuma oportunidade forte aguardando decisão"))" />
+        </div>
+    }
+    else if (Model.TotalPendentes > Model.Pendentes.Count)
+    {
+        <p class="cm-meta">Mostrando as @Model.Pendentes.Count mais relevantes de @Model.TotalPendentes.</p>
+    }
+
+    @foreach (var opp in Model.Pendentes)
+    {
+        var levelClass = opp.RelevanceLevel is RelevanceLevel.MuitoAlta or RelevanceLevel.Alta ? "status-success" : "status-analisar";
+        <article class="cm-card mb-3">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <span class="badge bg-secondary text-uppercase">@opp.Portal</span>
+                    <strong class="ms-2">@(opp.Title ?? opp.ProcessNumber ?? opp.ExternalId)</strong>
+                    <span class="ms-2 text-nowrap">
+                        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                        Certame: <strong>@(ComprasMonitor.Collector.Opportunities.OpportunityFilters.CertameAt(opp) is { } certame ? BrasiliaTime.Format(certame) : "não informado")</strong>
+                    </span>
+                </div>
+                <span class="cm-status @levelClass">@opp.RelevanceLevel — @opp.RelevanceScore%</span>
+            </div>
+            @if (opp.BuyerEntity is not null)
+            {
+                <div class="small text-muted mt-1">@opp.BuyerEntity@(opp.BuyerUnit is not null ? $" · {opp.BuyerUnit}" : "")</div>
+            }
+            <p class="mt-2 mb-1">@opp.Object</p>
+            @if (opp.KeywordHits.Count > 0)
+            {
+                <div class="small text-muted mb-2">Encontrado: @string.Join(" · ", opp.KeywordHits.Select(h => $"{h.Keyword} ({h.SourceSection})").Distinct())</div>
+            }
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <form method="post" asp-page-handler="Participar" class="m-0">
+                    <input type="hidden" name="opportunityId" value="@opp.Id" />
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar</button>
+                </form>
+                <form method="post" asp-page-handler="NaoParticipar" class="m-0">
+                    <input type="hidden" name="opportunityId" value="@opp.Id" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar</button>
+                </form>
+                @if ((opp.DetailUrl ?? opp.SourceUrl) is { } url)
+                {
+                    <a href="@url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver no portal</a>
+                }
+            </div>
+        </article>
+    }
+}
+else
+{
+    @if (Model.Historico.Count == 0)
+    {
+        <div class="cm-card">
+            <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
+                Icon: "clock-history",
+                Title: "Nenhuma decisão registrada ainda"))" />
+        </div>
+    }
+    @foreach (var d in Model.Historico)
+    {
+        var opp = d.Opportunity!;
+        <article class="cm-card mb-2">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    @if (d.Decision == OpportunityDecisionType.Participar)
+                    {
+                        <span class="cm-status status-success">Participar</span>
+                    }
+                    else
+                    {
+                        <span class="cm-status status-encerrado">Não participar</span>
+                    }
+                    <span class="badge bg-secondary text-uppercase ms-2">@opp.Portal</span>
+                    <strong class="ms-2">@(opp.Title ?? opp.ProcessNumber ?? opp.ExternalId)</strong>
+                    <span class="text-muted ms-2">@opp.RelevanceScore%</span>
+                </div>
+                <div class="d-flex gap-2 align-items-center">
+                    @if (Model.Processos.TryGetValue(opp.Id, out var processId))
+                    {
+                        <a asp-page="/Processos/Details" asp-route-id="@processId" class="btn btn-sm btn-secondary">Ver processo</a>
+                    }
+                    <form method="post" asp-page-handler="Desfazer" class="m-0">
+                        <input type="hidden" name="decisionId" value="@d.Id" />
+                        <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Desfazer</button>
+                    </form>
+                </div>
+            </div>
+            <p class="mt-2 mb-1">@opp.Object</p>
+            <div class="small text-muted">Decidido por @(d.DecidedByUser?.Name ?? "—") em @BrasiliaTime.Format(d.DecidedAt)</div>
+        </article>
+    }
+}

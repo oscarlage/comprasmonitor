@@ -15,9 +15,8 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// descobriram, para revisão humana. Padrão é "futuros": a maior parte da base é histórico.
 /// </summary>
 public class IndexModel(
-    ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany,
-    ComprasMonitor.Collector.ConnectorProcessSyncService conectorSync, ComprasMonitor.Collector.PncpImportService pncpImport,
-    ILogger<IndexModel> logger) : PageModel
+    ComprasMonitorDbContext db,
+    OportunidadeAdicionar adicionar) : PageModel
 {
     public List<Opportunity> Oportunidades { get; set; } = [];
     /// <summary>Oportunidades da lista que a empresa já adicionou aos processos: chave
@@ -109,34 +108,13 @@ public class IndexModel(
     /// já existente, se a empresa já a tinha adicionado).</summary>
     public async Task<IActionResult> OnPostAdicionarAsync(Guid opportunityId, CancellationToken ct)
     {
-        // Oportunidade do PNCP vira processo PNCP (mesmo caminho da aba Busca no PNCP): preenche
-        // os metadados PNCP e respeita o índice único (CompanyId, PncpId).
-        var pncpId = await db.Opportunities.Where(o => o.Id == opportunityId && o.Portal == ComprasMonitor.Domain.Connectors.PortalIds.Pncp)
-            .Select(o => o.ExternalId).FirstOrDefaultAsync(ct);
-        if (pncpId is not null)
+        var resultado = await adicionar.AdicionarAsync(opportunityId, ct);
+        if (resultado is null) return NotFound();
+        if (resultado.Erro is not null)
         {
-            try { return RedirectToPage("/Processos/Details", new { id = await pncpImport.ImportAsync(pncpId, ct) }); }
-            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or System.ComponentModel.DataAnnotations.ValidationException
-                || ex is OperationCanceledException && !ct.IsCancellationRequested)
-            {
-                logger.LogWarning(ex, "Falha ao importar oportunidade PNCP {PncpId}", pncpId);
-                TempData["Erro"] = "Não foi possível confirmar os dados no PNCP. A oportunidade não foi adicionada; tente novamente.";
-                return RedirectToPage();
-            }
+            TempData["Erro"] = resultado.Erro;
+            return RedirectToPage();
         }
-
-        var resultado = await OportunidadeParaProcesso.AdicionarAsync(db, currentCompany.CompanyId, opportunityId, ct);
-        if (resultado is not { } r) return NotFound();
-        if (r.Novo)
-        {
-            // Já abre o processo com itens, esclarecimentos e documentos do portal; se o portal
-            // não responder agora, o ciclo automático completa depois.
-            try { await conectorSync.SyncAsync(db, r.ProcessId, ct: ct); }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Primeira leitura do portal falhou para o processo {ProcessId}", r.ProcessId);
-            }
-        }
-        return RedirectToPage("/Processos/Details", new { id = r.ProcessId });
+        return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
     }
 }

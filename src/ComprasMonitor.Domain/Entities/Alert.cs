@@ -35,7 +35,7 @@ public sealed class Alert
     /// <summary>Trecho de onde o prazo foi extraído — sempre exibido junto do prazo interpretado.</summary>
     public string? TrechoOriginal { get; set; }
 
-    /// <summary>"message" | "proposal" | "item" | "informativo" | "opportunity".</summary>
+    /// <summary>"message" | "proposal" | "item" | "informativo" | "opportunity" | "opportunity_batch" (alerta único por coleta; OrigemId = id do lote).</summary>
     public required string OrigemTipo { get; set; }
     public Guid OrigemId { get; set; }
 

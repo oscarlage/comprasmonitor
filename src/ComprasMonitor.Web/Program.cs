@@ -54,6 +54,7 @@ builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
 builder.Services.AddScoped(sp => new ConnectorProcessSyncService(sp.GetRequiredService<IHttpClientFactory>()
     .CreateClient(ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.HttpClientName)));
 builder.Services.AddHostedService<ConnectorProcessSyncBackgroundService>();
+builder.Services.AddScoped<OportunidadeAdicionar>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

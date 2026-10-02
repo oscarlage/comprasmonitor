@@ -126,12 +126,14 @@ public static class AlertEngine
     }
 
     /// <summary>
-    /// `oportunidade_relevante`: oportunidade de conector que atingiu o score de alerta (ver
-    /// OpportunitySyncService.AlertThreshold). Não há processo — os destinatários caem no
-    /// fallback "processo sem vendedor" (gerentes comerciais). Oportunidade que a empresa já
-    /// adicionou aos processos não alerta: ela já está sendo acompanhada. Só alerta oportunidade
-    /// atual ou futura — mesma regra do filtro "Futuros" da lista (OpportunityFilters.ByPeriod);
-    /// sem nenhuma data não dá para saber, então não alerta. Alertas de processo não têm esse corte.
+    /// `oportunidade_relevante`: oportunidades de conector que atingiram o score de alerta (ver
+    /// OpportunitySyncService.AlertThreshold) numa coleta viram UM alerta só ("N oportunidades
+    /// fortes encontradas"), que leva à tela /Oportunidades/Fortes — lá cada uma é decidida
+    /// (participar / não participar), em vez de reconhecer um alerta por oportunidade. Não há
+    /// processo — os destinatários caem no fallback "processo sem vendedor" (gerentes comerciais).
+    /// Fica de fora o que a empresa já adicionou aos processos ou já decidiu, e o que não é atual
+    /// ou futuro (mesma regra do filtro "Futuros", OpportunityFilters.ByPeriod; sem data não alerta).
+    /// O mesmo conjunto avaliado de novo não gera outro alerta (dedup pelo conjunto de ids).
     /// </summary>
     public static async Task EvaluateOportunidadesRelevantesAsync(
         ComprasMonitorDbContext db, Guid companyId, IReadOnlyList<Opportunity> oportunidades, CancellationToken cancellationToken = default,
@@ -153,18 +155,44 @@ public static class AlertEngine
                 .ToListAsync(cancellationToken))
             .Select(x => (x.Portal, x.ExternalProcessId))
             .ToHashSet();
+        var ids = oportunidades.Select(o => o.Id).ToList();
+        var jaDecididas = (await db.OpportunityDecisions
+                .Where(d => d.CompanyId == companyId && ids.Contains(d.OpportunityId))
+                .Select(d => d.OpportunityId)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
 
-        foreach (var opp in oportunidades)
-        {
-            if (jaAdicionadas.Contains((opp.Portal, opp.ExternalId)))
-                continue;
+        var fortes = oportunidades
+            .Where(o => !jaAdicionadas.Contains((o.Portal, o.ExternalId)) && !jaDecididas.Contains(o.Id))
+            .DistinctBy(o => o.Id)
+            .OrderByDescending(o => o.RelevanceScore)
+            .ToList();
+        if (fortes.Count == 0)
+            return;
 
-            var prazo = opp.ProposalEndAt ?? opp.SessionAt;
-            await CriarAlertaAsync(db, rule, companyId, processId: null, opportunityId: opp.Id, "opportunity", opp.Id,
-                corpo: opp.Object ?? opp.Title ?? opp.ExternalId,
-                titulo: $"Oportunidade relevante ({opp.RelevanceScore}%) — {opp.Portal.ToUpperInvariant()} {opp.ProcessNumber ?? opp.ExternalId}",
-                prazoEm: prazo, trechoOriginal: null, dedupKey: $"{rule.Evento}:{opp.Id}", cancellationToken);
-        }
+        var loteId = LoteId(fortes.Select(o => o.Id));
+        var linhas = fortes.Take(5).Select(o =>
+            $"• {o.RelevanceScore}% — {o.Portal.ToUpperInvariant()} {o.ProcessNumber ?? o.ExternalId}: {Resumo(o.Object ?? o.Title)}");
+        var corpo = string.Join("\n", linhas) + (fortes.Count > 5 ? $"\n… e mais {fortes.Count - 5}." : "");
+        await CriarAlertaAsync(db, rule, companyId, processId: null, opportunityId: null, "opportunity_batch", loteId,
+            corpo: corpo,
+            titulo: fortes.Count == 1 ? "1 oportunidade forte encontrada" : $"{fortes.Count} oportunidades fortes encontradas",
+            prazoEm: fortes.Select(o => o.ProposalEndAt ?? o.SessionAt).Where(d => d is not null).Min(),
+            trechoOriginal: null, dedupKey: $"{rule.Evento}:lote:{loteId}", cancellationToken);
+    }
+
+    /// <summary>Id determinístico do conjunto — o mesmo lote reavaliado cai no mesmo DedupKey.</summary>
+    private static Guid LoteId(IEnumerable<Guid> ids)
+    {
+        var bytes = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.ASCII.GetBytes(string.Join(",", ids.Order())));
+        return new Guid(bytes.AsSpan(0, 16));
+    }
+
+    private static string Resumo(string? texto)
+    {
+        texto = (texto ?? "").Trim();
+        return texto.Length <= 90 ? texto : texto[..90].TrimEnd() + "…";
     }
 
     private static Task CriarAlertaSeNovoAsync(

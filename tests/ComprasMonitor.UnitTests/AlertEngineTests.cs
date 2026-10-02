@@ -271,7 +271,9 @@ public class AlertEngineTests
         var alert = await f.Db.Alerts.SingleAsync();
         Assert.Equal("oportunidade_relevante", alert.Evento);
         Assert.Null(alert.ProcessId);
-        Assert.Equal(oportunidade.Id, alert.OpportunityId);
+        Assert.Null(alert.OpportunityId);
+        Assert.Equal("opportunity_batch", alert.OrigemTipo);
+        Assert.Equal("1 oportunidade forte encontrada", alert.Titulo);
         var entrega = await f.Db.AlertDeliveries.SingleAsync();
         Assert.Equal(gerenteId, entrega.UserId);
     }
@@ -313,6 +315,46 @@ public class AlertEngineTests
         {
             Id = Guid.NewGuid(), ProcessId = processId, CompanyId = f.CompanyId, Portal = "fieb", Connector = "fieb.processos",
             ExternalProcessId = "PRC1", CreatedAt = DateTimeOffset.UtcNow,
+        });
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
+
+        Assert.Empty(await f.Db.Alerts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task VariasOportunidadesNaMesmaColeta_GeramUmAlertaUnico()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, _) = await SeedOportunidadeAsync(f);
+        var outra = new Opportunity
+        {
+            Id = Guid.NewGuid(), Portal = "fieb", Connector = "fieb.processos", SourceType = OpportunitySourceType.Processo,
+            ExternalId = "PRC2", ProcessNumber = "PRC2", Object = "Switch PoE", RelevanceScore = 90, ProposalEndAt = oportunidade.ProposalEndAt,
+            RelevanceLevel = RelevanceLevel.MuitoAlta, CapturedAt = oportunidade.CapturedAt, FirstSeenAt = oportunidade.FirstSeenAt,
+            LastSeenAt = oportunidade.LastSeenAt, UpdatedAt = oportunidade.UpdatedAt,
+        };
+        f.Db.Opportunities.Add(outra);
+        await f.Db.SaveChangesAsync();
+
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade, outra]);
+
+        var alert = await f.Db.Alerts.SingleAsync();
+        Assert.Equal("2 oportunidades fortes encontradas", alert.Titulo);
+        Assert.StartsWith("• 90% — FIEB PRC2", alert.Corpo);
+        Assert.Single(await f.Db.AlertDeliveries.ToListAsync());
+    }
+
+    [Fact]
+    public async Task OportunidadeJaDecidida_NaoAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, _) = await SeedOportunidadeAsync(f);
+        f.Db.OpportunityDecisions.Add(new OpportunityDecision
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, OpportunityId = oportunidade.Id,
+            Decision = OpportunityDecisionType.NaoParticipar, DecidedAt = DateTimeOffset.UtcNow,
         });
         await f.Db.SaveChangesAsync();
 

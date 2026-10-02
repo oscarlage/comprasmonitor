@@ -1,0 +1,114 @@
+using System.Security.Claims;
+using ComprasMonitor.Collector.Opportunities;
+using ComprasMonitor.Domain;
+using ComprasMonitor.Domain.Entities;
+using ComprasMonitor.Persistence;
+using ComprasMonitor.Web.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+
+namespace ComprasMonitor.Web.Pages.Oportunidades;
+
+/// <summary>
+/// Fila de decisão das oportunidades fortes (score >= OpportunitySyncService.AlertThreshold,
+/// atuais/futuras) — destino do alerta único "N oportunidades fortes encontradas". Cada uma é
+/// decidida aqui: Participar (vira processo monitorado) ou Não participar. Some da fila o que já
+/// foi adicionado aos processos ou decidido; a aba Decididas mostra o histórico e permite desfazer.
+/// </summary>
+public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar) : PageModel
+{
+    public const int Limite = 200;
+
+    [BindProperty(SupportsGet = true)] public bool Decididas { get; set; }
+    public List<Opportunity> Pendentes { get; set; } = [];
+    public int TotalPendentes { get; set; }
+    public List<OpportunityDecision> Historico { get; set; } = [];
+    /// <summary>Oportunidades do histórico que viraram processo: id da oportunidade → processo.</summary>
+    public Dictionary<Guid, Guid> Processos { get; set; } = [];
+
+    public async Task OnGetAsync(CancellationToken ct)
+    {
+        TotalPendentes = await PendentesQuery().CountAsync(ct);
+        if (Decididas)
+        {
+            Historico = await db.OpportunityDecisions.AsNoTracking()
+                .Include(d => d.Opportunity).Include(d => d.DecidedByUser)
+                .OrderByDescending(d => d.DecidedAt).Take(Limite).ToListAsync(ct);
+            var externos = Historico.Select(d => d.Opportunity!.ExternalId).Distinct().ToList();
+            var fontes = await db.ProcessSources.AsNoTracking().Where(ps => externos.Contains(ps.ExternalProcessId))
+                .Select(ps => new { ps.Portal, ps.ExternalProcessId, ps.ProcessId }).ToListAsync(ct);
+            Processos = Historico
+                .Select(d => (d.OpportunityId, Fonte: fontes.FirstOrDefault(f => f.Portal == d.Opportunity!.Portal && f.ExternalProcessId == d.Opportunity.ExternalId)))
+                .Where(x => x.Fonte is not null)
+                .ToDictionary(x => x.OpportunityId, x => x.Fonte!.ProcessId);
+            return;
+        }
+
+        Pendentes = await PendentesQuery().Include(o => o.KeywordHits)
+            .OrderByDescending(o => o.RelevanceScore).ThenBy(o => o.SessionAt ?? o.ProposalEndAt)
+            .Take(Limite).ToListAsync(ct);
+    }
+
+    private IQueryable<Opportunity> PendentesQuery() =>
+        db.Opportunities.AsNoTracking()
+            .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
+            .ByPeriod(OpportunityPeriod.Futuros, DateTimeOffset.UtcNow)
+            // ProcessSources e OpportunityDecisions já filtram pela empresa atual (query filter + RLS).
+            .Where(o => !db.ProcessSources.Any(ps => ps.Portal == o.Portal && ps.ExternalProcessId == o.ExternalId))
+            .Where(o => !db.OpportunityDecisions.Any(d => d.OpportunityId == o.Id));
+
+    public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
+    {
+        var resultado = await adicionar.AdicionarAsync(opportunityId, ct);
+        if (resultado is null) return NotFound();
+        if (resultado.Erro is not null)
+        {
+            TempData["Erro"] = resultado.Erro;
+            return RedirectToPage();
+        }
+        await DecidirAsync(opportunityId, OpportunityDecisionType.Participar, ct);
+        TempData["Ok"] = "Oportunidade adicionada aos processos.";
+        TempData["ProcessoId"] = resultado.ProcessId.ToString();
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostNaoParticiparAsync(Guid opportunityId, CancellationToken ct)
+    {
+        if (!await db.Opportunities.AnyAsync(o => o.Id == opportunityId, ct)) return NotFound();
+        await DecidirAsync(opportunityId, OpportunityDecisionType.NaoParticipar, ct);
+        TempData["Ok"] = "Oportunidade marcada como não participar.";
+        return RedirectToPage();
+    }
+
+    /// <summary>Volta a oportunidade para a fila. Se ela já virou processo, o processo continua —
+    /// e por isso ela não reaparece nos pendentes.</summary>
+    public async Task<IActionResult> OnPostDesfazerAsync(Guid decisionId, CancellationToken ct)
+    {
+        var decisao = await db.OpportunityDecisions.FirstOrDefaultAsync(d => d.Id == decisionId, ct);
+        if (decisao is null) return NotFound();
+        db.OpportunityDecisions.Remove(decisao);
+        await db.SaveChangesAsync(ct);
+        TempData["Ok"] = "Decisão desfeita.";
+        return RedirectToPage(new { Decididas = true });
+    }
+
+    private async Task DecidirAsync(Guid opportunityId, OpportunityDecisionType tipo, CancellationToken ct)
+    {
+        var decisao = await db.OpportunityDecisions.FirstOrDefaultAsync(d => d.OpportunityId == opportunityId, ct);
+        if (decisao is null)
+        {
+            decisao = new OpportunityDecision { Id = Guid.NewGuid(), CompanyId = currentCompany.CompanyId, OpportunityId = opportunityId };
+            db.OpportunityDecisions.Add(decisao);
+        }
+        decisao.Decision = tipo;
+        decisao.DecidedAt = DateTimeOffset.UtcNow;
+        decisao.DecidedByUserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) when (db.Entry(decisao).State == EntityState.Added)
+        {
+            // Duplo clique / dois usuários ao mesmo tempo: a outra decisão já foi gravada.
+            db.Entry(decisao).State = EntityState.Detached;
+        }
+    }
+}

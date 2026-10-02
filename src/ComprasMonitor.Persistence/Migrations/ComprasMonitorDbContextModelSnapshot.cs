@@ -1089,6 +1089,40 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("OpportunityChangeEvents");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("CompanyId", "OpportunityId")
+                        .IsUnique();
+
+                    b.ToTable("OpportunityDecisions");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2017,6 +2051,32 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasForeignKey("OpportunityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDecision", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.User", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("DecidedByUser");
 
                     b.Navigation("Opportunity");
                 });
