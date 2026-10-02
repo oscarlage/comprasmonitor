@@ -22,6 +22,13 @@ public sealed class OpportunitySyncBackgroundService(
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(5);
     private const int DefaultIntervalMinutes = 60;
 
+    /// <summary>Intervalo inicial por conector, quando diferente do padrão. O PNCP varre centenas
+    /// de páginas de uma API lenta e com rate limit — a cada 6h é suficiente para editais.</summary>
+    private static readonly Dictionary<string, int> DefaultIntervalByConnector = new()
+    {
+        [ConnectorIds.PncpApi] = 360
+    };
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try { await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken); }
@@ -61,7 +68,7 @@ public sealed class OpportunitySyncBackgroundService(
                 var setting = await db.ConnectorSettings.FirstOrDefaultAsync(s => s.ConnectorId == connector.Info.ConnectorId, ct);
                 if (setting is null)
                 {
-                    setting = new ConnectorSetting { Id = Guid.NewGuid(), ConnectorId = connector.Info.ConnectorId, Enabled = true, IntervalMinutes = DefaultIntervalMinutes };
+                    setting = new ConnectorSetting { Id = Guid.NewGuid(), ConnectorId = connector.Info.ConnectorId, Enabled = true, IntervalMinutes = DefaultIntervalByConnector.GetValueOrDefault(connector.Info.ConnectorId, DefaultIntervalMinutes) };
                     db.ConnectorSettings.Add(setting);
                     await db.SaveChangesAsync(ct);
                 }

@@ -16,7 +16,8 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// </summary>
 public class IndexModel(
     ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany,
-    ComprasMonitor.Collector.ConnectorProcessSyncService conectorSync, ILogger<IndexModel> logger) : PageModel
+    ComprasMonitor.Collector.ConnectorProcessSyncService conectorSync, ComprasMonitor.Collector.PncpImportService pncpImport,
+    ILogger<IndexModel> logger) : PageModel
 {
     public List<Opportunity> Oportunidades { get; set; } = [];
     /// <summary>Oportunidades da lista que a empresa já adicionou aos processos: chave
@@ -108,6 +109,22 @@ public class IndexModel(
     /// já existente, se a empresa já a tinha adicionado).</summary>
     public async Task<IActionResult> OnPostAdicionarAsync(Guid opportunityId, CancellationToken ct)
     {
+        // Oportunidade do PNCP vira processo PNCP (mesmo caminho da aba Busca no PNCP): preenche
+        // os metadados PNCP e respeita o índice único (CompanyId, PncpId).
+        var pncpId = await db.Opportunities.Where(o => o.Id == opportunityId && o.Portal == ComprasMonitor.Domain.Connectors.PortalIds.Pncp)
+            .Select(o => o.ExternalId).FirstOrDefaultAsync(ct);
+        if (pncpId is not null)
+        {
+            try { return RedirectToPage("/Processos/Details", new { id = await pncpImport.ImportAsync(pncpId, ct) }); }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or System.ComponentModel.DataAnnotations.ValidationException
+                || ex is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Falha ao importar oportunidade PNCP {PncpId}", pncpId);
+                TempData["Erro"] = "Não foi possível confirmar os dados no PNCP. A oportunidade não foi adicionada; tente novamente.";
+                return RedirectToPage();
+            }
+        }
+
         var resultado = await OportunidadeParaProcesso.AdicionarAsync(db, currentCompany.CompanyId, opportunityId, ct);
         if (resultado is not { } r) return NotFound();
         if (r.Novo)

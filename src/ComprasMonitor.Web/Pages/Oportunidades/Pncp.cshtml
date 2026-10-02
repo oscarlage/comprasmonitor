@@ -39,14 +39,14 @@
             <label class="btn btn-outline-secondary" for="somentePalavrasChave" title="Lista apenas as oportunidades em que alguma palavra-chave dos conectores foi encontrada"><i class="bi bi-tags" aria-hidden="true"></i> Palavras-chave</label>
             <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Buscar oportunidades</button>
         </div>
-        <div class="col-12 cm-meta">No PNCP, a data do certame é o encerramento do recebimento de propostas (quando a disputa começa). O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados.</div>
+        <div class="col-12 cm-meta">No PNCP, a data do certame é o encerramento do recebimento de propostas (quando a disputa começa). O CNPJ é opcional, inclusive na busca por unidade/UASG. O período, as palavras e a unidade sem CNPJ refinam os 50 registros de cada página; avance para consultar os demais resultados. A coleta automática do PNCP por palavras-chave aparece na aba <a asp-page="/Oportunidades/Index">Conectores</a>.</div>
     </form>
 </div>
 
 @if (Model.Resultado is { } resultado)
 {
-    <p class="cm-meta">@resultado.TotalRegistros registro(s) no PNCP antes dos filtros da página. Página @Model.Filtro.Pagina de @Math.Max(1, resultado.TotalPaginas).
-        @if (Model.SomentePalavrasChave) { <text>@Model.OcultasSemPalavraChave oportunidade(s) desta página ocultada(s) por não conter palavra-chave.</text> }</p>
+    <p class="cm-meta">@resultado.TotalRegistros registro(s) no PNCP antes dos filtros da página. Página @Model.Filtro.Pagina de @Math.Max(1, resultado.TotalPaginas).</p>
+    @if (Model.SomentePalavrasChave) { <p class="cm-meta">@Model.OcultasSemPalavraChave oportunidade(s) desta página ocultada(s) por não conter palavra-chave.</p> }
     @if (resultado.Data.Count == 0)
     {
         <div class="cm-card">

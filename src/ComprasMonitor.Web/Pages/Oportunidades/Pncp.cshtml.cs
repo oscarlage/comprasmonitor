@@ -51,7 +51,7 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
     {
         var keywords = await keywordService.GetEffectiveKeywordsAsync(ConnectorIds.PncpApi, ct);
         foreach (var item in pagina.Data)
-            Classificacao[item.NumeroControlePNCP] = RelevanceEngine.Score(Normalizar(item), keywords);
+            Classificacao[item.NumeroControlePNCP] = RelevanceEngine.Score(ComprasMonitor.Collector.Opportunities.Pncp.PncpConnector.Normalizar(item), keywords);
 
         var itens = pagina.Data.OrderByDescending(x => Classificacao[x.NumeroControlePNCP].Score).ToList();
         if (SomentePalavrasChave)
@@ -62,15 +62,6 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         }
         Resultado = new PncpPage { Data = itens, TotalPaginas = pagina.TotalPaginas, TotalRegistros = pagina.TotalRegistros };
     }
-
-    private static NormalizedOpportunity Normalizar(PncpCompra compra) => new()
-    {
-        Portal = Domain.Connectors.PortalIds.Pncp, Connector = ConnectorIds.PncpApi,
-        SourceType = Domain.Entities.OpportunitySourceType.Processo, ExternalId = compra.NumeroControlePNCP,
-        Title = $"{compra.ModalidadeNome} {compra.NumeroCompra}/{compra.AnoCompra}",
-        Object = compra.ObjetoCompra, BuyerEntity = compra.OrgaoEntidade.RazaoSocial,
-        BuyerUnit = compra.UnidadeOrgao.NomeUnidade
-    };
 
     public async Task<IActionResult> OnPostAdicionarAsync(string pncpId, CancellationToken ct)
     {

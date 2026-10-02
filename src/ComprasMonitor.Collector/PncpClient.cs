@@ -82,6 +82,23 @@ public sealed class PncpUnidade
     public string? UfSigla { get; set; }
     public string? MunicipioNome { get; set; }
 }
+public sealed class PncpItem
+{
+    public int NumeroItem { get; set; }
+    public string? Descricao { get; set; }
+    public decimal? Quantidade { get; set; }
+    public string? UnidadeMedida { get; set; }
+}
+
+public sealed class PncpScan
+{
+    public List<PncpCompra> Data { get; set; } = [];
+    public int PaginasLidas { get; set; }
+    public int TotalPaginas { get; set; }
+    public int TotalRegistros { get; set; }
+    public bool Truncado => PaginasLidas < TotalPaginas;
+}
+
 public sealed class PncpPage
 {
     public List<PncpCompra> Data { get; set; } = [];
@@ -166,6 +183,36 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
         return result;
     }
 
+    private static readonly TimeSpan ScanPageDelay = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// Percorre todas as páginas do filtro (até <paramref name="maxPages"/>), em sequência, com os
+    /// mesmos filtros locais de <see cref="SearchAsync"/> e sem repetir contratações entre páginas.
+    /// Cada página passa pelo cache de busca, então navegar no resultado não volta ao PNCP.
+    /// </summary>
+    public async Task<PncpScan> ScanAsync(PncpSearch filter, int maxPages, CancellationToken ct = default)
+    {
+        var scan = new PncpScan();
+        var vistos = new HashSet<string>();
+        for (var pagina = 1; ; pagina++)
+        {
+            var paged = new PncpSearch
+            {
+                DataInicial = filter.DataInicial, DataFinal = filter.DataFinal, Uf = filter.Uf, Cnpj = filter.Cnpj,
+                Unidade = filter.Unidade, Modalidade = filter.Modalidade, Termo = filter.Termo, Pagina = pagina
+            };
+            var cached = cache.TryGetValue($"pncp-search:{paged.Query()}", out _);
+            var page = await SearchAsync(paged, ct);
+            scan.PaginasLidas = pagina;
+            scan.TotalPaginas = page.TotalPaginas;
+            scan.TotalRegistros = page.TotalRegistros;
+            scan.Data.AddRange(page.Data.Where(x => vistos.Add(x.NumeroControlePNCP)));
+            if (pagina >= page.TotalPaginas || pagina >= maxPages) break;
+            if (!cached) await Task.Delay(ScanPageDelay, ct);
+        }
+        return scan;
+    }
+
     private async Task<PncpPage> SearchUncachedAsync(PncpSearch filter, string query, CancellationToken ct)
     {
         var page = await GetAsync<PncpPage>("https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?" + query, ct)
@@ -205,6 +252,14 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
         if (Identity(item.NumeroControlePNCP) != key)
             throw new JsonException("Identificação da contratação retornada diverge da solicitação.");
         return item;
+    }
+
+    /// <summary>Itens da contratação — usados pelo conector para classificar candidatas.</summary>
+    public async Task<List<PncpItem>> GetItensAsync(string id, CancellationToken ct = default)
+    {
+        var key = Identity(id);
+        return await GetAsync<List<PncpItem>>(
+            $"https://pncp.gov.br/api/pncp/v1/orgaos/{key.Cnpj}/compras/{key.Ano}/{key.Sequencial}/itens?pagina=1&tamanhoPagina=500", ct) ?? [];
     }
 
     /// <summary>

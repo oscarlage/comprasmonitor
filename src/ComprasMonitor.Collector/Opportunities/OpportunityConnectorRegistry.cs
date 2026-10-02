@@ -2,6 +2,7 @@ using ComprasMonitor.Collector.Opportunities.Fieb;
 using ComprasMonitor.Collector.Opportunities.Fieac;
 using ComprasMonitor.Collector.Opportunities.Fieg;
 using ComprasMonitor.Collector.Opportunities.Paradigma;
+using ComprasMonitor.Collector.Opportunities.Pncp;
 using ComprasMonitor.Collector.Opportunities.PortalLicitacoes;
 using ComprasMonitor.Collector.Opportunities.TransparenciaWeb;
 using ComprasMonitor.Domain.Connectors;
@@ -45,6 +46,8 @@ public static class OpportunityConnectorRegistry
         new TransparenciaWebConnector(http, TransparenciaWebSite.SenaiSp),
         new TransparenciaWebConnector(http, TransparenciaWebSite.SesiSp),
         new FieacConnector(http),
+        // Por último: a varredura nacional é a mais demorada e não deve atrasar os murais.
+        new PncpConnector(http),
     ];
 
     /// <summary>Metadados dos conectores, para telas que só precisam de id/nome/portal. O

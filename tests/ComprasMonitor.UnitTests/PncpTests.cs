@@ -58,6 +58,24 @@ public class PncpTests
     }
 
     [Fact]
+    public async Task Scan_ReadsAllPages_AndRemovesDuplicatesAcrossPages()
+    {
+        var outra = Compra.Replace("000123/2026", "000124/2026").Replace("\"sequencialCompra\":123", "\"sequencialCompra\":124");
+        var paginas = new List<string>();
+        using var http = new HttpClient(new Handler(request =>
+        {
+            paginas.Add(request.RequestUri!.Query);
+            var body = request.RequestUri.Query.Contains("pagina=1&") ? Compra : Compra + "," + outra;
+            return Json("{\"data\":[" + body + "],\"totalPaginas\":2,\"totalRegistros\":3}");
+        }));
+        var scan = await NewClient(http).ScanAsync(new PncpSearch { DataInicial = "2026-09-01", DataFinal = "2026-09-30" }, maxPages: 10);
+        Assert.Equal(2, paginas.Count);
+        Assert.Equal(2, scan.PaginasLidas);
+        Assert.False(scan.Truncado);
+        Assert.Equal(2, scan.Data.Count);
+    }
+
+    [Fact]
     public void UnitFilter_AllowsOptionalCnpj_AndDatesMustBeValid()
     {
         var query = new PncpSearch { Unidade = "927919" }.Query();
