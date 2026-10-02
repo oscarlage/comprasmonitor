@@ -18,20 +18,30 @@ public sealed class OportunidadeAdicionar(
     ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, ConnectorProcessSyncService conectorSync,
     PncpImportService pncpImport, ILogger<OportunidadeAdicionar> logger)
 {
-    public sealed record Resultado(Guid? ProcessId, string? Erro);
+    /// <summary>`Aviso`: o processo foi criado, mas com dados parciais (ex.: PNCP fora do ar).</summary>
+    public sealed record Resultado(Guid? ProcessId, string? Erro, string? Aviso = null);
 
     public async Task<Resultado?> AdicionarAsync(Guid opportunityId, CancellationToken ct)
     {
-        var pncpId = await db.Opportunities.Where(o => o.Id == opportunityId && o.Portal == PortalIds.Pncp)
-            .Select(o => o.ExternalId).FirstOrDefaultAsync(ct);
-        if (pncpId is not null)
+        var oportunidadePncp = await db.Opportunities.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == opportunityId && o.Portal == PortalIds.Pncp, ct);
+        if (oportunidadePncp is not null)
         {
-            try { return new Resultado(await pncpImport.ImportAsync(pncpId, ct), null); }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or ValidationException
+            try { return new Resultado(await pncpImport.ImportAsync(oportunidadePncp.ExternalId, ct), null); }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException
                 || ex is OperationCanceledException && !ct.IsCancellationRequested)
             {
-                logger.LogWarning(ex, "Falha ao importar oportunidade PNCP {PncpId}", pncpId);
-                return new Resultado(null, "Não foi possível confirmar os dados no PNCP. A oportunidade não foi adicionada; tente novamente.");
+                // PNCP instável: cria com o que a coleta já tem e o ciclo em segundo plano
+                // (ConnectorProcessSyncBackgroundService) completa quando o PNCP responder.
+                logger.LogWarning(ex, "PNCP indisponível ao importar {PncpId}; criando com os dados da coleta", oportunidadePncp.ExternalId);
+                db.ChangeTracker.Clear();
+                return new Resultado(await pncpImport.CriarComDadosDaColetaAsync(oportunidadePncp, ct), null,
+                    "O PNCP não respondeu agora. O processo foi criado com os dados já coletados e será completado automaticamente.");
+            }
+            catch (ValidationException ex)
+            {
+                logger.LogWarning(ex, "Identificador PNCP inválido {PncpId}", oportunidadePncp.ExternalId);
+                return new Resultado(null, "Identificador PNCP inválido nesta oportunidade.");
             }
         }
 

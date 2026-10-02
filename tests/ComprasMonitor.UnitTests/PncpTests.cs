@@ -180,6 +180,41 @@ public class PncpTests
     }
 
     [Fact]
+    public async Task CriarComDadosDaColeta_SemPncp_DepoisCompletar_PreencheMetadados()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        factory.Db.Companies.Add(new Company { Id = company, Name = "Teste", Document = "12345678000190" });
+        await factory.Db.SaveChangesAsync();
+        var agora = DateTimeOffset.UtcNow;
+        var opp = new Opportunity
+        {
+            Id = Guid.NewGuid(), Portal = PortalIds.Pncp, Connector = ConnectorIds.PncpApi, SourceType = OpportunitySourceType.Processo,
+            ExternalId = Id, Title = "Pregão eletrônico PE-0042/2026", Object = "Aquisição de computadores", BuyerEntity = "Ministério Teste",
+            ProposalEndAt = new DateTimeOffset(2026, 9, 30, 13, 0, 0, TimeSpan.Zero),
+            DetailUrl = "https://pncp.gov.br/app/editais/00394460000141/2026/123",
+            CapturedAt = agora, FirstSeenAt = agora, LastSeenAt = agora, UpdatedAt = agora,
+        };
+        var pncpFora = true;
+        using var http = new HttpClient(new Handler(_ => pncpFora ? throw new HttpRequestException("fora") : Json(Compra)));
+        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));
+
+        var id = await service.CriarComDadosDaColetaAsync(opp);
+        Assert.Equal(id, await service.CriarComDadosDaColetaAsync(opp));
+        var process = await factory.Db.Processes.SingleAsync();
+        Assert.Equal(Id, process.PncpId);
+        Assert.Null(process.PncpConsultadoEm);
+        Assert.Equal("2026-09-30T10:00:00", process.PncpEncerramentoProposta); // 13:00 UTC = 10:00 Brasília
+        Assert.Single(await factory.Db.ProcessSources.Where(s => s.Portal == PortalIds.Pncp).ToListAsync());
+
+        pncpFora = false;
+        await service.CompletarAsync(id);
+        Assert.NotNull(process.PncpConsultadoEm);
+        Assert.Equal("UNIDADE-X", process.PncpUnidadeCodigo);
+        Assert.Equal("Pregão eletrônico PE-0042/2026", process.Title);
+    }
+
+    [Fact]
     public async Task Import_DoesNotReuseAnotherCompanyProcess_AndUniqueIndexProtectsTenant()
     {
         var company = Guid.NewGuid();

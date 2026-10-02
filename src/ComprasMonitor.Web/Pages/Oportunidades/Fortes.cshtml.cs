@@ -71,6 +71,11 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             .Where(o => !db.ProcessSources.Any(ps => ps.Portal == o.Portal && ps.ExternalProcessId == o.ExternalId))
             .Where(o => !db.OpportunityDecisions.Any(d => d.OpportunityId == o.Id));
 
+    /// <summary>Volta para a lista já posicionada num cartão (âncora #opp-{id}), para não perder
+    /// o lugar depois de decidir.</summary>
+    private RedirectToPageResult VoltarParaLista(Guid? ancora) =>
+        RedirectToPage(pageName: null, pageHandler: null, routeValues: new { Origem, Esfera }, fragment: ancora is { } id ? $"opp-{id}" : null);
+
     public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
     {
         var resultado = await adicionar.AdicionarAsync(opportunityId, ct);
@@ -78,18 +83,21 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         if (resultado.Erro is not null)
         {
             TempData["Erro"] = resultado.Erro;
-            return RedirectToPage(new { Origem, Esfera });
+            return VoltarParaLista(opportunityId);
         }
         await DecidirAsync(opportunityId, OpportunityDecisionType.Participar, ct);
+        if (resultado.Aviso is not null)
+            TempData["OficialStatus"] = resultado.Aviso;
         return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
     }
 
-    public async Task<IActionResult> OnPostNaoParticiparAsync(Guid opportunityId, CancellationToken ct)
+    /// <param name="proximo">Cartão seguinte na lista — onde a página volta, já que este some.</param>
+    public async Task<IActionResult> OnPostNaoParticiparAsync(Guid opportunityId, Guid? proximo, CancellationToken ct)
     {
         if (!await db.Opportunities.AnyAsync(o => o.Id == opportunityId, ct)) return NotFound();
         await DecidirAsync(opportunityId, OpportunityDecisionType.NaoParticipar, ct);
         TempData["Ok"] = "Oportunidade marcada como não participar.";
-        return RedirectToPage(new { Origem, Esfera });
+        return VoltarParaLista(proximo);
     }
 
     /// <summary>Volta a oportunidade para a fila. Se ela já virou processo, o processo continua —

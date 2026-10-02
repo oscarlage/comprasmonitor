@@ -134,6 +134,8 @@ public class IndexModel(
             TempData["Erro"] = resultado.Erro;
             return RedirectToPage();
         }
+        if (resultado.Aviso is not null)
+            TempData["OficialStatus"] = resultado.Aviso;
         return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
     }
 }

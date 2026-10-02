@@ -45,6 +45,75 @@ public sealed class PncpImportService(ComprasMonitorDbContext db, ICurrentCompan
     }
 
     /// <summary>
+    /// Cria o processo PNCP só com o que a coleta já tem (oportunidade do conector PNCP), sem
+    /// consultar o PNCP — usado quando a consulta falha na hora do "Participar". Fica com
+    /// <see cref="Process.PncpConsultadoEm"/> nulo, e o ciclo em segundo plano completa depois
+    /// (ver <see cref="CompletarAsync"/>). Idempotente pelo PncpId.
+    /// </summary>
+    public async Task<Guid> CriarComDadosDaColetaAsync(Opportunity opp, CancellationToken ct = default)
+    {
+        var pncpId = PncpClient.ParseIdOrUrl(opp.ExternalId);
+        var existing = await db.Processes.Where(p => p.PncpId == pncpId).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
+        if (existing is { } id) return id;
+
+        static string? Fonte(DateTimeOffset? d) => d?.ToOffset(TimeSpan.FromHours(-3)).ToString("yyyy-MM-dd'T'HH:mm:ss");
+        var process = new Process
+        {
+            Id = Guid.NewGuid(), CompanyId = company.CompanyId, PncpId = pncpId,
+            Ano = PncpClient.Identity(pncpId).Ano, Origin = ProcessOrigin.Pncp,
+            Title = opp.Title ?? opp.ProcessNumber ?? pncpId,
+            Object = opp.Object, OrgaoNome = opp.BuyerEntity,
+            PncpModalidadeNome = opp.Modality,
+            PncpAberturaProposta = Fonte(opp.ProposalStartAt), PncpEncerramentoProposta = Fonte(opp.ProposalEndAt),
+            PncpUrl = opp.DetailUrl ?? opp.SourceUrl,
+            MonitoringStatus = MonitoringStatus.Interesse, MonitoringEnabled = true
+        };
+        db.Processes.Add(process);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Processes_CompanyId_PncpId" })
+        {
+            db.Entry(process).State = EntityState.Detached;
+            return await db.Processes.Where(p => p.PncpId == pncpId).Select(p => p.Id).SingleAsync(ct);
+        }
+
+        await ProcessSourceUpsert.EnsureAsync(
+            db, process.Id, company.CompanyId, PortalIds.Pncp, ConnectorIds.PncpApi,
+            process.PncpId, process.PncpUrl, null, ct);
+        await db.SaveChangesAsync(ct);
+        return process.Id;
+    }
+
+    /// <summary>
+    /// Completa um processo vinculado ao PNCP que ainda não foi consultado (criado com os dados
+    /// da coleta, ou vinculado pelo Compras.gov só com o número): preenche os metadados PNCP e só
+    /// os campos gerais ainda vazios — nunca sobrescreve título, objeto ou órgão.
+    /// </summary>
+    public async Task CompletarAsync(Guid processId, CancellationToken ct = default)
+    {
+        var process = await db.Processes.FirstOrDefaultAsync(p => p.Id == processId, ct)
+            ?? throw new InvalidOperationException("Processo não encontrado.");
+        if (process.PncpId is null) return;
+
+        var compra = await client.GetCompraAsync(process.PncpId, ct);
+        process.PncpUnidadeCodigo = compra.UnidadeOrgao.CodigoUnidade;
+        process.PncpUf = compra.UnidadeOrgao.UfSigla;
+        process.PncpNumeroCompra = compra.NumeroCompra;
+        process.PncpModalidadeNome = compra.ModalidadeNome;
+        process.PncpAberturaProposta = compra.DataAberturaProposta;
+        process.PncpEncerramentoProposta = compra.DataEncerramentoProposta;
+        process.PncpConsultadoEm = DateTimeOffset.UtcNow;
+        process.PncpUrl = compra.PortalUrl;
+        process.Object ??= compra.ObjetoCompra;
+        process.OrgaoNome ??= compra.OrgaoEntidade.RazaoSocial;
+
+        await ProcessSourceUpsert.EnsureAsync(
+            db, process.Id, process.CompanyId, PortalIds.Pncp, ConnectorIds.PncpApi,
+            process.PncpId, process.PncpUrl, process.PncpConsultadoEm, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
     /// Vincula um processo já cadastrado (tipicamente via Compras.gov) a uma contratação do
     /// PNCP, para os casos em que a extensão ainda não capturou a página que traz o
     /// NumeroControlePNCP automaticamente (ver ComprasGovIngestion.IngestResponsavelOperacaoAsync).

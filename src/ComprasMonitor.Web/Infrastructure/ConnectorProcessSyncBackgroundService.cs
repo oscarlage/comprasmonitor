@@ -2,6 +2,7 @@ using ComprasMonitor.Collector;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Connectors;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ComprasMonitor.Web.Infrastructure;
 
@@ -10,6 +11,8 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// pública do portal — ver <see cref="ConnectorProcessSyncService"/>. HTTP comum, sem login e sem
 /// automação de navegador, então roda sem gatilho humano. Mesmo padrão do
 /// ComprasApiSyncBackgroundService: contexto por empresa, falha de um processo não para os demais.
+/// Também completa os processos vinculados ao PNCP que ainda não foram consultados (criados com os
+/// dados da coleta quando o PNCP não respondeu no "Participar" — ver PncpImportService.CompletarAsync).
 /// </summary>
 public sealed class ConnectorProcessSyncBackgroundService(
     IConfiguration config, IHttpClientFactory httpClientFactory, ILogger<ConnectorProcessSyncBackgroundService> logger)
@@ -40,10 +43,45 @@ public sealed class ConnectorProcessSyncBackgroundService(
         while (await periodic.WaitForNextTickAsync(stoppingToken));
     }
 
+    private async Task CompletarPncpAsync(string connectionString, CancellationToken ct)
+    {
+        List<(Guid ProcessId, Guid CompanyId)> pendentes;
+        await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
+        {
+            var lista = await lookupDb.Processes.IgnoreQueryFilters()
+                .Where(p => p.PncpId != null && p.PncpConsultadoEm == null && p.MonitoringEnabled)
+                .Select(p => new { p.Id, p.CompanyId })
+                .ToListAsync(ct);
+            pendentes = lista.Select(x => (x.Id, x.CompanyId)).ToList();
+        }
+        if (pendentes.Count == 0)
+            return;
+
+        logger.LogInformation("Completando {Count} processo(s) PNCP ainda não consultado(s)", pendentes.Count);
+        var client = new PncpClient(httpClientFactory.CreateClient(OpportunityConnectorRegistry.HttpClientName), new MemoryCache(new MemoryCacheOptions()));
+        foreach (var (processId, companyId) in pendentes)
+        {
+            if (ct.IsCancellationRequested) break;
+            try
+            {
+                await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
+                await new PncpImportService(db, new FixedCurrentCompanyAccessor(companyId), client).CompletarAsync(processId, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "PNCP ainda indisponível para o processo {ProcessId}; nova tentativa no próximo ciclo", processId);
+            }
+
+            try { await Task.Delay(AtrasoEntreProcessos, ct); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+
     private async Task RodarCicloAsync(CancellationToken ct)
     {
         var connectionString = config.GetConnectionString("ComprasMonitor")!;
         var service = new ConnectorProcessSyncService(httpClientFactory.CreateClient(OpportunityConnectorRegistry.HttpClientName));
+        await CompletarPncpAsync(connectionString, ct);
 
         List<(Guid ProcessId, Guid CompanyId)> processos;
         await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))

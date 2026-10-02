@@ -49,13 +49,17 @@
         <p class="cm-meta">Mostrando as @Model.Pendentes.Count mais relevantes de @Model.TotalPendentes.</p>
     }
 
+    var ordem = Model.PorEsfera.SelectMany(g => g.Itens).Select(o => o.Id).ToList();
     @foreach (var (tituloEsfera, grupo) in Model.PorEsfera)
     {
     <h2 class="cm-h3 mt-4 mb-2">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2>
     @foreach (var opp in grupo)
     {
         var levelClass = opp.RelevanceLevel is RelevanceLevel.MuitoAlta or RelevanceLevel.Alta ? "status-success" : "status-analisar";
-        <article class="cm-card mb-3">
+        var posicao = ordem.IndexOf(opp.Id);
+        // Para onde voltar depois que este cartão sair da lista: o seguinte, ou o anterior se for o último.
+        Guid? proximo = posicao + 1 < ordem.Count ? ordem[posicao + 1] : posicao > 0 ? ordem[posicao - 1] : null;
+        <article class="cm-card mb-3" id="opp-@opp.Id" style="scroll-margin-top: 5rem">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
                 <div>
                     <span class="badge bg-secondary text-uppercase">@opp.Portal</span>
@@ -85,6 +89,7 @@
                 </form>
                 <form method="post" asp-page-handler="NaoParticipar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
+                    <input type="hidden" name="proximo" value="@proximo" />
                     <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" />
                     <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar</button>
                 </form>
