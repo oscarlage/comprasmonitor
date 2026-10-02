@@ -35,6 +35,9 @@
         </select></div>
         <div class="col-md-4"><label asp-for="Filtro.DataInicial" class="form-label">Data do certame — de</label><input asp-for="Filtro.DataInicial" type="date" class="form-control" required /></div>
         <div class="col-md-4"><label asp-for="Filtro.DataFinal" class="form-label">Data do certame — até</label><input asp-for="Filtro.DataFinal" type="date" class="form-control" required /></div>
+        <div class="col-md-3"><label class="form-label" for="Esfera">Esfera</label><select name="Esfera" id="Esfera" class="form-select"><option value="">Todas</option>
+            @foreach (var esfera in Enum.GetValues<ComprasMonitor.Domain.Entities.OpportunitySphere>()) { <option value="@esfera" selected="@(Model.Esfera == esfera)">@ComprasMonitor.Collector.Opportunities.OpportunityFilters.SphereLabel(esfera)</option> }
+        </select></div>
         <div class="col-md-4 d-flex align-items-end gap-3 flex-wrap">
             <input type="checkbox" class="btn-check" asp-for="SomentePalavrasChave" id="somentePalavrasChave" autocomplete="off" />
             <label class="btn btn-outline-secondary" for="somentePalavrasChave" title="Lista apenas as oportunidades em que alguma palavra-chave dos conectores foi encontrada"><i class="bi bi-tags" aria-hidden="true"></i> Palavras-chave</label>
@@ -56,7 +59,11 @@
                 Title: "Nenhuma oportunidade corresponde aos filtros nesta página"))" />
         </div>
     }
-    @foreach (var item in resultado.Data)
+    @if (Model.Esfera is not null && Model.OcultasPorEsfera > 0) { <p class="cm-meta">@Model.OcultasPorEsfera oportunidade(s) desta página ocultada(s) por outra esfera.</p> }
+    @foreach (var (tituloEsfera, grupo) in Model.PorEsfera)
+    {
+    <h2 class="cm-h3 mt-4 mb-2">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2>
+    @foreach (var item in grupo)
     {
         var classificacao = Model.Classificacao.GetValueOrDefault(item.NumeroControlePNCP);
         var levelClass = classificacao?.Level switch
@@ -98,6 +105,7 @@
                 }
             </div>
         </article>
+    }
     }
     <nav aria-label="Páginas PNCP" class="d-flex gap-2">
     @if (Model.Filtro.Pagina > 1) { <a asp-all-route-data="Model.PageRoute(Model.Filtro.Pagina - 1)" class="btn btn-ghost">Anterior</a> }

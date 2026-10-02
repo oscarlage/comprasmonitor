@@ -75,6 +75,19 @@ public static class OpportunityFilters
         _ => query
     };
 
+    /// <summary>Esfera do órgão (só o PNCP informa) — filtrar por ela deixa de fora os murais.</summary>
+    public static IQueryable<Opportunity> BySphere(this IQueryable<Opportunity> query, OpportunitySphere? sphere) =>
+        sphere is null ? query : query.Where(o => o.Sphere == sphere);
+
+    public static string SphereLabel(OpportunitySphere? sphere) => sphere switch
+    {
+        OpportunitySphere.Federal => "Federal",
+        OpportunitySphere.Estadual => "Estadual",
+        OpportunitySphere.Municipal => "Municipal",
+        OpportunitySphere.Distrital => "Distrital",
+        _ => "Sem esfera (federações)"
+    };
+
     /// <summary>Só oportunidades em que o RelevanceEngine encontrou alguma palavra-chave
     /// configurada (há OpportunityKeywordHit) — independe do score.</summary>
     public static IQueryable<Opportunity> ByKeywordHit(this IQueryable<Opportunity> query, bool onlyWithHits) =>

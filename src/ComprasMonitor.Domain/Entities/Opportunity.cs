@@ -9,6 +9,16 @@ public enum OpportunitySourceType
     Outro
 }
 
+/// <summary>Esfera do órgão comprador — informada pelo PNCP (orgaoEntidade.esferaId); nula nos
+/// murais das federações, que não são órgãos públicos.</summary>
+public enum OpportunitySphere
+{
+    Federal,
+    Estadual,
+    Municipal,
+    Distrital
+}
+
 public enum RelevanceLevel
 {
     Baixa,
@@ -40,6 +50,7 @@ public sealed class Opportunity
     public string? Description { get; set; }
     public string? BuyerEntity { get; set; }
     public string? BuyerUnit { get; set; }
+    public OpportunitySphere? Sphere { get; set; }
     public string? Modality { get; set; }
     public string? ProcessType { get; set; }
     public string? Status { get; set; }

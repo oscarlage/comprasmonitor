@@ -12,7 +12,7 @@ public class PncpConnectorTests
         {"numeroControlePNCP":"00394460000141-1-{{{seq:D6}}}/2026","objetoCompra":"{{{objeto}}}",
         "numeroCompra":"PE-{{{seq}}}","anoCompra":2026,"sequencialCompra":{{{seq}}},"modalidadeNome":"Pregão eletrônico",
         "dataAberturaProposta":"2026-09-15T08:00:00","dataEncerramentoProposta":"{{{DateTime.Today.AddDays(5):yyyy-MM-dd}}}T10:00:00",
-        "orgaoEntidade":{"cnpj":"00394460000141","razaoSocial":"Ministério Teste"},
+        "orgaoEntidade":{"cnpj":"00394460000141","razaoSocial":"Ministério Teste","esferaId":"M"},
         "unidadeOrgao":{"codigoUnidade":"1","nomeUnidade":"Administração","ufSigla":"ES","municipioNome":"Vitória"}}
         """;
 
@@ -36,6 +36,7 @@ public class PncpConnectorTests
         var found = Assert.Single(await connector.DiscoverAsync([Switch], CancellationToken.None));
         Assert.Equal("00394460000141-1-000001/2026", found.ExternalId);
         Assert.Equal(PortalIds.Pncp, found.Portal);
+        Assert.Equal(OpportunitySphere.Municipal, found.Sphere);
         Assert.Equal(TimeSpan.Zero, found.ProposalStartAt!.Value.Offset);
         Assert.Equal(11, found.ProposalStartAt.Value.Hour); // 08:00 Brasília = 11:00 UTC
 

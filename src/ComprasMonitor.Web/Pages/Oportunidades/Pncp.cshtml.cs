@@ -17,6 +17,15 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
     [BindProperty(SupportsGet = true)] public bool Buscar { get; set; }
     /// <summary>Mostra só as contratações em que alguma palavra-chave dos conectores bateu.</summary>
     [BindProperty(SupportsGet = true)] public bool SomentePalavrasChave { get; set; }
+    /// <summary>Filtro local (na página retornada) — a API de propostas não filtra por esfera.</summary>
+    [BindProperty(SupportsGet = true)] public Domain.Entities.OpportunitySphere? Esfera { get; set; }
+    public int OcultasPorEsfera { get; set; }
+
+    /// <summary>Resultado da página agrupado por esfera do órgão.</summary>
+    public IEnumerable<(string Titulo, List<PncpCompra> Itens)> PorEsfera =>
+        (Resultado?.Data ?? []).GroupBy(x => x.OrgaoEntidade.Esfera)
+            .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
+            .Select(g => (g.Key is null ? "Esfera não informada" : OpportunityFilters.SphereLabel(g.Key), g.ToList()));
     public Dictionary<string, RelevanceResult> Classificacao { get; set; } = [];
     public int OcultasSemPalavraChave { get; set; }
     public PncpPage? Resultado { get; set; }
@@ -54,6 +63,12 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
             Classificacao[item.NumeroControlePNCP] = RelevanceEngine.Score(ComprasMonitor.Collector.Opportunities.Pncp.PncpConnector.Normalizar(item), keywords);
 
         var itens = pagina.Data.OrderByDescending(x => Classificacao[x.NumeroControlePNCP].Score).ToList();
+        if (Esfera is not null)
+        {
+            var antes = itens.Count;
+            itens = itens.Where(x => x.OrgaoEntidade.Esfera == Esfera).ToList();
+            OcultasPorEsfera = antes - itens.Count;
+        }
         if (SomentePalavrasChave)
         {
             var total = itens.Count;
@@ -96,6 +111,7 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         ["Filtro.DataInicial"] = Filtro.DataInicial,
         ["Filtro.Uf"] = Filtro.Uf ?? "", ["Filtro.Cnpj"] = Filtro.Cnpj ?? "", ["Filtro.Unidade"] = Filtro.Unidade ?? "",
         ["Filtro.Modalidade"] = Filtro.Modalidade?.ToString() ?? "", ["Filtro.Termo"] = Filtro.Termo ?? "",
-        ["SomentePalavrasChave"] = SomentePalavrasChave ? "true" : "false"
+        ["SomentePalavrasChave"] = SomentePalavrasChave ? "true" : "false",
+        ["Esfera"] = Esfera?.ToString() ?? ""
     };
 }

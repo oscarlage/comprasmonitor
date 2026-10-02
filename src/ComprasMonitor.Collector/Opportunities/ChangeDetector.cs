@@ -23,7 +23,9 @@ public static class ChangeDetector
         opportunity.ProposalStartAt?.ToString("o"), opportunity.ProposalEndAt?.ToString("o"),
         opportunity.SessionAt?.ToString("o"), opportunity.PublishedAt?.ToString("o"),
         string.Join(';', opportunity.Items.Select(i => $"{i.Number}:{i.Description}:{i.Quantity}:{i.Unit}")),
-        string.Join(';', opportunity.Documents.Select(d => $"{d.Name}:{d.Url}"))));
+        string.Join(';', opportunity.Documents.Select(d => $"{d.Name}:{d.Url}")))
+        // Só entra quando informada (PNCP): não muda o hash das oportunidades dos murais.
+        + (opportunity.Sphere is { } sphere ? $"|{sphere}" : ""));
 
     /// <summary>Hash só do que entra na classificação — usado para evitar recalcular score
     /// quando nada relevante mudou (ex.: só o status mudou, mas o objeto/itens são os mesmos).</summary>

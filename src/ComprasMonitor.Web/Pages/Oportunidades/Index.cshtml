@@ -50,6 +50,15 @@
         <span class="form-label d-block">Origem</span>
         <partial name="_OrigemFiltro" model="Model.Origem" />
     </div>
+    <div class="col-md-3">
+        <label class="form-label">Esfera (PNCP)</label>
+        <partial name="_EsferaFiltro" model="Model.Esfera" />
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <input type="checkbox" class="btn-check" name="agruparEsfera" id="agruparEsfera" value="true" autocomplete="off"
+               checked="@Model.AgruparEsfera" onchange="this.form.submit()" />
+        <label class="btn btn-outline-primary" for="agruparEsfera"><i class="bi bi-collection" aria-hidden="true"></i> Agrupar por esfera</label>
+    </div>
     <div class="col-md-2">
         <label class="form-label">Portal</label>
         <select name="portal" class="form-select" asp-for="Portal">
@@ -105,16 +114,16 @@
         ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Futuros => "com prazo ou abertura a partir de agora",
         ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Historico => "com prazo ou abertura já passados",
         _ => "em qualquer data"
-    }) — mostrando as 100 mais recentes, agrupadas por data de coleta e ordenadas por relevância.
+    }) — mostrando as 100 mais recentes, agrupadas por @(Model.AgruparEsfera ? "esfera" : "data de coleta") e ordenadas por relevância.
 </p>
 
 @{ var primeiroDia = true; }
-@foreach (var dia in Model.PorDataDeColeta)
+@foreach (var (tituloGrupo, dia) in Model.Grupos)
 {
-    <details class="cm-card mb-3 cm-secao" open="@primeiroDia">
+    <details class="cm-card mb-3 cm-secao" open="@(primeiroDia || Model.AgruparEsfera)">
         <summary class="cm-card-header">
             <div>
-                <h2 class="cm-card-title">Coletadas em @dia.Key.ToString("dd/MM/yyyy")</h2>
+                <h2 class="cm-card-title">@tituloGrupo</h2>
                 <p class="cm-card-subtitle">
                     @dia.Count() oportunidade(s)
                     @if (dia.Count(o => o.RelevanceLevel is RelevanceLevel.Alta or RelevanceLevel.MuitoAlta) is > 0 and var relevantes)

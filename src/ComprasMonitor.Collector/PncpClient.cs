@@ -74,6 +74,16 @@ public sealed class PncpOrgao
 {
     public string? Cnpj { get; set; }
     public string? RazaoSocial { get; set; }
+    /// <summary>F (federal), E (estadual), M (municipal), D (distrital).</summary>
+    public string? EsferaId { get; set; }
+    public ComprasMonitor.Domain.Entities.OpportunitySphere? Esfera => EsferaId switch
+    {
+        "F" => ComprasMonitor.Domain.Entities.OpportunitySphere.Federal,
+        "E" => ComprasMonitor.Domain.Entities.OpportunitySphere.Estadual,
+        "M" => ComprasMonitor.Domain.Entities.OpportunitySphere.Municipal,
+        "D" => ComprasMonitor.Domain.Entities.OpportunitySphere.Distrital,
+        _ => null
+    };
 }
 public sealed class PncpUnidade
 {

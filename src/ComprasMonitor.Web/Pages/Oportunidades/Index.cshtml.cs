@@ -33,6 +33,16 @@ public class IndexModel(
             .GroupBy(o => BrasiliaTime.Date(o.FirstSeenAt))
             .OrderByDescending(g => g.Key);
 
+    /// <summary>Grupos exibidos: por dia de coleta (padrão) ou por esfera (Federal, Estadual,
+    /// Municipal, Distrital e, por último, os murais sem esfera).</summary>
+    public IEnumerable<(string Titulo, List<Opportunity> Itens)> Grupos => AgruparEsfera
+        ? Oportunidades
+            .OrderByDescending(o => o.RelevanceScore).ThenByDescending(o => o.LastSeenAt)
+            .GroupBy(o => o.Sphere)
+            .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
+            .Select(g => (OpportunityFilters.SphereLabel(g.Key), g.ToList()))
+        : PorDataDeColeta.Select(g => ($"Coletadas em {g.Key:dd/MM/yyyy}", g.ToList()));
+
     public string? Portal { get; set; }
     public OpportunitySourceType? SourceType { get; set; }
     public string? Status { get; set; }
@@ -41,6 +51,8 @@ public class IndexModel(
     public string? Busca { get; set; }
     public bool ComPalavraChave { get; set; }
     public OpportunityOrigin Origem { get; set; }
+    public OpportunitySphere? Esfera { get; set; }
+    public bool AgruparEsfera { get; set; }
     public DateOnly? CertameDe { get; set; }
     public DateOnly? CertameAte { get; set; }
 
@@ -49,9 +61,12 @@ public class IndexModel(
     public async Task OnGetAsync(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
         OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false,
-        DateOnly? certameDe = null, DateOnly? certameAte = null, OpportunityOrigin origem = OpportunityOrigin.Todas)
+        DateOnly? certameDe = null, DateOnly? certameAte = null, OpportunityOrigin origem = OpportunityOrigin.Todas,
+        OpportunitySphere? esfera = null, bool agruparEsfera = false)
     {
         Origem = origem;
+        Esfera = esfera;
+        AgruparEsfera = agruparEsfera;
         CertameDe = certameDe;
         CertameAte = certameAte;
         ComPalavraChave = comPalavraChave;
@@ -76,6 +91,7 @@ public class IndexModel(
             .BySearch(Busca)
             .ByKeywordHit(ComPalavraChave)
             .ByOrigin(Origem)
+            .BySphere(Esfera)
             // Datas digitadas são dias de Brasília; o banco guarda UTC.
             .ByCertameDate(
                 CertameDe is { } de ? BrasiliaTime.ToUtc(de.ToDateTime(TimeOnly.MinValue)) : null,

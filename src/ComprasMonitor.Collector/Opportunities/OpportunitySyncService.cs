@@ -131,6 +131,7 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
                 Description = normalized.Description,
                 BuyerEntity = normalized.BuyerEntity,
                 BuyerUnit = normalized.BuyerUnit,
+                Sphere = normalized.Sphere,
                 Modality = normalized.Modality,
                 ProcessType = normalized.ProcessType,
                 Status = normalized.Status,
@@ -195,6 +196,7 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
             existing.Description = normalized.Description;
             existing.BuyerEntity = normalized.BuyerEntity;
             existing.BuyerUnit = normalized.BuyerUnit;
+            existing.Sphere = normalized.Sphere;
             existing.Modality = normalized.Modality;
             existing.ProcessType = normalized.ProcessType;
             existing.Status = normalized.Status;

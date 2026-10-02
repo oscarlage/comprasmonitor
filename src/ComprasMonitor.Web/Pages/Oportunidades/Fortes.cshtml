@@ -26,11 +26,12 @@
 
 <form method="get" class="d-flex gap-3 flex-wrap mb-3">
     <div class="btn-group" role="group" aria-label="Situação">
-        <a asp-page="/Oportunidades/Fortes" asp-route-Origem="@Model.Origem" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
-        <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="true" asp-route-Origem="@Model.Origem" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
+        <a asp-page="/Oportunidades/Fortes" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
+        <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="true" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
     </div>
     @if (Model.Decididas) { <input type="hidden" name="Decididas" value="true" /> }
     <partial name="_OrigemFiltro" model="Model.Origem" />
+    <div style="min-width: 12rem"><partial name="_EsferaFiltro" model="Model.Esfera" /></div>
 </form>
 
 @if (!Model.Decididas)
@@ -48,7 +49,10 @@
         <p class="cm-meta">Mostrando as @Model.Pendentes.Count mais relevantes de @Model.TotalPendentes.</p>
     }
 
-    @foreach (var opp in Model.Pendentes)
+    @foreach (var (tituloEsfera, grupo) in Model.PorEsfera)
+    {
+    <h2 class="cm-h3 mt-4 mb-2">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2>
+    @foreach (var opp in grupo)
     {
         var levelClass = opp.RelevanceLevel is RelevanceLevel.MuitoAlta or RelevanceLevel.Alta ? "status-success" : "status-analisar";
         <article class="cm-card mb-3">
@@ -76,12 +80,12 @@
             <div class="d-flex gap-2 flex-wrap align-items-center mt-2">
                 <form method="post" asp-page-handler="Participar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
-                    <input type="hidden" name="Origem" value="@Model.Origem" />
+                    <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" />
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar</button>
                 </form>
                 <form method="post" asp-page-handler="NaoParticipar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
-                    <input type="hidden" name="Origem" value="@Model.Origem" />
+                    <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" />
                     <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar</button>
                 </form>
                 @if ((opp.DetailUrl ?? opp.SourceUrl) is { } url)
@@ -90,6 +94,7 @@
                 }
             </div>
         </article>
+    }
     }
 }
 else
@@ -127,7 +132,7 @@ else
                     }
                     <form method="post" asp-page-handler="Desfazer" class="m-0">
                         <input type="hidden" name="decisionId" value="@d.Id" />
-                        <input type="hidden" name="Origem" value="@Model.Origem" />
+                        <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" />
                         <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Desfazer</button>
                     </form>
                 </div>

@@ -1038,6 +1038,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("SourceUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("Sphere")
+                        .HasColumnType("text");
+
                     b.Property<string>("Status")
                         .HasColumnType("text");
 

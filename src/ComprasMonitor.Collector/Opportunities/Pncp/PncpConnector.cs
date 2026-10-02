@@ -99,6 +99,7 @@ public sealed class PncpConnector(HttpClient http) : IOpportunityConnector
             ? string.Join(" · ", new[] { u.NomeUnidade, $"{u.MunicipioNome}/{u.UfSigla}".Trim('/') }.Where(x => !string.IsNullOrWhiteSpace(x)))
             : null,
         Modality = compra.ModalidadeNome,
+        Sphere = compra.OrgaoEntidade.Esfera,
         ProposalStartAt = Data(compra.DataAberturaProposta),
         ProposalEndAt = Data(compra.DataEncerramentoProposta),
         SourceUrl = compra.PortalUrl,

@@ -22,6 +22,13 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
 
     [BindProperty(SupportsGet = true)] public bool Decididas { get; set; }
     [BindProperty(SupportsGet = true)] public OpportunityOrigin Origem { get; set; }
+    [BindProperty(SupportsGet = true)] public OpportunitySphere? Esfera { get; set; }
+
+    /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera).</summary>
+    public IEnumerable<(string Titulo, List<Opportunity> Itens)> PorEsfera =>
+        Pendentes.GroupBy(o => o.Sphere)
+            .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
+            .Select(g => (OpportunityFilters.SphereLabel(g.Key), g.ToList()));
     public List<Opportunity> Pendentes { get; set; } = [];
     public int TotalPendentes { get; set; }
     public List<OpportunityDecision> Historico { get; set; } = [];
@@ -35,6 +42,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         {
             Historico = await db.OpportunityDecisions.AsNoTracking()
                 .Include(d => d.Opportunity).Include(d => d.DecidedByUser)
+                .Where(d => Esfera == null || d.Opportunity!.Sphere == Esfera)
                 .Where(d => Origem == OpportunityOrigin.Todas
                     || (Origem == OpportunityOrigin.Pncp) == (d.Opportunity!.Portal == Domain.Connectors.PortalIds.Pncp))
                 .OrderByDescending(d => d.DecidedAt).Take(Limite).ToListAsync(ct);
@@ -58,6 +66,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
             .ByPeriod(OpportunityPeriod.Futuros, DateTimeOffset.UtcNow)
             .ByOrigin(Origem)
+            .BySphere(Esfera)
             // ProcessSources e OpportunityDecisions já filtram pela empresa atual (query filter + RLS).
             .Where(o => !db.ProcessSources.Any(ps => ps.Portal == o.Portal && ps.ExternalProcessId == o.ExternalId))
             .Where(o => !db.OpportunityDecisions.Any(d => d.OpportunityId == o.Id));
@@ -69,7 +78,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         if (resultado.Erro is not null)
         {
             TempData["Erro"] = resultado.Erro;
-            return RedirectToPage(new { Origem });
+            return RedirectToPage(new { Origem, Esfera });
         }
         await DecidirAsync(opportunityId, OpportunityDecisionType.Participar, ct);
         return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
@@ -80,7 +89,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         if (!await db.Opportunities.AnyAsync(o => o.Id == opportunityId, ct)) return NotFound();
         await DecidirAsync(opportunityId, OpportunityDecisionType.NaoParticipar, ct);
         TempData["Ok"] = "Oportunidade marcada como não participar.";
-        return RedirectToPage(new { Origem });
+        return RedirectToPage(new { Origem, Esfera });
     }
 
     /// <summary>Volta a oportunidade para a fila. Se ela já virou processo, o processo continua —
@@ -92,7 +101,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         db.OpportunityDecisions.Remove(decisao);
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";
-        return RedirectToPage(new { Decididas = true, Origem });
+        return RedirectToPage(new { Decididas = true, Origem, Esfera });
     }
 
     private async Task DecidirAsync(Guid opportunityId, OpportunityDecisionType tipo, CancellationToken ct)
