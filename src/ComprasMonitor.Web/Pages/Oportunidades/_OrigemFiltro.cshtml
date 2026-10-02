@@ -1,0 +1,10 @@
+@* Botões Todas / Federações / PNCP. Dentro de um form GET: troca e já envia. *@
+@model ComprasMonitor.Collector.Opportunities.OpportunityOrigin
+<div class="btn-group" role="group" aria-label="Origem">
+    @foreach (var (value, label) in new[] { (ComprasMonitor.Collector.Opportunities.OpportunityOrigin.Todas, "Todas"), (ComprasMonitor.Collector.Opportunities.OpportunityOrigin.Federacoes, "Federações"), (ComprasMonitor.Collector.Opportunities.OpportunityOrigin.Pncp, "PNCP") })
+    {
+        <input type="radio" class="btn-check" name="origem" id="origem-@value" value="@value" autocomplete="off"
+               checked="@(Model == value)" onchange="this.form.submit()" />
+        <label class="btn btn-outline-primary" for="origem-@value">@label</label>
+    }
+</div>

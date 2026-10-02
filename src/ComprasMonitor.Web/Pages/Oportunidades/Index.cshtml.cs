@@ -40,6 +40,7 @@ public class IndexModel(
     public OpportunityPeriod Periodo { get; set; }
     public string? Busca { get; set; }
     public bool ComPalavraChave { get; set; }
+    public OpportunityOrigin Origem { get; set; }
     public DateOnly? CertameDe { get; set; }
     public DateOnly? CertameAte { get; set; }
 
@@ -48,8 +49,9 @@ public class IndexModel(
     public async Task OnGetAsync(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
         OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false,
-        DateOnly? certameDe = null, DateOnly? certameAte = null)
+        DateOnly? certameDe = null, DateOnly? certameAte = null, OpportunityOrigin origem = OpportunityOrigin.Todas)
     {
+        Origem = origem;
         CertameDe = certameDe;
         CertameAte = certameAte;
         ComPalavraChave = comPalavraChave;
@@ -73,6 +75,7 @@ public class IndexModel(
             .ByPeriod(Periodo, DateTimeOffset.UtcNow)
             .BySearch(Busca)
             .ByKeywordHit(ComPalavraChave)
+            .ByOrigin(Origem)
             // Datas digitadas são dias de Brasília; o banco guarda UTC.
             .ByCertameDate(
                 CertameDe is { } de ? BrasiliaTime.ToUtc(de.ToDateTime(TimeOnly.MinValue)) : null,

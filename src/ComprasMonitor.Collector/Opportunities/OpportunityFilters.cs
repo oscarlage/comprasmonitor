@@ -15,6 +15,14 @@ public enum OpportunityPeriod
 /// Filtros da listagem de oportunidades, escritos como IQueryable para rodar no banco (Npgsql
 /// traduz COALESCE e Regex.IsMatch com IgnoreCase para "~*").
 /// </summary>
+/// <summary>Origem das oportunidades: murais das federações (todo portal que não é o PNCP) ou PNCP.</summary>
+public enum OpportunityOrigin
+{
+    Todas,
+    Federacoes,
+    Pncp
+}
+
 public static class OpportunityFilters
 {
     private static readonly Dictionary<char, string> AccentClasses = new()
@@ -59,6 +67,13 @@ public static class OpportunityFilters
 
     /// <summary>Data do certame exibida na lista (ver <see cref="ByCertameDate"/>).</summary>
     public static DateTimeOffset? CertameAt(Opportunity opportunity) => opportunity.SessionAt ?? opportunity.ProposalEndAt;
+
+    public static IQueryable<Opportunity> ByOrigin(this IQueryable<Opportunity> query, OpportunityOrigin origin) => origin switch
+    {
+        OpportunityOrigin.Federacoes => query.Where(o => o.Portal != Domain.Connectors.PortalIds.Pncp),
+        OpportunityOrigin.Pncp => query.Where(o => o.Portal == Domain.Connectors.PortalIds.Pncp),
+        _ => query
+    };
 
     /// <summary>Só oportunidades em que o RelevanceEngine encontrou alguma palavra-chave
     /// configurada (há OpportunityKeywordHit) — independe do score.</summary>
