@@ -14,8 +14,19 @@
     <link rel="stylesheet" href="~/ComprasMonitor.Web.styles.css" asp-append-version="true" />
 </head>
 <body>
+    @{
+        var trialExpira = User.FindFirst(ComprasMonitor.Web.Infrastructure.AppClaimTypes.TrialExpiresAt)?.Value;
+    }
     @if (User.Identity?.IsAuthenticated == true)
     {
+        @if (trialExpira is not null)
+        {
+            <div class="alert alert-info rounded-0 mb-0 py-2 text-center small">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                Acesso de demonstração (somente leitura), válido até
+                <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(DateTimeOffset.Parse(trialExpira).UtcDateTime)</strong>.
+            </div>
+        }
         <header class="cm-topbar">
             <button type="button" class="cm-topbar-toggle d-none d-lg-inline-flex" id="cm-sidebar-toggle" aria-label="Recolher/expandir menu">
                 <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
@@ -30,10 +41,13 @@
             <div class="cm-topbar-spacer"></div>
             <div class="cm-topbar-user">
                 <span class="cm-user-name d-none d-sm-inline">@User.Identity!.Name</span>
+                @if (trialExpira is null)
+                {
                 <a asp-page="/Usuarios/MeusCanais" class="btn btn-ghost btn-sm" title="Meus canais de notificação">
                     <i class="bi bi-bell" aria-hidden="true"></i>
                     <span class="d-none d-sm-inline">Meus Canais</span>
                 </a>
+                }
                 <form method="post" asp-page="/Account/Logout">
                     <button type="submit" class="btn btn-ghost btn-sm">
                         <i class="bi bi-box-arrow-right" aria-hidden="true"></i>

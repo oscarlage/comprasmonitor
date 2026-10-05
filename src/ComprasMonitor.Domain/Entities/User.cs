@@ -34,4 +34,8 @@ public sealed class User
     /// ser gerente comercial.
     /// </summary>
     public bool GerenteComercial { get; set; }
+
+    /// <summary>Convite de demonstração (trial): acesso somente leitura à empresa demo,
+    /// válido até este instante. Nulo para usuários comuns. Ver TrialDemo.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
 }

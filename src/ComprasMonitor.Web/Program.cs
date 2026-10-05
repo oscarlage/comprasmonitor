@@ -3,6 +3,7 @@ using ComprasMonitor.Collector;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Persistence;
 using ComprasMonitor.Web.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,6 +62,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/Login";
+        // Convite trial: a sessão morre junto com o convite, mesmo com o cookie ainda no
+        // navegador — e também se o admin revogar o convite antes do prazo.
+        options.Events.OnValidatePrincipal = async ctx =>
+        {
+            var expira = ctx.Principal?.FindFirstValue(AppClaimTypes.TrialExpiresAt);
+            if (expira is null)
+                return;
+            var userId = Guid.Parse(ctx.Principal!.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var db = ctx.HttpContext.RequestServices.GetRequiredService<ComprasMonitorDbContext>();
+            var ativo = DateTimeOffset.Parse(expira) > DateTimeOffset.UtcNow
+                && await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id == userId && u.Active && u.ExpiresAt > DateTimeOffset.UtcNow);
+            if (!ativo)
+            {
+                ctx.RejectPrincipal();
+                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -76,6 +94,28 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Convidados trial: somente leitura e fora das áreas de configuração (ver TrialDemo).
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.HasClaim(c => c.Type == AppClaimTypes.TrialExpiresAt))
+    {
+        var path = ctx.Request.Path;
+        if (TrialDemo.AreasBloqueadas.Any(a => path.StartsWithSegments(a)))
+        {
+            ctx.Response.Redirect("/Dashboard");
+            return;
+        }
+        if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
+            && !path.StartsWithSegments("/Account/Logout"))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsync("Acesso de demonstração: somente leitura.");
+            return;
+        }
+    }
+    await next();
+});
 
 app.MapStaticAssets();
 app.MapRazorPages()

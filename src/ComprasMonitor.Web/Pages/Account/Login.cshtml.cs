@@ -19,8 +19,10 @@ public class LoginModel(ComprasMonitorDbContext db) : PageModel
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
-    public void OnGet()
+    public void OnGet(string? email)
     {
+        if (!string.IsNullOrWhiteSpace(email))
+            Input.Email = email;
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -36,7 +38,7 @@ public class LoginModel(ComprasMonitorDbContext db) : PageModel
 
         var invalidCredentialsMessage = "E-mail ou senha inválidos.";
 
-        if (user is null || !user.Active)
+        if (user is null || !user.Active || user.ExpiresAt < DateTimeOffset.UtcNow)
         {
             ModelState.AddModelError(string.Empty, invalidCredentialsMessage);
             return Page();
@@ -57,10 +59,16 @@ public class LoginModel(ComprasMonitorDbContext db) : PageModel
             new(ClaimTypes.Role, user.Role.ToString()),
             new(AppClaimTypes.CompanyId, user.CompanyId.ToString()),
         };
+        AuthenticationProperties? props = null;
+        if (user.ExpiresAt is { } expira)
+        {
+            claims.Add(new(AppClaimTypes.TrialExpiresAt, expira.ToString("O")));
+            props = new AuthenticationProperties { IsPersistent = true, ExpiresUtc = expira, AllowRefresh = false };
+        }
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), props);
 
-        return RedirectToPage("/Processos/Index");
+        return user.ExpiresAt is null ? RedirectToPage("/Processos/Index") : RedirectToPage("/Dashboard/Index");
     }
 
     public sealed class InputModel

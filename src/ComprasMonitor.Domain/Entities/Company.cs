@@ -10,6 +10,11 @@ public sealed class Company
     /// certame, além da razão social (Name) e do CNPJ (Document) — ver MencaoDetector.</summary>
     public string[] Aliases { get; set; } = [];
 
+    /// <summary>Preenchido nas empresas de demonstração: aponta a empresa real cujos processos
+    /// selecionados foram copiados (snapshot) para cá. Empresas demo não são sincronizadas
+    /// pelos serviços de fundo. Ver TrialDemo.</summary>
+    public Guid? DemoOfCompanyId { get; set; }
+
     public ICollection<User> Users { get; set; } = new List<User>();
     public ICollection<Process> Processes { get; set; } = new List<Process>();
 }

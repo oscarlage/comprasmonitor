@@ -59,7 +59,7 @@ public sealed class ComprasApiSyncBackgroundService(IConfiguration config, ILogg
         await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
         {
             var lista = await lookupDb.Processes.IgnoreQueryFilters()
-                .Where(p => p.ComprasGovId != null && p.MonitoringEnabled)
+                .Where(p => p.ComprasGovId != null && p.MonitoringEnabled && p.Company!.DemoOfCompanyId == null)
                 .Select(p => new { p.Id, p.CompanyId })
                 .ToListAsync(ct);
             processos = lista.Select(x => (x.Id, x.CompanyId)).ToList();

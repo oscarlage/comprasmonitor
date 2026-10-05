@@ -363,6 +363,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<Guid?>("DemoOfCompanyId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Document")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1825,6 +1828,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("GerenteComercial")
                         .HasColumnType("boolean");
