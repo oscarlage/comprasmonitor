@@ -60,6 +60,14 @@ builder.Services.AddScoped(sp => new ConnectorProcessSyncService(sp.GetRequiredS
 builder.Services.AddHostedService<ConnectorProcessSyncBackgroundService>();
 builder.Services.AddScoped<OportunidadeAdicionar>();
 
+// Integração Cowork (análise técnica via Google Drive) — ver docs/integracao/cowork.md.
+var coworkOptions = ComprasMonitor.Collector.Integracao.Cowork.CoworkOptions.From(builder.Configuration);
+builder.Services.AddSingleton(coworkOptions);
+builder.Services.AddSingleton<ComprasMonitor.Collector.Integracao.Cowork.DriveAuthState>();
+builder.Services.AddSingleton<ComprasMonitor.Collector.Integracao.Cowork.IDriveClient, ComprasMonitor.Collector.Integracao.Cowork.GoogleDriveClient>();
+builder.Services.AddScoped<ComprasMonitor.Collector.Integracao.Cowork.AnaliseService>();
+builder.Services.AddHostedService<EnviarParaAnaliseBackgroundService>();
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {

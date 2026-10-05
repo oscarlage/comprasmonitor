@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "origem": "comprasmonitor",
+  "comprasmonitor_id": "11111111-2222-3333-4444-555555555555",
+  "chave": "925958-PE-52-2026",
+  "pncp_id": "25053117000164-1-000207/2026",
+  "motivo": "participar",
+  "versao_documentos": 1,
+  "enviado_em": "2026-10-05T17:40:00-03:00",
+  "empresa": "seger",
+  "orgao": {
+    "nome": "SECRETARIA DA SAUDE",
+    "uasg": "925958",
+    "uf": "TO",
+    "municipio": null
+  },
+  "certame": {
+    "modalidade": "PE",
+    "numero": "52",
+    "ano": 2026,
+    "processo": null,
+    "portal": "cnetmobile.estaleiro.serpro.gov.br",
+    "abertura_propostas": "2026-09-30T13:00:00-03:00",
+    "encerramento_propostas": "2026-10-22T08:30:00-03:00",
+    "srp": null
+  },
+  "arquivos": [
+    {
+      "nome": "PREGAO_EDITAL_52_2026.pdf",
+      "tipo_pncp": "Edital",
+      "publicado_em": "2026-09-30",
+      "sha256": "abc",
+      "url_origem": "https://pncp.gov.br/pncp-api/v1/orgaos/25053117000164/compras/2026/207/arquivos/1"
+    }
+  ],
+  "observacoes": null
+}

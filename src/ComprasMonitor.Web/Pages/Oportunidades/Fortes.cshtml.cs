@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ComprasMonitor.Collector.Integracao.Cowork;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Entities;
@@ -16,7 +17,9 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// decidida aqui: Participar (vira processo monitorado e abre o processo) ou Não participar. Some da fila o que já
 /// foi adicionado aos processos ou decidido; a aba Decididas mostra o histórico e permite desfazer.
 /// </summary>
-public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar) : PageModel
+public class FortesModel(
+    ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar,
+    AnaliseService analise, CoworkOptions cowork) : PageModel
 {
     public const int Limite = 200;
 
@@ -126,6 +129,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             return VoltarParaLista(opportunityId);
         }
         await DecidirAsync(opportunityId, OpportunityDecisionType.Participar, ct);
+        await EnfileirarAnaliseAsync(resultado.ProcessId!.Value, ct);
         if (resultado.Aviso is not null)
             TempData["OficialStatus"] = resultado.Aviso;
         return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
@@ -160,6 +164,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             var resultado = await adicionar.AdicionarAsync(id, ct, consultarPncp: false);
             if (resultado is null || resultado.Erro is not null) { falhas++; continue; }
             await DecidirAsync(id, OpportunityDecisionType.Participar, ct);
+            await EnfileirarAnaliseAsync(resultado.ProcessId!.Value, ct);
             criados++;
             if (resultado.Aviso is not null) parciais++;
         }
@@ -189,6 +194,14 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";
         return Redirect(Link(decididas: true));
+    }
+
+    /// <summary>Participar também envia o processo para a análise técnica no Cowork (em segundo
+    /// plano — ver EnviarParaAnaliseBackgroundService), se a integração estiver ativa.</summary>
+    private async Task EnfileirarAnaliseAsync(Guid processId, CancellationToken ct)
+    {
+        if (cowork.Ativa)
+            await analise.MarcarParaAnaliseAsync(processId, MotivoEnvio.Participar, ct);
     }
 
     private async Task DecidirAsync(Guid opportunityId, OpportunityDecisionType tipo, CancellationToken ct)
