@@ -104,8 +104,15 @@ public static class TrialDemo
             mapa[(Guid)pk.GetValue(linha)!] = novo;
             pk.SetValue(linha, novo);
         }
+        var novosIds = mapa.Values.ToHashSet();
         foreach (var linha in linhas)
         {
+            // Colunas Guid que referenciam a cópia sem FK mapeada (ex.: ProcessSource.CompanyId).
+            foreach (var prop in db.Model.FindEntityType(linha.GetType())!.GetProperties().Where(p => !p.IsPrimaryKey()))
+            {
+                if (prop.PropertyInfo?.GetValue(linha) is Guid valor && mapa.TryGetValue(valor, out var novo))
+                    prop.PropertyInfo.SetValue(linha, novo);
+            }
             foreach (var fk in db.Model.FindEntityType(linha.GetType())!.GetForeignKeys())
             {
                 foreach (var prop in fk.Properties)
@@ -113,9 +120,9 @@ public static class TrialDemo
                     var info = prop.PropertyInfo!;
                     if (info.GetValue(linha) is not Guid valor)
                         continue;
-                    if (mapa.TryGetValue(valor, out var remapeado))
-                        info.SetValue(linha, remapeado);
-                    else if (prop.IsNullable)
+                    if (novosIds.Contains(valor))
+                        continue;
+                    if (prop.IsNullable)
                         info.SetValue(linha, null);
                     else
                         throw new InvalidOperationException($"{linha.GetType().Name}.{prop.Name} aponta para fora da cópia.");
