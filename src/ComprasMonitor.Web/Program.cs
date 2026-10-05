@@ -47,7 +47,10 @@ builder.Services.AddScoped<ComprasApiSyncService>();
 // Conectores de oportunidades FIEMG/FIEB (HTTP direto contra API/HTML públicos, sem
 // autenticação nem browser — ver docs de investigação nos respectivos conectores).
 builder.Services.AddHttpClient(ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.HttpClientName,
-    ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.ConfigureHttpClient);
+    ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.ConfigureHttpClient)
+    // Portais que bloqueiam o IP do servidor saem por proxy (ver HostProxy); sem config, tudo direto.
+    .ConfigurePrimaryHttpMessageHandler(() => ComprasMonitor.Collector.Opportunities.HostProxy.CreateHandler(
+        builder.Configuration["ConnectorProxy:Url"], builder.Configuration["ConnectorProxy:Hosts"]));
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.KeywordService>();
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.OpportunitySyncService>();
 builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
