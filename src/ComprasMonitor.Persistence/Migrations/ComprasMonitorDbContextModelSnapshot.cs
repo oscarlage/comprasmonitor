@@ -363,6 +363,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<string>("CoworkSlug")
+                        .HasColumnType("text");
+
                     b.Property<Guid?>("DemoOfCompanyId")
                         .HasColumnType("uuid");
 
@@ -684,6 +687,22 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("DomainValues");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.DriveSyncState", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PageToken")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DriveSyncStates");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.EndpointDefinition", b =>
@@ -1402,6 +1421,61 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("Processes");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessAnalysis", b =>
+                {
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AnaliseAtualizadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AnaliseErro")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AnaliseJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChaveCertame")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DriveAnaliseFolderId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DriveEntradaFolderId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MotivoEnvio")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("StatusMensagem")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("VersaoAnalise")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VersaoDocumentos")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ProcessId");
+
+                    b.HasIndex("ChaveCertame");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("ProcessAnalyses");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1463,6 +1537,45 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ProcessDocuments");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessDriveFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DriveFileId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OrigemUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("VersaoDocumentos")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessId", "OrigemUrl")
+                        .IsUnique();
+
+                    b.ToTable("ProcessDriveFiles");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessItem", b =>
@@ -2161,6 +2274,17 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessAnalysis", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithOne()
+                        .HasForeignKey("ComprasMonitor.Domain.Entities.ProcessAnalysis", "ProcessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Process");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessAssignment", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
@@ -2184,6 +2308,17 @@ namespace ComprasMonitor.Persistence.Migrations
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
                         .WithMany("Documents")
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Process");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ProcessDriveFile", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
+                        .WithMany()
                         .HasForeignKey("ProcessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

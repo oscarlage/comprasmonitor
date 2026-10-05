@@ -10,6 +10,10 @@ public sealed class Company
     /// certame, além da razão social (Name) e do CNPJ (Document) — ver MencaoDetector.</summary>
     public string[] Aliases { get; set; } = [];
 
+    /// <summary>Slug da ficha da empresa no plugin licitacoes do Cowork (ex.: "seger", "lmr").
+    /// Vazio = a empresa não envia processos para análise (ver ProcessAnalysis).</summary>
+    public string? CoworkSlug { get; set; }
+
     /// <summary>Preenchido nas empresas de demonstração: aponta a empresa real cujos processos
     /// selecionados foram copiados (snapshot) para cá. Empresas demo não são sincronizadas
     /// pelos serviços de fundo. Ver TrialDemo.</summary>

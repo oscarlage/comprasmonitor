@@ -30,6 +30,8 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<AgendaEvento> AgendaEventos => Set<AgendaEvento>();
     public DbSet<Informativo> Informativos => Set<Informativo>();
     public DbSet<ProcessDocument> ProcessDocuments => Set<ProcessDocument>();
+    public DbSet<ProcessAnalysis> ProcessAnalyses => Set<ProcessAnalysis>();
+    public DbSet<ProcessDriveFile> ProcessDriveFiles => Set<ProcessDriveFile>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<DiagnosticCapture> DiagnosticCaptures => Set<DiagnosticCapture>();
@@ -58,6 +60,8 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<ConnectorKeywordAlias> ConnectorKeywordAliases => Set<ConnectorKeywordAlias>();
     public DbSet<ConnectorRunLog> ConnectorRunLogs => Set<ConnectorRunLog>();
     public DbSet<ConnectorSetting> ConnectorSettings => Set<ConnectorSetting>();
+    // Integração Cowork (Drive) — cursor global da Changes API, sem empresa.
+    public DbSet<DriveSyncState> DriveSyncStates => Set<DriveSyncState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -166,6 +170,24 @@ public sealed class ComprasMonitorDbContext(
         {
             b.HasIndex(x => new { x.ProcessId, x.Url }).IsUnique();
             b.HasOne(x => x.Process).WithMany(x => x.Documents).HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ProcessAnalysis>(b =>
+        {
+            b.HasKey(x => x.ProcessId);
+            b.HasOne(x => x.Process).WithOne().HasForeignKey<ProcessAnalysis>(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            b.HasIndex(x => x.Status);
+            b.HasIndex(x => x.ChaveCertame);
+            b.Property(x => x.AnaliseJson).HasColumnType("jsonb");
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ProcessDriveFile>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.OrigemUrl }).IsUnique();
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
         });
 
