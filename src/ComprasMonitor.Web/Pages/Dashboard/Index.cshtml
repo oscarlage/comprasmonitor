@@ -9,7 +9,8 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">Dashboard</h1>
-        <p class="page-subtitle">Visão geral dos processos monitorados.</p>
+        <p class="page-subtitle">Visão geral dos processos monitorados.
+            · Última coleta: @(Model.UltimaColetaEm is { } u ? ComprasMonitor.Web.Pages.Dashboard.IndexModel.HoraBrasilia(u.UtcDateTime) : "nenhuma")</p>
     </div>
 </div>
 
@@ -126,6 +127,46 @@
                             <td>@(item.OrgaoNome ?? "—")</td>
                             <td>@item.Evento</td>
                             <td class="cm-meta">@ComprasMonitor.Web.Pages.Dashboard.IndexModel.HoraBrasilia(item.Quando.UtcDateTime)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="cm-card p-0 mt-3">
+    <div class="cm-card-header px-4 pt-4">
+        <h2 class="cm-card-title">Últimas coletas</h2>
+    </div>
+    @if (Model.UltimasColetas.Count == 0)
+    {
+        <div class="p-4 cm-meta">Nenhuma coleta registrada.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table cm-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Processo</th>
+                        <th>Origem</th>
+                        <th>Status</th>
+                        <th>Novas msgs</th>
+                        <th>Início</th>
+                        <th>Fim</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.UltimasColetas)
+                    {
+                        <tr>
+                            <td><a asp-page="/Processos/Details" asp-route-id="@c.ProcessId" class="cm-row-link">@c.Titulo</a></td>
+                            <td>@(c.Origem ?? "COLETOR")</td>
+                            <td>@(c.Status switch { SyncRunStatus.Succeeded => "Sucesso", SyncRunStatus.Failed => "Falha", _ => "Em andamento" })</td>
+                            <td>@c.MessagesNew</td>
+                            <td class="cm-meta">@ComprasMonitor.Web.Pages.Dashboard.IndexModel.HoraBrasilia(c.StartedAt.UtcDateTime)</td>
+                            <td class="cm-meta">@(c.FinishedAt is { } f ? ComprasMonitor.Web.Pages.Dashboard.IndexModel.HoraBrasilia(f.UtcDateTime) : "—")</td>
                         </tr>
                     }
                 </tbody>

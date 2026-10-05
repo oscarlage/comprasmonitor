@@ -20,10 +20,14 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
     public int PncpCount { get; set; }
 
     public IList<UltimaAtualizacao> UltimasAtualizacoes { get; set; } = [];
+    public IList<UltimaColeta> UltimasColetas { get; set; } = [];
+    public DateTimeOffset? UltimaColetaEm { get; set; }
 
     public static string HoraBrasilia(DateTime utc) => ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(utc);
 
     public sealed record UltimaAtualizacao(Guid ProcessId, string Titulo, string? OrgaoNome, string? ComprasGovId, string? PncpId, DateTimeOffset Quando, string Evento);
+
+    public sealed record UltimaColeta(Guid ProcessId, string Titulo, string? Origem, SyncRunStatus Status, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, int MessagesNew);
 
     public async Task OnGetAsync()
     {
@@ -69,5 +73,17 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
             .OrderByDescending(u => u.Quando)
             .Take(10)
             .ToList();
+
+        var coletas = await db.SyncRuns
+            .AsNoTracking()
+            .OrderByDescending(r => r.StartedAt)
+            .Take(10)
+            .Select(r => new { r.ProcessId, r.Process!.Title, r.Process.Numero, r.Process.Ano, r.Origem, r.Status, r.StartedAt, r.FinishedAt, r.MessagesNew })
+            .ToListAsync();
+
+        UltimasColetas = coletas
+            .Select(r => new UltimaColeta(r.ProcessId, r.Title ?? $"Nº {r.Numero}/{r.Ano}", r.Origem, r.Status, r.StartedAt, r.FinishedAt, r.MessagesNew))
+            .ToList();
+        UltimaColetaEm = coletas.Count > 0 ? coletas[0].StartedAt : null;
     }
 }
