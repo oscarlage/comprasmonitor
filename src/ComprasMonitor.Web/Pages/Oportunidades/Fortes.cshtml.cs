@@ -22,13 +22,33 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
 
     [BindProperty(SupportsGet = true)] public bool Decididas { get; set; }
     [BindProperty(SupportsGet = true)] public OpportunityOrigin Origem { get; set; }
-    [BindProperty(SupportsGet = true)] public OpportunitySphere? Esfera { get; set; }
-    [BindProperty(SupportsGet = true)] public string? Uf { get; set; }
-    [BindProperty(SupportsGet = true)] public string? Cidade { get; set; }
+    [BindProperty(SupportsGet = true)] public List<OpportunitySphere> Esfera { get; set; } = [];
+    [BindProperty(SupportsGet = true)] public List<string> Uf { get; set; } = [];
+    [BindProperty(SupportsGet = true)] public List<string> Cidade { get; set; } = [];
     /// <summary>Período da data do certame (dias de Brasília, inclusivos).</summary>
     [BindProperty(SupportsGet = true)] public DateOnly? CertameDe { get; set; }
     [BindProperty(SupportsGet = true)] public DateOnly? CertameAte { get; set; }
-    public LocalFiltroModel Local { get; set; } = new(null, null, [], []);
+    public LocalFiltroModel Local { get; set; } = new([], [], [], []);
+
+    /// <summary>Filtros atuais como pares nome/valor (listas viram o nome repetido) — para os
+    /// campos ocultos dos forms POST e para os links/redirects que preservam a filtragem.</summary>
+    public IEnumerable<KeyValuePair<string, string?>> FiltroCampos(bool comDatas = true)
+    {
+        yield return new("Origem", Origem.ToString());
+        foreach (var e in Esfera) yield return new("Esfera", e.ToString());
+        foreach (var u in Uf) yield return new("Uf", u);
+        foreach (var c in Cidade) yield return new("Cidade", c);
+        if (comDatas && CertameDe is { } de) yield return new("CertameDe", de.ToString("yyyy-MM-dd"));
+        if (comDatas && CertameAte is { } ate) yield return new("CertameAte", ate.ToString("yyyy-MM-dd"));
+    }
+
+    /// <summary>URL desta página com os filtros atuais.</summary>
+    public string Link(bool decididas, bool comDatas = true, string? fragmento = null)
+    {
+        var campos = FiltroCampos(comDatas);
+        if (decididas) campos = campos.Prepend(new("Decididas", "true"));
+        return Url.Page("/Oportunidades/Fortes") + QueryString.Create(campos) + (fragmento is null ? "" : $"#{fragmento}");
+    }
 
     /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera).</summary>
     public IEnumerable<(string Titulo, List<Opportunity> Itens)> PorEsfera =>
@@ -54,9 +74,9 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
             DateTimeOffset? ateExclusivo = CertameAte is { } d1 ? BrasiliaTime.ToUtc(d1.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null;
             Historico = await db.OpportunityDecisions.AsNoTracking()
                 .Include(d => d.Opportunity).Include(d => d.DecidedByUser)
-                .Where(d => Esfera == null || d.Opportunity!.Sphere == Esfera)
-                .Where(d => Uf == null || d.Opportunity!.Uf == Uf)
-                .Where(d => Cidade == null || d.Opportunity!.City == Cidade)
+                .Where(d => Esfera.Count == 0 || (d.Opportunity!.Sphere != null && Esfera.Contains(d.Opportunity.Sphere.Value)))
+                .Where(d => Uf.Count == 0 || (d.Opportunity!.Uf != null && Uf.Contains(d.Opportunity.Uf)))
+                .Where(d => Cidade.Count == 0 || (d.Opportunity!.City != null && Cidade.Contains(d.Opportunity.City)))
                 .Where(d => de == null || (d.Opportunity!.SessionAt ?? d.Opportunity.ProposalEndAt) >= de)
                 .Where(d => ateExclusivo == null || (d.Opportunity!.SessionAt ?? d.Opportunity.ProposalEndAt) < ateExclusivo)
                 .Where(d => Origem == OpportunityOrigin.Todas
@@ -93,8 +113,8 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
 
     /// <summary>Volta para a lista já posicionada num cartão (âncora #opp-{id}), para não perder
     /// o lugar depois de decidir.</summary>
-    private RedirectToPageResult VoltarParaLista(Guid? ancora) =>
-        RedirectToPage(pageName: null, pageHandler: null, routeValues: new { Origem, Esfera, Uf, Cidade, CertameDe, CertameAte }, fragment: ancora is { } id ? $"opp-{id}" : null);
+    private RedirectResult VoltarParaLista(Guid? ancora) =>
+        Redirect(Link(decididas: false, fragmento: ancora is { } id ? $"opp-{id}" : null));
 
     public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
     {
@@ -168,7 +188,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         db.OpportunityDecisions.Remove(decisao);
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";
-        return RedirectToPage(new { Decididas = true, Origem, Esfera, Uf, Cidade, CertameDe, CertameAte });
+        return Redirect(Link(decididas: true));
     }
 
     private async Task DecidirAsync(Guid opportunityId, OpportunityDecisionType tipo, CancellationToken ct)

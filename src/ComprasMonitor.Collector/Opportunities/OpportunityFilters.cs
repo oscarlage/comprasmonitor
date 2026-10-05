@@ -76,14 +76,14 @@ public static class OpportunityFilters
     };
 
     /// <summary>Esfera do órgão (só o PNCP informa) — filtrar por ela deixa de fora os murais.</summary>
-    public static IQueryable<Opportunity> BySphere(this IQueryable<Opportunity> query, OpportunitySphere? sphere) =>
-        sphere is null ? query : query.Where(o => o.Sphere == sphere);
+    public static IQueryable<Opportunity> BySphere(this IQueryable<Opportunity> query, IReadOnlyCollection<OpportunitySphere>? spheres) =>
+        spheres is not { Count: > 0 } ? query : query.Where(o => o.Sphere != null && spheres.Contains(o.Sphere.Value));
 
-    public static IQueryable<Opportunity> ByUf(this IQueryable<Opportunity> query, string? uf) =>
-        string.IsNullOrWhiteSpace(uf) ? query : query.Where(o => o.Uf == uf);
+    public static IQueryable<Opportunity> ByUf(this IQueryable<Opportunity> query, IReadOnlyCollection<string>? ufs) =>
+        ufs is not { Count: > 0 } ? query : query.Where(o => o.Uf != null && ufs.Contains(o.Uf));
 
-    public static IQueryable<Opportunity> ByCity(this IQueryable<Opportunity> query, string? city) =>
-        string.IsNullOrWhiteSpace(city) ? query : query.Where(o => o.City == city);
+    public static IQueryable<Opportunity> ByCity(this IQueryable<Opportunity> query, IReadOnlyCollection<string>? cities) =>
+        cities is not { Count: > 0 } ? query : query.Where(o => o.City != null && cities.Contains(o.City));
 
     public static string SphereLabel(OpportunitySphere? sphere) => sphere switch
     {

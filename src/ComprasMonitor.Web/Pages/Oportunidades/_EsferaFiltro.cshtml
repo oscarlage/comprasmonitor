@@ -1,9 +1,6 @@
-@* Seleção de esfera (só o PNCP informa). Dentro de um form GET: troca e já envia. *@
-@model ComprasMonitor.Domain.Entities.OpportunitySphere?
-<select name="esfera" class="form-select" aria-label="Esfera" onchange="this.form.submit()">
-    <option value="">Todas as esferas</option>
-    @foreach (var esfera in Enum.GetValues<ComprasMonitor.Domain.Entities.OpportunitySphere>())
-    {
-        <option value="@esfera" selected="@(Model == esfera)">@ComprasMonitor.Collector.Opportunities.OpportunityFilters.SphereLabel(esfera)</option>
-    }
-</select>
+@* Seleção de esferas (só o PNCP informa). Dentro de um form GET. *@
+@model IReadOnlyCollection<ComprasMonitor.Domain.Entities.OpportunitySphere>
+<partial name="_MultiSelect" model="@(new ComprasMonitor.Web.Pages.Shared.MultiSelectModel(
+    "esfera", "Todas as esferas",
+    Enum.GetValues<ComprasMonitor.Domain.Entities.OpportunitySphere>().Select(e => (e.ToString(), ComprasMonitor.Collector.Opportunities.OpportunityFilters.SphereLabel(e))).ToList(),
+    Model.Select(e => e.ToString()).ToList()))" />

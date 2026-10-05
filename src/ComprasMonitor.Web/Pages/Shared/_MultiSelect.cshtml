@@ -1,0 +1,53 @@
+@* Seleção múltipla dentro de um form GET: envia o form quando o dropdown fecha com algo alterado. *@
+@model ComprasMonitor.Web.Pages.Shared.MultiSelectModel
+@{
+    var selecionadas = Model.Selecionadas.ToHashSet();
+    // Marcadas que sumiram das opções (ex.: cidade fora das UFs atuais) continuam visíveis para poder desmarcar.
+    var opcoes = Model.Opcoes
+        .Concat(selecionadas.Where(s => Model.Opcoes.All(o => o.Value != s)).Select(s => (Value: s, Label: s)))
+        .ToList();
+    var desabilitado = opcoes.Count == 0;
+    var resumo = selecionadas.Count switch
+    {
+        0 => desabilitado && Model.Vazio is not null ? Model.Vazio : Model.Todas,
+        1 => opcoes.First(o => selecionadas.Contains(o.Value)).Label,
+        var n => $"{n} selecionadas"
+    };
+}
+<div class="dropdown flex-grow-1" data-multiselect="@Model.Name" data-limpa="@Model.Limpa">
+    <button type="button" class="form-select text-start text-truncate" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+            aria-expanded="false" aria-label="@Model.Todas" disabled="@desabilitado">@resumo</button>
+    <div class="dropdown-menu p-2 w-100" style="max-height: 20rem; overflow-y: auto; min-width: 12rem">
+        @if (selecionadas.Count > 0)
+        {
+            <button type="button" class="btn btn-link btn-sm p-0 mb-1" data-multiselect-limpar>Limpar seleção</button>
+        }
+        @foreach (var (value, label) in opcoes)
+        {
+            var id = $"ms-{Model.Name}-{value}".Replace(' ', '_');
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="@Model.Name" value="@value" id="@id" checked="@selecionadas.Contains(value)" />
+                <label class="form-check-label text-nowrap" for="@id">@label</label>
+            </div>
+        }
+    </div>
+</div>
+<script>
+    (() => {
+        const el = document.currentScript.previousElementSibling;
+        let alterado = false;
+        el.addEventListener('change', () => alterado = true);
+        el.querySelector('[data-multiselect-limpar]')?.addEventListener('click', () => {
+            el.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false);
+            alterado = true;
+            bootstrap.Dropdown.getOrCreateInstance(el.querySelector('[data-bs-toggle]')).hide();
+        });
+        el.addEventListener('hidden.bs.dropdown', () => {
+            if (!alterado) return;
+            const form = el.closest('form');
+            if (el.dataset.limpa)
+                form.querySelectorAll(`[data-multiselect="${el.dataset.limpa}"] input[type=checkbox]`).forEach(c => c.checked = false);
+            form.submit();
+        });
+    })();
+</script>

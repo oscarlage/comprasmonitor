@@ -51,9 +51,9 @@ public class IndexModel(
     public string? Busca { get; set; }
     public bool ComPalavraChave { get; set; }
     public OpportunityOrigin Origem { get; set; }
-    public OpportunitySphere? Esfera { get; set; }
+    public List<OpportunitySphere> Esfera { get; set; } = [];
     public bool AgruparEsfera { get; set; }
-    public LocalFiltroModel Local { get; set; } = new(null, null, [], []);
+    public LocalFiltroModel Local { get; set; } = new([], [], [], []);
     public DateOnly? CertameDe { get; set; }
     public DateOnly? CertameAte { get; set; }
 
@@ -63,12 +63,12 @@ public class IndexModel(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
         OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false,
         DateOnly? certameDe = null, DateOnly? certameAte = null, OpportunityOrigin origem = OpportunityOrigin.Todas,
-        OpportunitySphere? esfera = null, bool agruparEsfera = false, string? uf = null, string? cidade = null)
+        List<OpportunitySphere>? esfera = null, bool agruparEsfera = false, List<string>? uf = null, List<string>? cidade = null)
     {
-        uf = string.IsNullOrWhiteSpace(uf) ? null : uf;
-        cidade = string.IsNullOrWhiteSpace(cidade) ? null : cidade;
+        uf = uf?.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList() ?? [];
+        cidade = cidade?.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList() ?? [];
         Origem = origem;
-        Esfera = esfera;
+        Esfera = esfera?.Distinct().ToList() ?? [];
         AgruparEsfera = agruparEsfera;
         CertameDe = certameDe;
         CertameAte = certameAte;
@@ -109,7 +109,7 @@ public class IndexModel(
         if (MinScore > 0)
             query = query.Where(o => o.RelevanceScore >= MinScore);
 
-        // Opções de UF/cidade = o que existe na lista com os demais filtros aplicados.
+        // Opções de UFs/cidades = o que existe na lista com os demais filtros aplicados.
         var ufs = await query.Where(o => o.Uf != null).Select(o => o.Uf!).Distinct().OrderBy(x => x).ToListAsync();
         var cidades = await query.ByUf(uf).Where(o => o.City != null).Select(o => o.City!).Distinct().OrderBy(x => x).ToListAsync();
         Local = new LocalFiltroModel(uf, cidade, ufs, cidades);
