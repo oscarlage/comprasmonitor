@@ -54,8 +54,8 @@
 {
     <div class="alert alert-info">
         <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-        <strong>Oportunidade adicionada pelo PNCP.</strong> Dados consultados em @Model.Processo.PncpConsultadoEm?.ToString("g").
-        Este cadastro não ativa atualização automática do PNCP nem coleta de mensagens de disputa.
+        <strong>Oportunidade adicionada pelo PNCP.</strong> @(Model.Processo.PncpConsultadoEm is { } consultado ? $"Dados consultados em {DetailsModel.HoraBrasilia(consultado.UtcDateTime)}." : "Criado com os dados da coleta; será completado pelo PNCP automaticamente.")
+        Os links dos arquivos do PNCP são atualizados a cada 30 minutos; mensagens de disputa não são coletadas por aqui.
         @if (Model.Processo.ComprasGovId is null) { <span>Vínculo com o Compras.gov ainda não confirmado.</span> }
         <dl class="cm-field-grid mt-3 mb-0">
             <div><div class="cm-field-label">Identificador PNCP</div><div class="cm-field-value"><a href="@Model.Processo.PncpUrl" target="_blank" rel="noopener noreferrer">@Model.Processo.PncpId</a></div></div>
@@ -64,6 +64,11 @@
             <div><div class="cm-field-label">Abertura de propostas</div><div class="cm-field-value">@Model.Processo.PncpAberturaProposta</div></div>
             <div><div class="cm-field-label">Encerramento de propostas</div><div class="cm-field-value">@Model.Processo.PncpEncerramentoProposta</div></div>
         </dl>
+        @if (Model.FonteConector is null)
+        {
+            <hr class="my-3" />
+            <partial name="_Documentos" model="Model.Documentos" />
+        }
     </div>
 }
 @if (Model.Processo.ComprasGovId is not null)
@@ -190,26 +195,7 @@
             <div><div class="cm-field-label">Última leitura do portal</div><div class="cm-field-value">@(fonte.LastSyncAt is { } lido ? DetailsModel.HoraBrasilia(lido.UtcDateTime) : "Ainda não lido")</div></div>
         </dl>
         <hr class="my-3" style="border-color: var(--cm-border);" />
-        <div class="cm-field-label mb-2">Documentos (@Model.Documentos.Count)</div>
-        @if (Model.Documentos.Count == 0)
-        {
-            <p class="cm-meta mb-0">Nenhum documento lido ainda.</p>
-        }
-        else
-        {
-            <ul class="list-unstyled mb-0">
-                @foreach (var documento in Model.Documentos)
-                {
-                    var novo = documento.FirstSeenAt > DateTimeOffset.UtcNow.AddDays(-3);
-                    <li class="mb-1">
-                        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
-                        <a href="@documento.Url" target="_blank" rel="noopener noreferrer">@documento.Nome</a>
-                        @if (documento.Info is not null) { <small class="cm-meta">· @documento.Info</small> }
-                        @if (novo) { <span class="badge bg-warning text-dark ms-1" title="Visto pela primeira vez em @DetailsModel.HoraBrasilia(documento.FirstSeenAt.UtcDateTime)">novo</span> }
-                    </li>
-                }
-            </ul>
-        }
+        <partial name="_Documentos" model="Model.Documentos" />
     </section>
 }
 

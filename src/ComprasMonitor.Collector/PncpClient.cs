@@ -100,6 +100,15 @@ public sealed class PncpItem
     public string? UnidadeMedida { get; set; }
 }
 
+public sealed class PncpArquivo
+{
+    public string? Titulo { get; set; }
+    public string? Url { get; set; }
+    public string? TipoDocumentoNome { get; set; }
+    public string? DataPublicacaoPncp { get; set; }
+    public bool StatusAtivo { get; set; } = true;
+}
+
 public sealed class PncpScan
 {
     public List<PncpCompra> Data { get; set; } = [];
@@ -288,6 +297,19 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
         if (Identity(item.NumeroControlePNCP) != key)
             throw new JsonException("Identificação da contratação retornada diverge da solicitação.");
         return item;
+    }
+
+    /// <summary>Arquivos publicados da contratação (edital, termo de referência, anexos) — só os
+    /// links; o download é feito pelo navegador do usuário direto no PNCP.</summary>
+    public async Task<List<PncpArquivo>> GetArquivosAsync(string id, CancellationToken ct = default)
+    {
+        var key = Identity(id);
+        var arquivos = await GetAsync<List<PncpArquivo>>(
+            $"https://pncp.gov.br/api/pncp/v1/orgaos/{key.Cnpj}/compras/{key.Ano}/{key.Sequencial}/arquivos", ct) ?? [];
+        // Só links do próprio PNCP: a URL vai parar num href da página do processo.
+        return arquivos.Where(a => a.StatusAtivo && !string.IsNullOrWhiteSpace(a.Url)
+                && Uri.TryCreate(a.Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host == "pncp.gov.br")
+            .ToList();
     }
 
     /// <summary>Itens da contratação — usados pelo conector para classificar candidatas.</summary>

@@ -11,8 +11,8 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// pública do portal — ver <see cref="ConnectorProcessSyncService"/>. HTTP comum, sem login e sem
 /// automação de navegador, então roda sem gatilho humano. Mesmo padrão do
 /// ComprasApiSyncBackgroundService: contexto por empresa, falha de um processo não para os demais.
-/// Também completa os processos vinculados ao PNCP que ainda não foram consultados (criados com os
-/// dados da coleta quando o PNCP não respondeu no "Participar" — ver PncpImportService.CompletarAsync).
+/// Também cuida dos processos vinculados ao PNCP: completa os ainda não consultados (criados com os
+/// dados da coleta — ver PncpImportService.CompletarAsync) e atualiza os links dos arquivos.
 /// </summary>
 public sealed class ConnectorProcessSyncBackgroundService(
     IConfiguration config, IHttpClientFactory httpClientFactory, ILogger<ConnectorProcessSyncBackgroundService> logger)
@@ -43,33 +43,43 @@ public sealed class ConnectorProcessSyncBackgroundService(
         while (await periodic.WaitForNextTickAsync(stoppingToken));
     }
 
+    /// <summary>
+    /// Processos monitorados vinculados ao PNCP: completa os ainda não consultados (criados com os
+    /// dados da coleta) e atualiza os links dos arquivos publicados (edital, anexos, retificações).
+    /// </summary>
     private async Task CompletarPncpAsync(string connectionString, CancellationToken ct)
     {
-        List<(Guid ProcessId, Guid CompanyId)> pendentes;
+        List<(Guid ProcessId, Guid CompanyId, bool Consultado)> processos;
         await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
         {
             var lista = await lookupDb.Processes.IgnoreQueryFilters()
-                .Where(p => p.PncpId != null && p.PncpConsultadoEm == null && p.MonitoringEnabled)
-                .Select(p => new { p.Id, p.CompanyId })
+                .Where(p => p.PncpId != null && p.MonitoringEnabled)
+                .Select(p => new { p.Id, p.CompanyId, Consultado = p.PncpConsultadoEm != null })
                 .ToListAsync(ct);
-            pendentes = lista.Select(x => (x.Id, x.CompanyId)).ToList();
+            processos = lista.Select(x => (x.Id, x.CompanyId, x.Consultado)).ToList();
         }
-        if (pendentes.Count == 0)
+        if (processos.Count == 0)
             return;
 
-        logger.LogInformation("Completando {Count} processo(s) PNCP ainda não consultado(s)", pendentes.Count);
+        logger.LogInformation("PNCP: {Count} processo(s) monitorado(s), {Pendentes} a completar",
+            processos.Count, processos.Count(p => !p.Consultado));
         var client = new PncpClient(httpClientFactory.CreateClient(OpportunityConnectorRegistry.HttpClientName), new MemoryCache(new MemoryCacheOptions()));
-        foreach (var (processId, companyId) in pendentes)
+        foreach (var (processId, companyId, consultado) in processos)
         {
             if (ct.IsCancellationRequested) break;
             try
             {
                 await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
-                await new PncpImportService(db, new FixedCurrentCompanyAccessor(companyId), client).CompletarAsync(processId, ct);
+                var service = new PncpImportService(db, new FixedCurrentCompanyAccessor(companyId), client);
+                if (!consultado)
+                    await service.CompletarAsync(processId, ct);
+                var novos = await service.SincronizarArquivosAsync(processId, ct);
+                if (novos > 0)
+                    logger.LogInformation("Processo {ProcessId}: {Novos} arquivo(s) novo(s) no PNCP", processId, novos);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "PNCP ainda indisponível para o processo {ProcessId}; nova tentativa no próximo ciclo", processId);
+                logger.LogWarning(ex, "PNCP indisponível para o processo {ProcessId}; nova tentativa no próximo ciclo", processId);
             }
 
             try { await Task.Delay(AtrasoEntreProcessos, ct); }

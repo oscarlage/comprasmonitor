@@ -1,0 +1,43 @@
+@* Links dos documentos do processo no portal de origem. Só links: o download vai direto do
+   portal para o navegador do usuário. "Baixar todos" abre cada link em sequência (o navegador
+   pode pedir permissão para vários downloads). *@
+@model IList<ComprasMonitor.Domain.Entities.ProcessDocument>
+<div class="d-flex align-items-center gap-2 mb-2">
+    <div class="cm-field-label m-0">Documentos (@Model.Count)</div>
+    @if (Model.Count > 1)
+    {
+        <button type="button" class="btn btn-ghost btn-sm" data-baixar-todos
+                title="Baixa cada arquivo direto do portal; o navegador pode pedir para permitir vários downloads">
+            <i class="bi bi-download" aria-hidden="true"></i> Baixar todos
+        </button>
+    }
+</div>
+@if (Model.Count == 0)
+{
+    <p class="cm-meta mb-0">Nenhum documento lido ainda.</p>
+}
+else
+{
+    <ul class="list-unstyled mb-0" data-documentos>
+        @foreach (var documento in Model)
+        {
+            var novo = documento.FirstSeenAt > DateTimeOffset.UtcNow.AddDays(-3);
+            <li class="mb-1">
+                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
+                <a href="@documento.Url" target="_blank" rel="noopener noreferrer" download>@documento.Nome</a>
+                @if (documento.Info is not null) { <small class="cm-meta">· @documento.Info</small> }
+                @if (novo) { <span class="badge bg-warning text-dark ms-1" title="Visto pela primeira vez em @ComprasMonitor.Web.Pages.Processos.DetailsModel.HoraBrasilia(documento.FirstSeenAt.UtcDateTime)">novo</span> }
+            </li>
+        }
+    </ul>
+    <script>
+        document.querySelectorAll('[data-baixar-todos]').forEach(botao => botao.addEventListener('click', () => {
+            const links = [...botao.closest('div').parentElement.querySelectorAll('[data-documentos] a')];
+            links.forEach((link, i) => setTimeout(() => {
+                const a = document.createElement('a');
+                a.href = link.href; a.download = ''; a.rel = 'noopener noreferrer';
+                document.body.appendChild(a); a.click(); a.remove();
+            }, i * 800));
+        }));
+    </script>
+}

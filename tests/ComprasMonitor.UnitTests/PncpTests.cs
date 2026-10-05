@@ -161,7 +161,8 @@ public class PncpTests
         await factory.Db.SaveChangesAsync();
         using var http = new HttpClient(new Handler(request =>
         {
-            Assert.Equal("/api/consulta/v1/orgaos/00394460000141/compras/2026/123", request.RequestUri!.AbsolutePath);
+            if (request.RequestUri!.AbsolutePath.EndsWith("/arquivos")) return Json("[]");
+            Assert.Equal("/api/consulta/v1/orgaos/00394460000141/compras/2026/123", request.RequestUri.AbsolutePath);
             return Json(Compra);
         }));
         var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));
@@ -212,6 +213,38 @@ public class PncpTests
         Assert.NotNull(process.PncpConsultadoEm);
         Assert.Equal("UNIDADE-X", process.PncpUnidadeCodigo);
         Assert.Equal("Pregão eletrônico PE-0042/2026", process.Title);
+    }
+
+    [Fact]
+    public async Task Import_RegistraLinksDosArquivos_SemBaixar_EIgnoraLinkDeOutroHost()
+    {
+        var company = Guid.NewGuid();
+        using var factory = new TestDbContextFactory(company);
+        factory.Db.Companies.Add(new Company { Id = company, Name = "Teste", Document = "12345678000190" });
+        await factory.Db.SaveChangesAsync();
+        const string arquivos = """
+            [{"url":"https://pncp.gov.br/pncp-api/v1/orgaos/00394460000141/compras/2026/123/arquivos/2","titulo":"edital_assinado.pdf",
+              "tipoDocumentoNome":"Edital","dataPublicacaoPncp":"2026-08-11T04:00:09","statusAtivo":true},
+             {"url":"https://evil.example/x.pdf","titulo":"x.pdf","statusAtivo":true},
+             {"url":"https://pncp.gov.br/pncp-api/v1/orgaos/00394460000141/compras/2026/123/arquivos/9","titulo":"inativo.pdf","statusAtivo":false}]
+            """;
+        var baixouArquivo = false;
+        using var http = new HttpClient(new Handler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/arquivos")) return Json(arquivos);
+            if (path.Contains("/arquivos/")) baixouArquivo = true;
+            return Json(Compra);
+        }));
+        var service = new PncpImportService(factory.Db, new FixedCurrentCompanyAccessor(company), NewClient(http));
+
+        var id = await service.ImportAsync(Id);
+
+        var doc = await factory.Db.ProcessDocuments.SingleAsync(d => d.ProcessId == id);
+        Assert.Equal("edital_assinado.pdf", doc.Nome);
+        Assert.Equal("Edital • publicado em 11/08/2026", doc.Info);
+        Assert.False(baixouArquivo);
+        Assert.Equal(0, await service.SincronizarArquivosAsync(id));
     }
 
     [Fact]

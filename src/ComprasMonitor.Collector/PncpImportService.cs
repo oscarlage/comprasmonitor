@@ -41,8 +41,62 @@ public sealed class PncpImportService(ComprasMonitorDbContext db, ICurrentCompan
             db, process.Id, company.CompanyId, PortalIds.Pncp, ConnectorIds.PncpApi,
             process.PncpId, process.PncpUrl, process.PncpConsultadoEm, ct);
         await db.SaveChangesAsync(ct);
+        await TentarSincronizarArquivosAsync(process.Id, ct);
         return process.Id;
     }
+
+    /// <summary>Arquivos são complemento: se o PNCP falhar aqui, o ciclo de 30min tenta de novo.</summary>
+    private async Task TentarSincronizarArquivosAsync(Guid processId, CancellationToken ct)
+    {
+        try { await SincronizarArquivosAsync(processId, ct); }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or IOException
+            || ex is TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Registra os links dos arquivos publicados no PNCP como <see cref="ProcessDocument"/>
+    /// (nome, tipo/data em Info). Casamento pela URL; arquivo que some continua registrado.
+    /// Retorna quantos são novos. Não baixa nada — o usuário baixa direto do PNCP.
+    /// </summary>
+    public async Task<int> SincronizarArquivosAsync(Guid processId, CancellationToken ct = default)
+    {
+        var process = await db.Processes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == processId, ct);
+        if (process?.PncpId is null) return 0;
+
+        var arquivos = await client.GetArquivosAsync(process.PncpId, ct);
+        var existentes = await db.ProcessDocuments.Where(d => d.ProcessId == processId).ToListAsync(ct);
+        var agora = DateTimeOffset.UtcNow;
+        var novos = 0;
+        foreach (var arquivo in arquivos.DistinctBy(a => a.Url))
+        {
+            var info = string.Join(" • ", new[] { arquivo.TipoDocumentoNome, PublicadoEm(arquivo.DataPublicacaoPncp) }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
+            var doc = existentes.FirstOrDefault(d => d.Url == arquivo.Url);
+            if (doc is null)
+            {
+                db.ProcessDocuments.Add(new ProcessDocument
+                {
+                    Id = Guid.NewGuid(), ProcessId = processId, Nome = arquivo.Titulo?.Trim() is { Length: > 0 } t ? t : "Arquivo",
+                    Url = arquivo.Url!, Info = info.Length == 0 ? null : info, FirstSeenAt = agora, LastSeenAt = agora
+                });
+                novos++;
+            }
+            else
+            {
+                doc.LastSeenAt = agora;
+                doc.Info = info.Length == 0 ? doc.Info : info;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return novos;
+    }
+
+    private static string? PublicadoEm(string? valor) =>
+        DateTime.TryParse(valor, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+            ? $"publicado em {d:dd/MM/yyyy}" : null;
 
     /// <summary>
     /// Cria o processo PNCP só com o que a coleta já tem (oportunidade do conector PNCP), sem
