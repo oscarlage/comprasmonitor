@@ -361,7 +361,7 @@ public sealed class PncpClient(HttpClient http, IMemoryCache cache)
             throw new JsonException("Dados de identificação incompletos no PNCP.");
     }
 
-    private static string Normalize(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
+    private static string Normalize(string value) => string.Concat(Opportunities.KeywordNormalizer.ReplaceInvalidSurrogates(value).Normalize(NormalizationForm.FormD)
         .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
 
     private static bool SameUnit(string? actual, string expected)

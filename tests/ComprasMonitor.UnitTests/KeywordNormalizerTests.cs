@@ -22,4 +22,12 @@ public class KeywordNormalizerTests
         Assert.Equal(string.Empty, KeywordNormalizer.Normalize(null));
         Assert.Equal(string.Empty, KeywordNormalizer.Normalize("   "));
     }
+
+    [Fact]
+    public void Normalize_SurrogateSolto_NaoLancaExcecao()
+    {
+        Assert.Equal("cabo � rede", KeywordNormalizer.Normalize("Cabo \uD83D Rede"));
+        Assert.Equal("fim�", KeywordNormalizer.Normalize("Fim\uDE00"));
+        Assert.Equal("ok \U0001F600", KeywordNormalizer.Normalize("OK \U0001F600"));
+    }
 }
