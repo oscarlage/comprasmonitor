@@ -25,6 +25,9 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
     [BindProperty(SupportsGet = true)] public OpportunitySphere? Esfera { get; set; }
     [BindProperty(SupportsGet = true)] public string? Uf { get; set; }
     [BindProperty(SupportsGet = true)] public string? Cidade { get; set; }
+    /// <summary>Período da data do certame (dias de Brasília, inclusivos).</summary>
+    [BindProperty(SupportsGet = true)] public DateOnly? CertameDe { get; set; }
+    [BindProperty(SupportsGet = true)] public DateOnly? CertameAte { get; set; }
     public LocalFiltroModel Local { get; set; } = new(null, null, [], []);
 
     /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera).</summary>
@@ -47,11 +50,15 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         TotalPendentes = await PendentesQuery().CountAsync(ct);
         if (Decididas)
         {
+            DateTimeOffset? de = CertameDe is { } d0 ? BrasiliaTime.ToUtc(d0.ToDateTime(TimeOnly.MinValue)) : null;
+            DateTimeOffset? ateExclusivo = CertameAte is { } d1 ? BrasiliaTime.ToUtc(d1.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null;
             Historico = await db.OpportunityDecisions.AsNoTracking()
                 .Include(d => d.Opportunity).Include(d => d.DecidedByUser)
                 .Where(d => Esfera == null || d.Opportunity!.Sphere == Esfera)
                 .Where(d => Uf == null || d.Opportunity!.Uf == Uf)
                 .Where(d => Cidade == null || d.Opportunity!.City == Cidade)
+                .Where(d => de == null || (d.Opportunity!.SessionAt ?? d.Opportunity.ProposalEndAt) >= de)
+                .Where(d => ateExclusivo == null || (d.Opportunity!.SessionAt ?? d.Opportunity.ProposalEndAt) < ateExclusivo)
                 .Where(d => Origem == OpportunityOrigin.Todas
                     || (Origem == OpportunityOrigin.Pncp) == (d.Opportunity!.Portal == Domain.Connectors.PortalIds.Pncp))
                 .OrderByDescending(d => d.DecidedAt).Take(Limite).ToListAsync(ct);
@@ -72,6 +79,10 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
 
     private IQueryable<Opportunity> PendentesQuery(bool aplicarLocal = true) =>
         (aplicarLocal ? db.Opportunities.AsNoTracking().ByUf(Uf).ByCity(Cidade) : db.Opportunities.AsNoTracking())
+            // Datas digitadas são dias de Brasília; o banco guarda UTC.
+            .ByCertameDate(
+                CertameDe is { } de ? BrasiliaTime.ToUtc(de.ToDateTime(TimeOnly.MinValue)) : null,
+                CertameAte is { } ate ? BrasiliaTime.ToUtc(ate.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null)
             .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
             .ByPeriod(OpportunityPeriod.Futuros, DateTimeOffset.UtcNow)
             .ByOrigin(Origem)
@@ -83,7 +94,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
     /// <summary>Volta para a lista já posicionada num cartão (âncora #opp-{id}), para não perder
     /// o lugar depois de decidir.</summary>
     private RedirectToPageResult VoltarParaLista(Guid? ancora) =>
-        RedirectToPage(pageName: null, pageHandler: null, routeValues: new { Origem, Esfera, Uf, Cidade }, fragment: ancora is { } id ? $"opp-{id}" : null);
+        RedirectToPage(pageName: null, pageHandler: null, routeValues: new { Origem, Esfera, Uf, Cidade, CertameDe, CertameAte }, fragment: ancora is { } id ? $"opp-{id}" : null);
 
     public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
     {
@@ -157,7 +168,7 @@ public class FortesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor cur
         db.OpportunityDecisions.Remove(decisao);
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";
-        return RedirectToPage(new { Decididas = true, Origem, Esfera, Uf, Cidade });
+        return RedirectToPage(new { Decididas = true, Origem, Esfera, Uf, Cidade, CertameDe, CertameAte });
     }
 
     private async Task DecidirAsync(Guid opportunityId, OpportunityDecisionType tipo, CancellationToken ct)

@@ -26,13 +26,23 @@
 
 <form method="get" class="d-flex gap-3 flex-wrap mb-3">
     <div class="btn-group" role="group" aria-label="Situação">
-        <a asp-page="/Oportunidades/Fortes" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" asp-route-Uf="@Model.Uf" asp-route-Cidade="@Model.Cidade" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
-        <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="true" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" asp-route-Uf="@Model.Uf" asp-route-Cidade="@Model.Cidade" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
+        <a asp-page="/Oportunidades/Fortes" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" asp-route-Uf="@Model.Uf" asp-route-Cidade="@Model.Cidade" asp-route-CertameDe="@Model.CertameDe?.ToString("yyyy-MM-dd")" asp-route-CertameAte="@Model.CertameAte?.ToString("yyyy-MM-dd")" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
+        <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="true" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" asp-route-Uf="@Model.Uf" asp-route-Cidade="@Model.Cidade" asp-route-CertameDe="@Model.CertameDe?.ToString("yyyy-MM-dd")" asp-route-CertameAte="@Model.CertameAte?.ToString("yyyy-MM-dd")" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
     </div>
     @if (Model.Decididas) { <input type="hidden" name="Decididas" value="true" /> }
     <partial name="_OrigemFiltro" model="Model.Origem" />
     <div style="min-width: 12rem"><partial name="_EsferaFiltro" model="Model.Esfera" /></div>
     <div class="d-flex gap-2" style="min-width: 22rem"><partial name="_LocalFiltro" model="Model.Local" /></div>
+    <div class="d-flex gap-2 align-items-center">
+        <label class="cm-meta text-nowrap" for="certameDe">Certame de</label>
+        <input type="date" id="certameDe" name="CertameDe" class="form-control" value="@Model.CertameDe?.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        <label class="cm-meta" for="certameAte">até</label>
+        <input type="date" id="certameAte" name="CertameAte" class="form-control" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        @if (Model.CertameDe is not null || Model.CertameAte is not null)
+        {
+            <a asp-page="/Oportunidades/Fortes" asp-route-Decididas="@(Model.Decididas ? "true" : null)" asp-route-Origem="@Model.Origem" asp-route-Esfera="@Model.Esfera" asp-route-Uf="@Model.Uf" asp-route-Cidade="@Model.Cidade" class="btn btn-ghost btn-sm" title="Limpar datas"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+        }
+    </div>
 </form>
 
 @if (!Model.Decididas)
@@ -56,7 +66,7 @@
         @* Formulário do lote: as caixas dos cartões apontam para ele via atributo form="lote"
            (os cartões já têm forms próprios, e form não pode ser aninhado). *@
         <form method="post" asp-page-handler="Lote" id="lote" class="cm-card d-flex gap-2 flex-wrap align-items-center mb-3 sticky-top" style="top: 4rem; z-index: 5">
-            <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" />
+            <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" /><input type="hidden" name="CertameDe" value="@Model.CertameDe?.ToString("yyyy-MM-dd")" /><input type="hidden" name="CertameAte" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
             <div class="form-check m-0">
                 <input class="form-check-input" type="checkbox" id="selecionarTodas" />
                 <label class="form-check-label" for="selecionarTodas">Selecionar todas (@Model.Pendentes.Count)</label>
@@ -118,13 +128,13 @@
             <div class="d-flex gap-2 flex-wrap align-items-center mt-2">
                 <form method="post" asp-page-handler="Participar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
-                    <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" />
+                    <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" /><input type="hidden" name="CertameDe" value="@Model.CertameDe?.ToString("yyyy-MM-dd")" /><input type="hidden" name="CertameAte" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar</button>
                 </form>
                 <form method="post" asp-page-handler="NaoParticipar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
                     <input type="hidden" name="proximo" value="@proximo" />
-                    <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" />
+                    <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" /><input type="hidden" name="CertameDe" value="@Model.CertameDe?.ToString("yyyy-MM-dd")" /><input type="hidden" name="CertameAte" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
                     <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar</button>
                 </form>
                 @if ((opp.DetailUrl ?? opp.SourceUrl) is { } url)
@@ -171,7 +181,7 @@ else
                     }
                     <form method="post" asp-page-handler="Desfazer" class="m-0">
                         <input type="hidden" name="decisionId" value="@d.Id" />
-                        <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" />
+                        <input type="hidden" name="Origem" value="@Model.Origem" /><input type="hidden" name="Esfera" value="@Model.Esfera" /><input type="hidden" name="Uf" value="@Model.Uf" /><input type="hidden" name="Cidade" value="@Model.Cidade" /><input type="hidden" name="CertameDe" value="@Model.CertameDe?.ToString("yyyy-MM-dd")" /><input type="hidden" name="CertameAte" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
                         <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Desfazer</button>
                     </form>
                 </div>
