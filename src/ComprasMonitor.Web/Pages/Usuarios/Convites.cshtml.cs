@@ -24,8 +24,13 @@ public class ConvitesModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor c
     [TempData] public string? NovoExpiraEm { get; set; }
     [TempData] public string? Mensagem { get; set; }
 
-    public string LinkLogin(string email) =>
-        $"{Request.Scheme}://{Request.Host}{Url.Page("/Account/Login", new { email })}";
+    // Atrás do proxy TLS o Kestrel vê http — fora de localhost o link é sempre https.
+    public string LinkLogin(string email)
+    {
+        var host = Request.Host.Host;
+        var scheme = host is "localhost" || host.StartsWith("127.") ? Request.Scheme : "https";
+        return $"{scheme}://{Request.Host}{Url.Page("/Account/Login", new { email })}";
+    }
 
     public async Task OnGetAsync(CancellationToken ct)
     {
