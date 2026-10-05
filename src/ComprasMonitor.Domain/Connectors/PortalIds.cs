@@ -26,6 +26,8 @@ public static class PortalIds
     public const string Fieac = "fieac";
     public const string SenaiSp = "senaisp";
     public const string SesiSp = "sesisp";
+    /// <summary>Portal Compras Eletrônicas RS (CELIC / Governo do RS) — órgão público estadual.</summary>
+    public const string CelicRs = "celic-rs";
 
     /// <summary>UF de cada federação/entidade estadual — os murais não informam UF por edital,
     /// mas o portal é de um estado só. PNCP e Compras.gov são nacionais (UF vem do edital).</summary>
@@ -33,6 +35,6 @@ public static class PortalIds
     {
         [Fiemg] = "MG", [Fieb] = "BA", [Fiemt] = "MT", [Fiec] = "CE", [Findes] = "ES", [Firjan] = "RJ",
         [Fieg] = "GO", [Fiepi] = "PI", [Fiern] = "RN", [Fiesc] = "SC", [Fiergs] = "RS", [Fiems] = "MS",
-        [Fieam] = "AM", [Fiero] = "RO", [Fieac] = "AC", [SenaiSp] = "SP", [SesiSp] = "SP",
+        [Fieam] = "AM", [Fiero] = "RO", [Fieac] = "AC", [SenaiSp] = "SP", [SesiSp] = "SP", [CelicRs] = "RS",
     };
 }

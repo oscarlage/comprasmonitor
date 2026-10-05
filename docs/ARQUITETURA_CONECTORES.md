@@ -105,6 +105,7 @@ painel `/Conectores`, seletores de palavra-chave e filtro de portal leem dela.
 | `fiepi.licitacoes`, `fieam.licitacoes`, `fiero.licitacoes` | portal de licitações Django | API REST `/api/licitacoes/?status=A` — `PortalLicitacoesConnector` + `PortalLicitacoesSite` |
 | `fiern.transparencia`, `senaisp.transparencia`, `sesisp.transparencia` | portais de transparência SESI/SENAI | API `sistematransparenciaweb.com.br` por entidade/departamento — `TransparenciaWebConnector` + `TransparenciaWebSite` |
 | `fieac.editais` | `transparencia.fieac.org/editais_transparencia/` | HTML PHP legado (sem id por edital: chave = número + modalidade + entidade) |
+| `celic-rs.editais` | `www.compras.rs.gov.br` (Compras Eletrônicas RS / CELIC — órgão público estadual) | JSON interno DataTables (`/editais/pesquisa.json`, 10 por página, janelas de publicação −7d e de disputa +30d; `lotes.json` por edital na descoberta) + HTML do detalhe (PNCP, documentos, contato). Leilão descartado; lote exclusivo ME/EPP marcado no item. Roda a cada 12h |
 
 Portais avaliados e **não** cobertos:
 

@@ -1,3 +1,4 @@
+using ComprasMonitor.Collector.Opportunities.CelicRs;
 using ComprasMonitor.Collector.Opportunities.Fieb;
 using ComprasMonitor.Collector.Opportunities.Fieac;
 using ComprasMonitor.Collector.Opportunities.Fieg;
@@ -46,6 +47,7 @@ public static class OpportunityConnectorRegistry
         new TransparenciaWebConnector(http, TransparenciaWebSite.SenaiSp),
         new TransparenciaWebConnector(http, TransparenciaWebSite.SesiSp),
         new FieacConnector(http),
+        new CelicRsConnector(http),
         // Por último: a varredura nacional é a mais demorada e não deve atrasar os murais.
         new PncpConnector(http),
     ];

@@ -26,7 +26,10 @@ public sealed class OpportunitySyncBackgroundService(
     /// de páginas de uma API lenta e com rate limit — a cada 6h é suficiente para editais.</summary>
     private static readonly Dictionary<string, int> DefaultIntervalByConnector = new()
     {
-        [ConnectorIds.PncpApi] = 360
+        [ConnectorIds.PncpApi] = 360,
+        // CELIC-RS: ~200 requisições por ciclo a 1/s (pesquisa + lotes de cada edital); a spec
+        // pede 2× ao dia.
+        [ConnectorIds.CelicRsEditais] = 720,
     };
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
