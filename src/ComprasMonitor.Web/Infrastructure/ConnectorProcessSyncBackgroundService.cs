@@ -1,4 +1,5 @@
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Integracao.Cowork;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Connectors;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// dados da coleta — ver PncpImportService.CompletarAsync) e atualiza os links dos arquivos.
 /// </summary>
 public sealed class ConnectorProcessSyncBackgroundService(
-    IConfiguration config, IHttpClientFactory httpClientFactory, ILogger<ConnectorProcessSyncBackgroundService> logger)
+    IConfiguration config, IHttpClientFactory httpClientFactory, CoworkOptions cowork, ILogger<ConnectorProcessSyncBackgroundService> logger)
     : BackgroundService
 {
     // 30min: datas podem ser prorrogadas e esclarecimentos respondidos perto do certame; a página
@@ -75,7 +76,10 @@ public sealed class ConnectorProcessSyncBackgroundService(
                     await service.CompletarAsync(processId, ct);
                 var novos = await service.SincronizarArquivosAsync(processId, ct);
                 if (novos > 0)
+                {
                     logger.LogInformation("Processo {ProcessId}: {Novos} arquivo(s) novo(s) no PNCP", processId, novos);
+                    await ReenviarParaAnaliseAsync(db, processId, ct);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -120,6 +124,8 @@ public sealed class ConnectorProcessSyncBackgroundService(
             {
                 await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
                 var resultado = await service.SyncAsync(db, processId, status, ct);
+                if (resultado is { DocumentosNovos: > 0 })
+                    await ReenviarParaAnaliseAsync(db, processId, ct);
                 if (resultado is not null)
                     logger.LogInformation("Processo {ProcessId}: {Itens} item(ns), {Esclarecimentos} esclarecimento(s) novo(s), {Documentos} documento(s) novo(s)",
                         processId, resultado.Itens, resultado.EsclarecimentosNovos, resultado.DocumentosNovos);
@@ -132,5 +138,12 @@ public sealed class ConnectorProcessSyncBackgroundService(
             try { await Task.Delay(AtrasoEntreProcessos, ct); }
             catch (OperationCanceledException) { break; }
         }
+    }
+
+    /// <summary>Documento novo num processo já enviado ao Cowork → reanálise (ver AnaliseService).</summary>
+    private async Task ReenviarParaAnaliseAsync(ComprasMonitor.Persistence.ComprasMonitorDbContext db, Guid processId, CancellationToken ct)
+    {
+        if (cowork.Ativa && await new AnaliseService(db).DocumentosNovosAsync(processId, ct))
+            logger.LogInformation("Cowork: processo {ProcessId} reenfileirado para reanálise (documento novo)", processId);
     }
 }

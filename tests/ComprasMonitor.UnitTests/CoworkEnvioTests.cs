@@ -133,6 +133,35 @@ public class CoworkEnvioTests
     }
 
     [Fact]
+    public async Task DocumentoNovo_DepoisDoEnvio_VaiParaDocs2SoComONovo()
+    {
+        using var f = Banco();
+        var id = f.Db.Processes.Single().Id;
+        var service = new AnaliseService(f.Db);
+        // Antes do primeiro envio: não cria versão (o envio pendente já leva tudo).
+        await service.MarcarParaAnaliseAsync(id, MotivoEnvio.Participar, default);
+        Assert.False(await service.DocumentosNovosAsync(id, default));
+
+        var drive = new FakeDrive();
+        var http = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) }));
+        var envio = new EnvioAnaliseService(f.Db, drive, http, new CoworkOptions(true, "a", "b", "c", "raiz", TimeSpan.Zero), NullLogger.Instance);
+        await envio.EnviarAsync(id, default);
+
+        f.Db.ProcessDocuments.Add(new ProcessDocument { Id = Guid.NewGuid(), ProcessId = id, Nome = "Errata.pdf", Url = "https://pncp.test/3", FirstSeenAt = DateTimeOffset.UtcNow.AddMinutes(1) });
+        f.Db.SaveChanges();
+        Assert.True(await service.DocumentosNovosAsync(id, default));
+        drive.Uploads.Clear();
+        await envio.EnviarAsync(id, default);
+
+        Assert.Equal(["Errata.pdf", "processo.json"], drive.Uploads.Select(u => u.Nome));
+        Assert.All(drive.Uploads, u => Assert.Equal("01_Entrada/925958-PE-52-2026__docs2", u.Pasta));
+        var json = JsonNode.Parse(drive.Uploads[^1].Conteudo)!;
+        Assert.Equal("atualizacao_documentos", json["motivo"]!.GetValue<string>());
+        Assert.Equal(2, json["versao_documentos"]!.GetValue<int>());
+        Assert.Single(json["arquivos"]!.AsArray());
+    }
+
+    [Fact]
     public async Task Envio_FalhaNoDownload_MarcaErro()
     {
         using var f = Banco();

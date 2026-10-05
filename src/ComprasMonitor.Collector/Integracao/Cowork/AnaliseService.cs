@@ -49,4 +49,17 @@ public sealed class AnaliseService(ComprasMonitorDbContext db)
         await db.SaveChangesAsync(ct);
         return true;
     }
+
+    /// <summary>
+    /// Documento novo no portal de um processo já enviado ao Cowork: nova versão de documentos e
+    /// reenvio só dos arquivos novos ("{chave}__docs{n}"). Se ainda há envio na fila, os arquivos
+    /// novos já vão nele — não cria versão. Retorna se reenfileirou.
+    /// </summary>
+    public async Task<bool> DocumentosNovosAsync(Guid processId, CancellationToken ct)
+    {
+        var analise = await db.ProcessAnalyses.AsNoTracking().FirstOrDefaultAsync(a => a.ProcessId == processId, ct);
+        if (analise is null || analise.EnviadoEm is null || analise.Status is AnaliseStatus.NaoEnviado or AnaliseStatus.AguardandoEnvio)
+            return false;
+        return await MarcarParaAnaliseAsync(processId, MotivoEnvio.AtualizacaoDocumentos, ct);
+    }
 }
