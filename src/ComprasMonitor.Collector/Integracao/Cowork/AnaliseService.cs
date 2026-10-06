@@ -62,4 +62,78 @@ public sealed class AnaliseService(ComprasMonitorDbContext db)
             return false;
         return await MarcarParaAnaliseAsync(processId, MotivoEnvio.AtualizacaoDocumentos, ct);
     }
+
+    /// <summary>Arquivos da pasta de análise (ids do Drive), conforme status.json.arquivos.</summary>
+    public sealed record ArquivosAnalise(string? Certame, string? Planilha, string? Relatorio, string? DocumentosFaltantes);
+
+    /// <summary>
+    /// Aplica um status.json do Cowork. Nunca regride: versão de análise menor que a já gravada é
+    /// ignorada (retorna false). Processo sem registro de análise (entrou pela pasta, ou enviado
+    /// antes da integração) ganha um.
+    /// </summary>
+    public async Task<bool> RegistrarStatusAsync(Guid processId, StatusAnalise status, string pastaAnaliseId, ArquivosAnalise arquivos, CancellationToken ct)
+    {
+        var analise = await db.ProcessAnalyses.FirstOrDefaultAsync(a => a.ProcessId == processId, ct);
+        if (analise is null)
+        {
+            analise = new ProcessAnalysis { ProcessId = processId };
+            db.ProcessAnalyses.Add(analise);
+        }
+        else if (analise.VersaoAnalise is { } atual && status.VersaoAnalise < atual)
+        {
+            return false;
+        }
+
+        analise.Status = status.Status;
+        analise.StatusMensagem = status.Mensagem;
+        analise.VersaoAnalise = status.VersaoAnalise;
+        analise.ChaveCertame ??= status.Chave;
+        analise.DriveAnaliseFolderId = pastaAnaliseId;
+        analise.DriveCertameFileId = arquivos.Certame;
+        analise.DrivePlanilhaFileId = arquivos.Planilha;
+        analise.DriveRelatorioFileId = arquivos.Relatorio;
+        analise.DriveDocumentosFaltantesFileId = arquivos.DocumentosFaltantes;
+        analise.AnaliseErro = status.Status == AnaliseStatus.Erro ? status.Mensagem : null;
+        analise.AtualizadoEm = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Valida e guarda o certame.json bruto. JSON inválido → status Erro com a mensagem
+    /// (nunca exceção para o job). Retorna se importou.</summary>
+    public async Task<bool> ImportarCertameAsync(Guid processId, string json, CancellationToken ct)
+    {
+        var analise = await db.ProcessAnalyses.FirstAsync(a => a.ProcessId == processId, ct);
+        try
+        {
+            var certame = CertameAnalise.Parse(json);
+            if (analise.VersaoAnalise is { } atual && certame.VersaoAnalise < atual)
+                return false;
+            analise.AnaliseJson = json;
+            analise.AnaliseAtualizadaEm = certame.GeradoEm ?? DateTimeOffset.UtcNow;
+            analise.AnaliseErro = null;
+        }
+        catch (CoworkJsonException ex)
+        {
+            analise.Status = AnaliseStatus.Erro;
+            analise.AnaliseErro = ex.Message;
+        }
+        analise.AtualizadoEm = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return analise.Status != AnaliseStatus.Erro;
+    }
+
+    public async Task RegistrarErroAsync(Guid processId, string erro, CancellationToken ct)
+    {
+        var analise = await db.ProcessAnalyses.FirstOrDefaultAsync(a => a.ProcessId == processId, ct);
+        if (analise is null)
+        {
+            analise = new ProcessAnalysis { ProcessId = processId };
+            db.ProcessAnalyses.Add(analise);
+        }
+        analise.Status = AnaliseStatus.Erro;
+        analise.AnaliseErro = erro;
+        analise.AtualizadoEm = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
 }

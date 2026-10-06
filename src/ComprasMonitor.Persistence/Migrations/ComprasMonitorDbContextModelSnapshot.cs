@@ -1444,7 +1444,19 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("DriveAnaliseFolderId")
                         .HasColumnType("text");
 
+                    b.Property<string>("DriveCertameFileId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DriveDocumentosFaltantesFileId")
+                        .HasColumnType("text");
+
                     b.Property<string>("DriveEntradaFolderId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DrivePlanilhaFileId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DriveRelatorioFileId")
                         .HasColumnType("text");
 
                     b.Property<DateTimeOffset?>("EnviadoEm")

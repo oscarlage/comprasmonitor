@@ -34,6 +34,11 @@ public sealed class ProcessAnalysis
 
     public string? DriveEntradaFolderId { get; set; }
     public string? DriveAnaliseFolderId { get; set; }
+    // Arquivos da análise em 03_Analises (ids do Drive; link = drive.google.com/file/d/{id}/view).
+    public string? DriveCertameFileId { get; set; }
+    public string? DrivePlanilhaFileId { get; set; }
+    public string? DriveRelatorioFileId { get; set; }
+    public string? DriveDocumentosFaltantesFileId { get; set; }
     public int VersaoDocumentos { get; set; } = 1;
     public int? VersaoAnalise { get; set; }
 

@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "chave": "925958-PE-52-2026",
+  "versao_analise": 1,
+  "gerado_em": "2026-10-05T17:30:00-03:00",
+  "empresa": "seger",
+  "orgao": {
+    "nome": "Secretaria de Estado da Saúde do Tocantins (Hemorrede/TO)",
+    "uasg": "925958",
+    "uf": "TO",
+    "municipio": "Palmas"
+  },
+  "certame": {
+    "modalidade": "PE",
+    "numero": "52",
+    "ano": 2026,
+    "processo": "2024/30550/002525",
+    "portal": "compras.gov.br",
+    "criterio": "menor_preco",
+    "adjudicacao": "item",
+    "modo_disputa": "aberto",
+    "srp": true,
+    "sessao": "2026-10-22T08:30:00-03:00",
+    "limite_esclarecimento": "2026-10-19",
+    "limite_impugnacao": "2026-10-19",
+    "canal_esclarecimento": "scl_editais@saude.to.gov.br"
+  },
+  "itens": [
+    {
+      "numero": "4",
+      "lote": null,
+      "descricao": "Equipamento de Conectividade de Rede — switch L3 24x1000Base-T PoE+ (370 W) + 4x SFP+ 10GbE",
+      "unidade": "un",
+      "quantidade": 36,
+      "opcoes": [
+        {
+          "fabricante": "TP-Link",
+          "modelo": "S6500-24GP4XF",
+          "status": "sem_comprovacao",
+          "contagem": { "atende": 40, "atende_com_ressalva": 10, "sem_comprovacao": 16 },
+          "pendencias": [
+            "1.19 sem comprovação", "1.23 sem comprovação", "1.33 sem comprovação", "1.34 sem comprovação",
+            "1.35 sem comprovação", "1.36 sem comprovação", "1.37 sem comprovação", "1.39 sem comprovação",
+            "1.41 sem comprovação", "1.43 sem comprovação", "1.53 sem comprovação", "1.54 sem comprovação",
+            "1.58 sem comprovação", "1.59 sem comprovação", "2.1 sem comprovação", "2.2 sem comprovação"
+          ],
+          "composicao": []
+        },
+        {
+          "fabricante": "Ruckus",
+          "modelo": "ICX8200-24P",
+          "status": "sem_comprovacao",
+          "contagem": { "atende": 42, "atende_com_ressalva": 9, "sem_comprovacao": 15 },
+          "pendencias": [
+            "1.23 sem comprovação", "1.25 sem comprovação", "1.33 sem comprovação", "1.36 sem comprovação",
+            "1.37 sem comprovação", "1.38 sem comprovação", "1.39 sem comprovação", "1.41 sem comprovação",
+            "1.43 sem comprovação", "1.44 sem comprovação", "1.50 sem comprovação", "1.54 sem comprovação",
+            "1.58 sem comprovação", "1.59 sem comprovação", "2.2 sem comprovação"
+          ],
+          "composicao": []
+        },
+        {
+          "fabricante": "Extreme",
+          "modelo": "5320-24P-8XE",
+          "status": "sem_comprovacao",
+          "contagem": { "atende": 44, "atende_com_ressalva": 10, "sem_comprovacao": 12 },
+          "pendencias": [
+            "1.23 sem comprovação", "1.25 sem comprovação", "1.33 sem comprovação", "1.36 sem comprovação",
+            "1.39 sem comprovação", "1.44 sem comprovação", "1.50 sem comprovação", "1.56 sem comprovação",
+            "1.59 sem comprovação", "1.61 sem comprovação", "2.1 sem comprovação", "2.2 sem comprovação"
+          ],
+          "composicao": []
+        }
+      ],
+      "oferta": { "fabricante": null, "modelo": null, "composicao": [], "decidida": false },
+      "status": "sem_comprovacao",
+      "requisitos": [
+        {
+          "id": "item-4-1.1",
+          "requisito": "Equipamento do tipo comutador de rede ethernet com capacidade de operação em camada 3 (três) do modelo OSI;",
+          "edital": { "pagina": 32, "clausula": "1.1" },
+          "avaliacoes": [
+            { "fabricante": "TP-Link", "modelo": "S6500-24GP4XF", "valor_datasheet": "L3 Managed Switch", "veredito": "atende", "evidencia": { "arquivo": "TPLINK/S6500-24GP4XF.pdf", "pagina": "1" }, "observacao": "" },
+            { "fabricante": "Ruckus", "modelo": "ICX8200-24P", "valor_datasheet": "Base L3 IPv4/IPv6 (estático, RIP)", "veredito": "atende", "evidencia": { "arquivo": "RUCKUS/LAN/ICX 8200.pdf", "pagina": "5" }, "observacao": "" },
+            { "fabricante": "Extreme", "modelo": "5320-24P-8XE", "valor_datasheet": "Roteamento IPv4/IPv6, 509 interfaces", "veredito": "atende", "evidencia": { "arquivo": "EXTREME/5320 DS 5320=1=en-US=Extreme Datasheet.pdf", "pagina": "5" }, "observacao": "" }
+          ]
+        },
+        {
+          "id": "item-4-1.23",
+          "requisito": "Deverá possuir mecanismo para identificar interfaces em constantes mudanças de status de operação (flapping) que podem ocasionar instabilidade na rede. O switch deverá desativar a interface automaticamente caso o número de variações de status esteja acima do limite configurado para o período estabelecido em segundos;",
+          "edital": { "pagina": 33, "clausula": "1.23" },
+          "avaliacoes": [
+            { "fabricante": "TP-Link", "modelo": "S6500-24GP4XF", "valor_datasheet": "—", "veredito": "sem_comprovacao", "evidencia": { "arquivo": null, "pagina": null }, "observacao": "Detecção de flapping não consta" },
+            { "fabricante": "Ruckus", "modelo": "ICX8200-24P", "valor_datasheet": "—", "veredito": "sem_comprovacao", "evidencia": { "arquivo": null, "pagina": null }, "observacao": "Flapping não consta" },
+            { "fabricante": "Extreme", "modelo": "5320-24P-8XE", "valor_datasheet": "—", "veredito": "sem_comprovacao", "evidencia": { "arquivo": null, "pagina": null }, "observacao": "Flapping não consta" }
+          ]
+        }
+      ]
+    }
+  ],
+  "servicos": [],
+  "declaracoes": [
+    "Garantia de 36 meses do fabricante 24x7 com reposição em 3 dias úteis (verificada junto ao fabricante)",
+    "Catálogo/datasheet do fabricante junto com a proposta (TR 3.1.5)",
+    "Declaração unificada (Modelo 2)"
+  ],
+  "pendencias_habilitacao": [
+    "Ficha da Seger sem certidões cadastradas — conferir validade até 22/10/2026"
+  ],
+  "riscos": [
+    "Numeração divergente: Anexo I lista o switch como item 4 e o nobreak como item 1; o TR chama o switch de 'Item 08' e o nobreak de 'Item 04' — confirmar com a pregoeira",
+    "Equipamento não pode estar em end-of-life/end-of-sale na data da análise (TR 3.1.3)",
+    "Amostra pode ser exigida em 72 h (TR 4.1)",
+    "Teste de 72 h e vistoria da ATI/TO antes do aceite definitivo",
+    "Subcontratação vedada"
+  ],
+  "oportunidades_portfolio": [
+    {
+      "item": "1",
+      "descricao": "Nobreak Tipo II 3200 VA senoidal, 8 tomadas, 115 V saída",
+      "quantidade": 13
+    }
+  ]
+}

@@ -67,6 +67,7 @@ builder.Services.AddSingleton<ComprasMonitor.Collector.Integracao.Cowork.DriveAu
 builder.Services.AddSingleton<ComprasMonitor.Collector.Integracao.Cowork.IDriveClient, ComprasMonitor.Collector.Integracao.Cowork.GoogleDriveClient>();
 builder.Services.AddScoped<ComprasMonitor.Collector.Integracao.Cowork.AnaliseService>();
 builder.Services.AddHostedService<EnviarParaAnaliseBackgroundService>();
+builder.Services.AddHostedService<SincronizarAnalisesBackgroundService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
