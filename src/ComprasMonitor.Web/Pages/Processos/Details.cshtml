@@ -173,6 +173,11 @@
     }
 </div>
 
+@if (Model.CoworkAtivo || Model.Analise is not null)
+{
+    <partial name="_AnaliseCowork" model="Model" />
+}
+
 @if (Model.FonteConector is { } fonte)
 {
     var portalLabel = ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.Portals

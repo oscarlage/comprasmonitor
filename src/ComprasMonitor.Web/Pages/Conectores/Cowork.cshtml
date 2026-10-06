@@ -1,0 +1,65 @@
+@page
+@model ComprasMonitor.Web.Pages.Conectores.CoworkModel
+@{
+    ViewData["Title"] = "Integração Cowork";
+    string Simnao(bool v) => v ? "Sim" : "Não";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Integração Cowork</h1>
+        <p class="page-subtitle">Envio dos processos para análise técnica via Google Drive e leitura do resultado.</p>
+    </div>
+</div>
+
+@if (Model.Opcoes.Ativa && Model.Drive.Erro is { } erroDrive)
+{
+    <div class="alert alert-danger"><strong>Reautorizar Google Drive:</strong> @erroDrive</div>
+}
+
+<div class="cm-card mb-4">
+    <dl class="cm-field-grid">
+        <div><div class="cm-field-label">Integração ativa (INTEGRACAO_COWORK_ATIVA)</div><div class="cm-field-value">@Simnao(Model.Opcoes.Ativa)</div></div>
+        <div><div class="cm-field-label">Credenciais e pasta configuradas</div><div class="cm-field-value">@Simnao(Model.Opcoes.Configurada)</div></div>
+        <div><div class="cm-field-label">Ficha da empresa no Cowork</div><div class="cm-field-value">@(Model.EmpresaSlug ?? "Não definida — a empresa não envia processos")</div></div>
+        <div><div class="cm-field-label">Token do Google</div><div class="cm-field-value">@(Model.Drive.Erro is not null ? "Recusado" : Model.Drive.UltimoSucesso is { } ok ? $"OK (último uso {ComprasMonitor.Web.Pages.Conectores.CoworkModel.Hora(ok)})" : "Ainda não usado desde o início do app")</div></div>
+        <div><div class="cm-field-label">Última sincronização das análises</div><div class="cm-field-value">@ComprasMonitor.Web.Pages.Conectores.CoworkModel.Hora(Model.UltimaSincronizacao) · a cada @Model.Opcoes.SyncInterval.TotalMinutes min</div></div>
+        @if (Model.ErroSincronizacao is { } erroSync)
+        {
+            <div><div class="cm-field-label">Erro da última sincronização</div><div class="cm-field-value text-danger">@erroSync</div></div>
+        }
+    </dl>
+</div>
+
+@foreach (var (titulo, linhas) in new[] { ("Erros recentes", Model.Erros), ("Últimos envios e análises", Model.Recentes) })
+{
+    if (linhas.Count == 0 && titulo == "Erros recentes") continue;
+    <div class="cm-card mb-4">
+        <div class="cm-card-header"><h2 class="cm-card-title">@titulo</h2></div>
+        @if (linhas.Count == 0)
+        {
+            <p class="cm-meta mb-0">Nenhum processo enviado ainda.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Processo</th><th>Chave</th><th>Status</th><th>Enviado</th><th>Atualizado</th><th>Detalhe</th></tr></thead>
+                    <tbody>
+                        @foreach (var (a, nome) in linhas)
+                        {
+                            <tr>
+                                <td><a asp-page="/Processos/Details" asp-route-id="@a.ProcessId" asp-fragment="analise">@nome</a></td>
+                                <td class="cm-meta">@a.ChaveCertame</td>
+                                <td><partial name="_AnaliseBadge" model="a.Status" /></td>
+                                <td class="cm-meta">@ComprasMonitor.Web.Pages.Conectores.CoworkModel.Hora(a.EnviadoEm)</td>
+                                <td class="cm-meta">@ComprasMonitor.Web.Pages.Conectores.CoworkModel.Hora(a.AtualizadoEm)</td>
+                                <td class="cm-meta">@(a.AnaliseErro ?? a.StatusMensagem)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}

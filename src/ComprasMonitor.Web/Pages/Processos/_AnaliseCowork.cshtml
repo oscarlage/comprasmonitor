@@ -1,0 +1,183 @@
+@* Bloco "Análise técnica (Cowork)" do detalhe do processo: estado do envio/análise e o
+   resultado do certame.json (prazos, opções por fabricante, listas) — ver docs/integracao/cowork.md. *@
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Collector.Integracao.Cowork
+@model ComprasMonitor.Web.Pages.Processos.DetailsModel
+@{
+    var analise = Model.Analise;
+    var certame = Model.Certame;
+    var status = analise?.Status ?? AnaliseStatus.NaoEnviado;
+    string Arquivo(string id) => $"https://drive.google.com/file/d/{id}/view";
+    string Pasta(string id) => $"https://drive.google.com/drive/folders/{id}";
+    string Data(DateTimeOffset d, bool comHora) => ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(d, comHora ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy");
+    var agora = DateTimeOffset.UtcNow;
+    string? Veredito(string? s) => s switch
+    {
+        "atende" => "Atende", "nao_atende" => "Não atende", "sem_comprovacao" => "Sem comprovação",
+        "atende_com_ressalva" => "Atende com ressalva", null => null, _ => s
+    };
+    string VereditoClasse(string? s) => s switch
+    {
+        "atende" => "status-success", "atende_com_ressalva" => "status-julgamento", "nao_atende" => "status-danger", _ => "status-encerrado"
+    };
+}
+<section id="analise" class="cm-card mb-4">
+    <div class="cm-card-header">
+        <div>
+            <h2 class="cm-card-title">Análise técnica (Cowork) <partial name="_AnaliseBadge" model="status" /></h2>
+            <p class="cm-card-subtitle">
+                @if (analise?.VersaoAnalise is { } v && certame is not null)
+                {
+                    <span>Análise de @(certame.GeradoEm is { } g ? Data(g, true) : "data não informada")@(v > 1 ? $" · v{v}" : "")</span>
+                }
+                else if (analise?.EnviadoEm is { } enviado)
+                {
+                    <span>Enviado ao Drive em @Data(enviado, true)@(analise.ChaveCertame is { } ch ? $" · {ch}" : "")</span>
+                }
+                else
+                {
+                    <span>Os arquivos do processo vão para o Google Drive e o Cowork devolve a análise.</span>
+                }
+            </p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            @if ((analise?.DriveAnaliseFolderId ?? analise?.DriveEntradaFolderId) is { } pasta)
+            {
+                <a href="@Pasta(pasta)" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-folder2-open" aria-hidden="true"></i> Abrir pasta no Drive</a>
+            }
+            @if (Model.CoworkAtivo && status != AnaliseStatus.AguardandoEnvio)
+            {
+                <form method="post" asp-page-handler="ReenviarAnalise" asp-route-id="@Model.Processo.Id" class="m-0">
+                    <button type="submit" class="btn btn-outline-primary btn-sm"
+                            onclick="return confirm('Enviar os arquivos do processo para análise no Cowork de novo?')">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> @(status == AnaliseStatus.NaoEnviado ? "Enviar para análise" : "Reenviar para análise")
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (Model.DriveErro is { } erroDrive)
+    {
+        <div class="alert alert-danger py-2"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i> <strong>Reautorizar Google Drive:</strong> @erroDrive</div>
+    }
+    @if (analise?.AnaliseErro is { } erro)
+    {
+        <div class="alert alert-danger py-2 mb-3">@erro</div>
+    }
+    @if (analise is { VersaoDocumentos: > 1 })
+    {
+        <p class="cm-meta mb-2"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>
+            @(analise.Status == AnaliseStatus.AguardandoEnvio && analise.MotivoEnvio == MotivoEnvio.AtualizacaoDocumentos
+                ? "Documento novo no portal — será enviado para reanálise."
+                : $"Documento novo enviado para reanálise (documentos v{analise.VersaoDocumentos}).")</p>
+    }
+    @if (analise?.StatusMensagem is { } mensagem)
+    {
+        <p class="mb-3">@mensagem</p>
+    }
+
+    @if (certame is not null)
+    {
+        var prazos = new (string Rotulo, DateTimeOffset? Quando, bool ComHora)[]
+        {
+            ("Limite para esclarecimento", certame.LimiteEsclarecimento, false),
+            ("Limite para impugnação", certame.LimiteImpugnacao, false),
+            ("Sessão", certame.Sessao, true),
+        };
+        <dl class="cm-field-grid mb-3">
+            @foreach (var (rotulo, quando, comHora) in prazos.Where(p => p.Quando is not null))
+            {
+                var dias = (quando!.Value - agora).TotalDays;
+                var urgente = dias < 7;
+                <div>
+                    <div class="cm-field-label">@rotulo</div>
+                    <div class="cm-field-value">
+                        @Data(quando.Value, comHora)
+                        @if (dias < 0) { <span class="cm-status status-encerrado ms-1">vencido</span> }
+                        else if (urgente) { <span class="cm-status status-danger ms-1">em @Math.Ceiling(dias) dia(s)</span> }
+                    </div>
+                </div>
+            }
+        </dl>
+
+        @foreach (var item in certame.Itens)
+        {
+            <div class="mb-3">
+                <div class="d-flex gap-2 align-items-baseline flex-wrap">
+                    <strong>Item @(item.Numero ?? "?")</strong>
+                    <span>@item.Descricao</span>
+                    @if (item.Quantidade is { } q) { <span class="cm-meta">· @q.ToString("0.##") @(item.Unidade ?? "un")</span> }
+                    @if (Veredito(item.Status) is { } st) { <span class="cm-status @VereditoClasse(item.Status)">@st</span> }
+                </div>
+                @if (item.Opcoes.Count > 0)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mt-2 mb-1">
+                            <thead><tr><th>Fabricante</th><th>Modelo</th><th class="text-end">Atende</th><th class="text-end">Com ressalva</th><th class="text-end">Sem comprovação</th><th>Status</th></tr></thead>
+                            <tbody>
+                                @foreach (var opcao in item.Opcoes)
+                                {
+                                    <tr>
+                                        <td>@opcao.Fabricante</td>
+                                        <td>@opcao.Modelo</td>
+                                        <td class="text-end">@opcao.Contagem.Atende</td>
+                                        <td class="text-end">@opcao.Contagem.AtendeComRessalva</td>
+                                        <td class="text-end" title="@string.Join(" · ", opcao.Pendencias)">@opcao.Contagem.SemComprovacao</td>
+                                        <td><span class="cm-status @VereditoClasse(opcao.Status)">@Veredito(opcao.Status)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <div class="cm-meta">
+                    Oferta:
+                    @if (item.Oferta is { Decidida: true } oferta)
+                    {
+                        <strong>@oferta.Fabricante @oferta.Modelo</strong>
+                    }
+                    else
+                    {
+                        <span>a definir</span>
+                    }
+                </div>
+            </div>
+        }
+
+        var listas = new (string Titulo, IEnumerable<string> Itens)[]
+        {
+            ("Riscos", certame.Riscos),
+            ("Pendências de habilitação", certame.PendenciasHabilitacao),
+            ("Declarações", certame.Declaracoes),
+            ("Documentos a buscar", certame.DocumentosFaltantes.Select(d =>
+                string.Join(" · ", new[] { d.Fabricante, d.Tipo ?? d.Descricao, d.Clausulas.Count > 0 ? "cláusulas " + string.Join(", ", d.Clausulas) : null,
+                    d.OndeSalvar is { } onde ? $"salvar em {onde}" : null, d.Status }.Where(x => !string.IsNullOrWhiteSpace(x))))),
+            ("Oportunidades extras do portfólio", certame.OportunidadesPortfolio.Select(o =>
+                $"Item {o.Item}: {o.Descricao}{(o.Quantidade is { } q ? $" ({q:0.##})" : "")}")),
+        };
+        @foreach (var (titulo, itens) in listas)
+        {
+            var lista = itens.ToList();
+            if (lista.Count == 0) continue;
+            <details class="mb-2">
+                <summary><strong>@titulo</strong> <span class="badge bg-secondary">@lista.Count</span></summary>
+                <ul class="mt-2 mb-1">@foreach (var texto in lista) { <li>@texto</li> }</ul>
+            </details>
+        }
+    }
+    else if (analise?.AnaliseJson is not null && Model.CertameErro is { } erroLeitura)
+    {
+        <p class="cm-meta">Não foi possível ler a análise gravada: @erroLeitura</p>
+    }
+
+    @if (analise is not null && (analise.DriveRelatorioFileId ?? analise.DrivePlanilhaFileId ?? analise.DriveCertameFileId ?? analise.DriveDocumentosFaltantesFileId) is not null)
+    {
+        <div class="d-flex gap-2 flex-wrap mt-2">
+            @if (analise.DriveRelatorioFileId is { } r) { <a href="@Arquivo(r)" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-file-earmark-word" aria-hidden="true"></i> Relatório (.docx)</a> }
+            @if (analise.DrivePlanilhaFileId is { } p) { <a href="@Arquivo(p)" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Planilha Ponto a Ponto (.xlsx)</a> }
+            @if (analise.DriveDocumentosFaltantesFileId is { } d) { <a href="@Arquivo(d)" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Documentos faltantes</a> }
+            @if (analise.DriveCertameFileId is { } c) { <a href="@Arquivo(c)" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-filetype-json" aria-hidden="true"></i> JSON</a> }
+        </div>
+    }
+</section>

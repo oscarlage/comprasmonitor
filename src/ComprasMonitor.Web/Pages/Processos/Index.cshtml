@@ -64,6 +64,7 @@ else
                         <th title="Abertura da sessão; sem ela, fim do prazo de propostas">Certame</th>
                         <th>Origem</th>
                         <th>Status</th>
+                        @if (Model.Analises.Count > 0) { <th>Análise</th> }
                         <th>Atualização</th>
                         <th class="text-end">Ações</th>
                     </tr>
@@ -106,6 +107,10 @@ else
                             </td>
                             <td>@processo.Origin</td>
                             <td><partial name="_StatusBadge" model="@processo.MonitoringStatus" /></td>
+                            @if (Model.Analises.Count > 0)
+                            {
+                                <td>@if (Model.Analises.TryGetValue(processo.Id, out var analise)) { <partial name="_AnaliseBadge" model="analise" /> } else { <span class="cm-meta">—</span> }</td>
+                            }
                             <td class="cm-meta">@(processo.LastSyncAt is { } ls ? IndexModel.HoraBrasilia(ls.UtcDateTime) : "Nunca sincronizado")</td>
                             <td class="text-end">
                                 <div class="dropdown">

@@ -1,0 +1,18 @@
+@* Status da análise técnica no Cowork (ProcessAnalysis.Status). *@
+@using ComprasMonitor.Domain.Entities
+@model AnaliseStatus
+@{
+    var (cssClass, label, estilo) = Model switch
+    {
+        AnaliseStatus.NaoEnviado => ("status-encerrado", "Não enviado", "opacity: .7"),
+        AnaliseStatus.AguardandoEnvio => ("status-encerrado", "Aguardando envio", ""),
+        AnaliseStatus.AguardandoAnalise => ("status-encerrado", "Aguardando análise", ""),
+        AnaliseStatus.EmAnalise => ("status-interesse", "Em análise", ""),
+        AnaliseStatus.Analisado => ("status-success", "Analisado", ""),
+        AnaliseStatus.PendenteDocumentos => ("status-julgamento", "Pendente de documentos", ""),
+        AnaliseStatus.ForaEscopo => ("status-encerrado", "Fora de escopo", "opacity: .7"),
+        AnaliseStatus.Erro => ("status-danger", "Erro", ""),
+        _ => ("status-encerrado", Model.ToString(), ""),
+    };
+}
+<span class="cm-status @cssClass" style="@estilo">@label</span>

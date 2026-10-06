@@ -1,4 +1,5 @@
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Integracao.Cowork;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -9,8 +10,16 @@ namespace ComprasMonitor.Web.Pages.Processos;
 
 public class DetailsModel(
     ComprasMonitorDbContext db, ComprasGovSyncService syncService, ComprasApiSyncService apiSync,
-    ConnectorProcessSyncService conectorSync, ILogger<DetailsModel> logger) : PageModel
+    ConnectorProcessSyncService conectorSync, AnaliseService analiseService, CoworkOptions cowork, DriveAuthState driveAuth,
+    ILogger<DetailsModel> logger) : PageModel
 {
+    /// <summary>Análise técnica no Cowork (null = nunca enviado) e o certame.json lido dela.</summary>
+    public ProcessAnalysis? Analise { get; set; }
+    public CertameAnalise? Certame { get; set; }
+    public string? CertameErro { get; set; }
+    public bool CoworkAtivo => cowork.Ativa;
+    public string? DriveErro => cowork.Ativa ? driveAuth.Erro : null;
+
     public Process Processo { get; set; } = null!;
     public IList<SyncRun> SyncRuns { get; set; } = [];
     public IList<ProcessAssignment> Responsaveis { get; set; } = [];
@@ -70,6 +79,12 @@ public class DetailsModel(
             return NotFound();
 
         Processo = processo;
+        Analise = await db.ProcessAnalyses.AsNoTracking().FirstOrDefaultAsync(a => a.ProcessId == id);
+        if (Analise?.AnaliseJson is { } json)
+        {
+            try { Certame = CertameAnalise.Parse(json); }
+            catch (CoworkJsonException ex) { CertameErro = ex.Message; }
+        }
         ItensOrdenados = ComprasMonitor.Web.Infrastructure.OrdemItens.Ordenar(processo.Items).ToList();
         if (ItemId.HasValue && !processo.Items.Any(i => i.Id == ItemId)) return NotFound();
         ItemExpandido = ItemId;
@@ -271,6 +286,19 @@ public class DetailsModel(
             TempData["OficialErro"] = true;
         }
         return RedirectToPage(null, null, new { id }, "portal");
+    }
+
+    /// <summary>Envia (ou reenvia) o processo para a análise no Cowork — em segundo plano.</summary>
+    public async Task<IActionResult> OnPostReenviarAnaliseAsync(Guid id)
+    {
+        if (!await db.Processes.AnyAsync(p => p.Id == id))
+            return NotFound();
+        var enfileirado = cowork.Ativa && await analiseService.MarcarParaAnaliseAsync(id, MotivoEnvio.ReenvioManual, HttpContext.RequestAborted);
+        TempData["OficialStatus"] = enfileirado
+            ? "Processo na fila de envio para análise. A pasta aparece no Drive em até 2 minutos."
+            : "Não foi possível enviar: a integração com o Cowork está desligada ou a empresa não tem ficha no Cowork.";
+        TempData["OficialErro"] = !enfileirado;
+        return RedirectToPage(null, null, new { id }, "analise");
     }
 
     public sealed class AtribuirInput
