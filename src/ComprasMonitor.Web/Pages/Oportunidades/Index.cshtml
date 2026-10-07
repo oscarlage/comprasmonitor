@@ -181,6 +181,10 @@
                 }
             </div>
         </div>
+        @if (opp.BuyerEntity is not null)
+        {
+            <div class="small text-muted mt-1">@opp.BuyerEntity@(opp.BuyerUnit is not null ? $" · {opp.BuyerUnit}" : "")</div>
+        }
         <p class="mt-2 mb-1">@opp.Object</p>
         @if (opp.KeywordHits.Count > 0)
         {
