@@ -24,6 +24,8 @@
     <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Pncp">Busca no PNCP</a></li>
 </ul>
 
+<partial name="_AbrangenciaAviso" />
+
 <form method="get" class="d-flex gap-3 flex-wrap mb-3">
     <div class="btn-group" role="group" aria-label="Situação">
         <a href="@Model.Link(decididas: false)" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>

@@ -65,6 +65,21 @@ public sealed class CollectionScopeFilter
         return _ufs.Contains(uf) || (ChaveCidade($"{cidade}/{uf}") is { } chave && _cidades.Contains(chave));
     }
 
+    /// <summary>Descrição curta da abrangência ("Regiões: Sul · UFs: SP · Esferas: Municipal");
+    /// nula quando não restringe nada.</summary>
+    public static string? Resumo(CollectionScope? scope)
+    {
+        if (scope is null || !new CollectionScopeFilter(scope).Restringe)
+            return null;
+        var partes = new List<string>();
+        if (scope.Regioes.Length > 0) partes.Add($"Regiões: {string.Join(", ", scope.Regioes)}");
+        if (scope.Ufs.Length > 0) partes.Add($"UFs: {string.Join(", ", scope.Ufs)}");
+        if (scope.Cidades.Length > 0) partes.Add($"Cidades: {string.Join(", ", scope.Cidades)}");
+        if (scope.Esferas.Length > 0)
+            partes.Add($"Esferas: {string.Join(", ", scope.Esferas.Select(e => Enum.TryParse<OpportunitySphere>(e, out var v) ? OpportunityFilters.SphereLabel(v) : e))}");
+        return string.Join(" · ", partes);
+    }
+
     /// <summary>"São Paulo/sp" → "sao paulo/SP"; nulo quando não está no formato Nome/UF.</summary>
     public static string? ChaveCidade(string? cidadeUf)
     {

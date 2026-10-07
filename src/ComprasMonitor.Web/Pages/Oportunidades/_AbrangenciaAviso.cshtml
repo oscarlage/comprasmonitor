@@ -1,0 +1,18 @@
+@* Aviso de que a coleta está restrita pela abrangência (Conectores > Abrangência). *@
+@using Microsoft.EntityFrameworkCore
+@inject ComprasMonitor.Persistence.ComprasMonitorDbContext Db
+@{
+    var resumo = ComprasMonitor.Collector.Opportunities.CollectionScopeFilter.Resumo(
+        await Db.CollectionScopes.AsNoTracking().FirstOrDefaultAsync());
+}
+@if (resumo is not null)
+{
+    <div class="alert alert-warning d-flex align-items-start gap-2 py-2" role="status">
+        <i class="bi bi-funnel-fill mt-1" aria-hidden="true"></i>
+        <div>
+            <strong>Abrangência aplicada na coleta:</strong> @resumo.
+            <span class="d-block small">Oportunidades fora dela não são coletadas.
+                <a asp-page="/Conectores/Abrangencia">Ver ou alterar</a></span>
+        </div>
+    </div>
+}

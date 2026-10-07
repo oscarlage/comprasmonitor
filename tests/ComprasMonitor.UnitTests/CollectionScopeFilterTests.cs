@@ -70,4 +70,13 @@ public class CollectionScopeFilterTests
     [InlineData("Curitiba/Paraná", null)]
     public void ChaveCidade(string entrada, string? esperado) =>
         Assert.Equal(esperado, CollectionScopeFilter.ChaveCidade(entrada));
+
+    [Fact]
+    public void Resumo_NuloSemRestricao_EListaAsDimensoes()
+    {
+        Assert.Null(CollectionScopeFilter.Resumo(null));
+        Assert.Null(CollectionScopeFilter.Resumo(new CollectionScope { IncluirSemLocal = false }));
+        Assert.Equal("Regiões: Sul · Cidades: Campinas/SP · Esferas: Municipal",
+            CollectionScopeFilter.Resumo(new CollectionScope { Regioes = ["Sul"], Cidades = ["Campinas/SP"], Esferas = ["Municipal"] }));
+    }
 }
