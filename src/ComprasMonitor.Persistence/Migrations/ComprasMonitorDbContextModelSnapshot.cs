@@ -353,6 +353,42 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("ApiRequests");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.CollectionScope", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Cidades")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<string[]>("Esferas")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("IncluirSemEsfera")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncluirSemLocal")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<string[]>("Regioes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<string[]>("Ufs")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CollectionScopes");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Company", b =>
                 {
                     b.Property<Guid>("Id")
@@ -556,6 +592,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("RecordsNew")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordsOutOfScope")
                         .HasColumnType("integer");
 
                     b.Property<int>("RecordsScanned")

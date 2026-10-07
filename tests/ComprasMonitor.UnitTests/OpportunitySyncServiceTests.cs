@@ -226,4 +226,24 @@ public class OpportunitySyncServiceTests
 
         Assert.Equal(ConnectorRunStatus.Degraded, log.Status);
     }
+
+    [Fact]
+    public async Task ForaDaAbrangencia_NaoGrava_EContaNoLog()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        await SeedAccessPointKeywordAsync(factory.Db);
+        factory.Db.CollectionScopes.Add(new CollectionScope { Id = Guid.NewGuid(), Regioes = ["Sul"], UpdatedAt = DateTimeOffset.UtcNow });
+        await factory.Db.SaveChangesAsync();
+
+        // Portal fieb = BA (Nordeste); a segunda vem com UF própria do Sul.
+        var connector = new FakeConnector(() => [BaseOpportunity(), BaseOpportunity() with { ExternalId = "PRC2", Uf = "PR" }]);
+        var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
+
+        var log = await service.RunAsync(connector, CancellationToken.None);
+
+        Assert.Equal(1, log.RecordsOutOfScope);
+        Assert.Equal(1, log.RecordsNew);
+        Assert.Equal(1, connector.EnrichCalls);
+        Assert.Equal("PRC2", (await factory.Db.Opportunities.SingleAsync()).ExternalId);
+    }
 }

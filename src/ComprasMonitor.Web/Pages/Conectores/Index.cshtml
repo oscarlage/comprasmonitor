@@ -19,6 +19,7 @@
 <ul class="nav nav-tabs mb-4">
     <li class="nav-item"><a class="nav-link active" asp-page="Index">Conectores</a></li>
     <li class="nav-item"><a class="nav-link" asp-page="Keywords">Palavras-chave</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Abrangencia">Abrangência</a></li>
 </ul>
 
 @if (Model.Mensagem is not null)
@@ -87,6 +88,10 @@
                                     @row.LastLog.RecordsScanned avaliado(s) ·
                                     @row.LastLog.RecordsNew novo(s) ·
                                     @row.LastLog.RecordsUpdated alterado(s)
+                                    @if (row.LastLog.RecordsOutOfScope > 0)
+                                    {
+                                        <text> · @row.LastLog.RecordsOutOfScope fora da abrangência</text>
+                                    }
                                     @if (row.LastLog.ErrorMessage is not null)
                                     {
                                         <br /><span class="text-danger">@row.LastLog.ErrorMessage</span>

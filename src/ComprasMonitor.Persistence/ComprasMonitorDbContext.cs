@@ -60,6 +60,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<ConnectorKeywordAlias> ConnectorKeywordAliases => Set<ConnectorKeywordAlias>();
     public DbSet<ConnectorRunLog> ConnectorRunLogs => Set<ConnectorRunLog>();
     public DbSet<ConnectorSetting> ConnectorSettings => Set<ConnectorSetting>();
+    public DbSet<CollectionScope> CollectionScopes => Set<CollectionScope>();
     // Integração Cowork (Drive) — cursor global da Changes API, sem empresa.
     public DbSet<DriveSyncState> DriveSyncStates => Set<DriveSyncState>();
 

@@ -27,6 +27,8 @@ public sealed class ConnectorRunLog
     public int RecordsUpdated { get; set; }
     public int RecordsUnchanged { get; set; }
     public int RecordsFailed { get; set; }
+    /// <summary>Descobertas descartadas por estarem fora da abrangência (CollectionScope).</summary>
+    public int RecordsOutOfScope { get; set; }
 
     public int DocumentsFound { get; set; }
     public int HttpRequests { get; set; }

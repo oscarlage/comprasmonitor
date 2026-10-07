@@ -1,0 +1,143 @@
+@page
+@using ComprasMonitor.Collector.Opportunities
+@using ComprasMonitor.Domain.Entities
+@model ComprasMonitor.Web.Pages.Conectores.AbrangenciaModel
+@{
+    ViewData["Title"] = "Abrangência da coleta";
+    var regioes = Model.Regioes.ToHashSet();
+    var ufs = Model.Ufs.ToHashSet();
+    var esferas = Model.Esferas.ToHashSet();
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Conectores</h1>
+        <p class="page-subtitle">
+            Restringe o que os conectores gravam por região, UF, cidade e esfera. Nada marcado
+            numa dimensão = sem restrição nela. Vale para todos os conectores.
+        </p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Index">Conectores</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Keywords">Palavras-chave</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="Abrangencia">Abrangência</a></li>
+</ul>
+
+@if (Model.Mensagem is not null)
+{
+    <div class="alert alert-info">@Model.Mensagem</div>
+}
+
+<div class="cm-card mb-4">
+    <p class="mb-0">
+        @if (Model.ForaDoEscopo > 0)
+        {
+            <text>Das <strong>@Model.TotalColetadas</strong> oportunidades já coletadas, <strong>@Model.ForaDoEscopo</strong> estão fora da abrangência salva.
+            Elas continuam gravadas; só as próximas coletas deixam de trazer oportunidades assim.</text>
+        }
+        else
+        {
+            <text>Todas as <strong>@Model.TotalColetadas</strong> oportunidades já coletadas estão dentro da abrangência salva.</text>
+        }
+        @if (Model.AtualizadoEm is { } em)
+        {
+            <span class="cm-meta d-block">Atualizada em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(em).</span>
+        }
+    </p>
+</div>
+
+<form method="post" class="cm-card">
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <h2 class="cm-h3">Localidade</h2>
+    <p class="cm-meta">
+        Uma oportunidade entra se a UF dela está nas regiões/UFs marcadas <strong>ou</strong> se a
+        cidade dela está na lista de cidades. Ex.: região Sul + Campinas/SP.
+        Os murais das federações (FIEMG, FIEB...) usam a UF do próprio portal e não informam cidade.
+    </p>
+
+    <span class="form-label d-block">Regiões</span>
+    <div class="mb-3">
+        @foreach (var (regiao, ufsRegiao) in RegioesBrasil.Ufs)
+        {
+            var id = $"regiao-{regiao}";
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="Regioes" value="@regiao" id="@id" checked="@regioes.Contains(regiao)" />
+                <label class="form-check-label" for="@id" title="@string.Join(", ", ufsRegiao)">@regiao</label>
+            </div>
+        }
+    </div>
+
+    <span class="form-label d-block">UFs</span>
+    <div class="mb-3">
+        @foreach (var uf in RegioesBrasil.TodasUfs)
+        {
+            var id = $"uf-{uf}";
+            <div class="form-check form-check-inline" style="min-width: 4rem">
+                <input class="form-check-input" type="checkbox" name="Ufs" value="@uf" id="@id" checked="@ufs.Contains(uf)" />
+                <label class="form-check-label" for="@id">@uf</label>
+            </div>
+        }
+    </div>
+
+    <div class="mb-3">
+        <label for="Cidades" class="form-label">Cidades (uma por linha, formato Cidade/UF)</label>
+        <textarea id="Cidades" name="Cidades" class="form-control" rows="4" placeholder="Curitiba/PR&#10;Campinas/SP">@Model.Cidades</textarea>
+        @if (Model.CidadesConhecidas.Count > 0)
+        {
+            <div class="input-group input-group-sm mt-2" style="max-width: 28rem">
+                <input id="cidadeSugestao" class="form-control" list="cidadesConhecidas" placeholder="Buscar entre as cidades já coletadas" />
+                <button type="button" class="btn btn-outline-secondary" id="cidadeAdicionar">Adicionar</button>
+            </div>
+            <datalist id="cidadesConhecidas">
+                @foreach (var c in Model.CidadesConhecidas)
+                {
+                    <option value="@c"></option>
+                }
+            </datalist>
+        }
+        <div class="cm-meta mt-1">Só o PNCP informa cidade.</div>
+    </div>
+
+    <div class="form-check mb-4">
+        <input class="form-check-input" type="checkbox" asp-for="IncluirSemLocal" />
+        <label class="form-check-label" asp-for="IncluirSemLocal">Com localidade restrita, manter oportunidades sem UF informada</label>
+    </div>
+
+    <h2 class="cm-h3">Esfera</h2>
+    <div class="mb-2">
+        @foreach (var esfera in Enum.GetValues<OpportunitySphere>())
+        {
+            var id = $"esfera-{esfera}";
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="Esferas" value="@esfera" id="@id" checked="@esferas.Contains(esfera.ToString())" />
+                <label class="form-check-label" for="@id">@OpportunityFilters.SphereLabel(esfera)</label>
+            </div>
+        }
+    </div>
+    <div class="form-check mb-4">
+        <input class="form-check-input" type="checkbox" asp-for="IncluirSemEsfera" />
+        <label class="form-check-label" asp-for="IncluirSemEsfera">Com esfera restrita, manter oportunidades sem esfera (federações, SENAI/SESI)</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Salvar abrangência</button>
+</form>
+
+<script>
+    (() => {
+        const botao = document.getElementById('cidadeAdicionar');
+        if (!botao) return;
+        botao.addEventListener('click', () => {
+            const entrada = document.getElementById('cidadeSugestao');
+            const lista = document.getElementById('Cidades');
+            const valor = entrada.value.trim();
+            if (!valor) return;
+            const linhas = lista.value.split('\n').map(l => l.trim()).filter(Boolean);
+            if (!linhas.includes(valor)) linhas.push(valor);
+            lista.value = linhas.join('\n');
+            entrada.value = '';
+        });
+    })();
+</script>

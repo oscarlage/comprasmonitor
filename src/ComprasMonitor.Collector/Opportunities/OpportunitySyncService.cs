@@ -49,7 +49,13 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
             log.HttpRequests++;
             log.RecordsScanned = discovered.Count;
 
-            foreach (var normalized in discovered)
+            // Fora da abrangência configurada nem chega a ter detalhe/score/gravação. O que já foi
+            // gravado antes de a abrangência mudar fica como está.
+            var scope = new CollectionScopeFilter(await db.CollectionScopes.AsNoTracking().FirstOrDefaultAsync(cancellationToken));
+            var noEscopo = discovered.Where(scope.Permite).ToList();
+            log.RecordsOutOfScope = discovered.Count - noEscopo.Count;
+
+            foreach (var normalized in noEscopo)
             {
                 try
                 {

@@ -39,7 +39,8 @@ public class IndexModel(ComprasMonitorDbContext db, IHttpClientFactory httpClien
             var service = new OpportunitySyncService(db, new KeywordService(db));
             var log = await service.RunAsync(connector, HttpContext.RequestAborted);
             Mensagem = $"{connector.Info.DisplayName}: {log.Status} — {log.RecordsScanned} avaliado(s), " +
-                       $"{log.RecordsNew} novo(s), {log.RecordsUpdated} alterado(s), {log.RecordsUnchanged} sem mudança.";
+                       $"{log.RecordsNew} novo(s), {log.RecordsUpdated} alterado(s), {log.RecordsUnchanged} sem mudança" +
+                       (log.RecordsOutOfScope > 0 ? $", {log.RecordsOutOfScope} fora da abrangência." : ".");
         }
 
         return RedirectToPage();
