@@ -47,6 +47,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
     public DbSet<OpportunityDecision> OpportunityDecisions => Set<OpportunityDecision>();
+    public DbSet<OpportunityDigestEnvio> OpportunityDigestEnvios => Set<OpportunityDigestEnvio>();
 
     // Conectores multiportal (FIEMG/FIEB e futuros) — globais, sem CompanyId: são dado público
     // do portal, igual para todas as empresas (ver docs/ARQUITETURA_CONECTORES.md e o plano de
@@ -262,6 +263,14 @@ public sealed class ComprasMonitorDbContext(
             b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             b.Property(x => x.Tipo).HasConversion<string>();
             b.HasQueryFilter(x => x.User!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<OpportunityDigestEnvio>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.OpportunityId }).IsUnique();
+            b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Opportunity).WithMany().HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<CompanyNotificationSettings>(b =>

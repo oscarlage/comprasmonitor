@@ -433,6 +433,19 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("ResumoFortesAtivo")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<string[]>("ResumoFortesEmails")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("ResumoFortesUltimoHorario")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResumoFortesUrlBase")
+                        .HasColumnType("text");
+
                     b.Property<string>("SmtpHost")
                         .HasColumnType("text");
 
@@ -1194,6 +1207,31 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("OpportunityDecisions");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDigestEnvio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("CompanyId", "OpportunityId")
+                        .IsUnique();
+
+                    b.ToTable("OpportunityDigestEnvios");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDocument", b =>
@@ -2259,6 +2297,23 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("DecidedByUser");
+
+                    b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityDigestEnvio", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Opportunity");
                 });

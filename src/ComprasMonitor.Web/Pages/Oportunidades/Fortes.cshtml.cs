@@ -106,13 +106,9 @@ public class FortesModel(
             .ByCertameDate(
                 CertameDe is { } de ? BrasiliaTime.ToUtc(de.ToDateTime(TimeOnly.MinValue)) : null,
                 CertameAte is { } ate ? BrasiliaTime.ToUtc(ate.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null)
-            .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
-            .ByPeriod(OpportunityPeriod.Futuros, DateTimeOffset.UtcNow)
+            .Pendentes(db, DateTimeOffset.UtcNow)
             .ByOrigin(Origem)
-            .BySphere(Esfera)
-            // ProcessSources e OpportunityDecisions já filtram pela empresa atual (query filter + RLS).
-            .Where(o => !db.ProcessSources.Any(ps => ps.Portal == o.Portal && ps.ExternalProcessId == o.ExternalId))
-            .Where(o => !db.OpportunityDecisions.Any(d => d.OpportunityId == o.Id));
+            .BySphere(Esfera);
 
     /// <summary>Volta para a lista já posicionada num cartão (âncora #opp-{id}), para não perder
     /// o lugar depois de decidir.</summary>

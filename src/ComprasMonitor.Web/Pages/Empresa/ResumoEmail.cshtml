@@ -1,0 +1,75 @@
+@page
+@model ComprasMonitor.Web.Pages.Empresa.ResumoEmailModel
+@{
+    ViewData["Title"] = "Resumo por e-mail";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Empresa</h1>
+        <p class="page-subtitle">Resumo diário das oportunidades fortes a decidir, por e-mail.</p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="Configuracoes">Configurações</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="ChavesApi">Chaves de API</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Conexoes">Conexões</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="CanaisEnvio">Canais de envio</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="ResumoEmail">Resumo por e-mail</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="Descoberta">Descoberta</a></li>
+</ul>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.Erro ?? Model.Mensagem, Model.Erro is not null))" />
+
+@if (!Model.SmtpConfigurado)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+        O SMTP ainda não está configurado. Preencha servidor e remetente em <a asp-page="CanaisEnvio">Canais de envio</a> — sem isso o resumo não sai.
+    </div>
+}
+
+<div class="cm-card mb-4" style="max-width: 720px;">
+    <p class="mb-2">Como funciona (horário de Brasília):</p>
+    <ul class="mb-2">
+        <li><strong>07:00</strong> — lista completa das oportunidades fortes a decidir (as que chegaram desde o último envio marcadas como <em>nova</em>).</li>
+        <li><strong>12:00</strong> e <strong>16:00</strong> — só se houver fortes novas, e só elas.</li>
+    </ul>
+    <p class="cm-meta mb-0">
+        Mesma regra da aba Fortes: relevância de @ComprasMonitor.Collector.Opportunities.OpportunitySyncService.AlertThreshold% ou mais, ainda abertas, não decididas e que não viraram processo.
+        Cada linha traz órgão, UF, cidade, a oportunidade e um link para ela no Monitor.
+        @if (Model.UltimoHorario is { } ultimo)
+        {
+            <span class="d-block">Último horário processado: @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(ultimo) · @Model.JaEnviadas oportunidade(s) já enviada(s).</span>
+        }
+    </p>
+</div>
+
+<form method="post" class="cm-card mb-3" style="max-width: 720px;">
+    <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+    <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" asp-for="Ativo" />
+        <label class="form-check-label" asp-for="Ativo">Enviar o resumo diário</label>
+    </div>
+
+    <div class="mb-3">
+        <label for="Emails" class="form-label">Destinatários (um por linha)</label>
+        <textarea id="Emails" name="Emails" class="form-control" rows="3" placeholder="comercial@suaempresa.com.br">@Model.Emails</textarea>
+    </div>
+
+    <div class="mb-3">
+        <label for="UrlBase" class="form-label">Endereço do Monitor (usado nos links do e-mail)</label>
+        <input id="UrlBase" name="UrlBase" class="form-control" value="@Model.UrlBase" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Salvar</button>
+</form>
+
+<form method="post" asp-page-handler="EnviarAgora" style="max-width: 720px;">
+    <button type="submit" class="btn btn-outline-secondary" disabled="@(!Model.SmtpConfigurado)">
+        <i class="bi bi-send" aria-hidden="true"></i> Enviar agora (lista completa)
+    </button>
+    <span class="cm-meta ms-2">Para testar; não altera os horários agendados.</span>
+</form>
