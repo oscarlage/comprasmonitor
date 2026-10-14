@@ -9,6 +9,7 @@ public static class ConnectorIds
     public const string FiemgMural = "fiemg.mural";
     public const string FiebProcessos = "fieb.processos";
     public const string FiebCotacoes = "fieb.cotacoes";
+    public const string FiebMural = "fieb.mural";
     public const string FiemtMural = "fiemt.mural";
     public const string FiecMural = "fiec.mural";
     public const string FindesMural = "findes.mural";

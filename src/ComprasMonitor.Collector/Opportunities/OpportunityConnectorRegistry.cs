@@ -31,6 +31,7 @@ public static class OpportunityConnectorRegistry
         new ParadigmaMuralConnector(http, ParadigmaPortal.Fiemg),
         new FiebProcessosConnector(http),
         new FiebCotacoesConnector(http),
+        new ParadigmaMuralConnector(http, ParadigmaPortal.Fieb),
         new ParadigmaMuralConnector(http, ParadigmaPortal.Fiemt),
         new ParadigmaMuralConnector(http, ParadigmaPortal.Fiec),
         new ParadigmaMuralConnector(http, ParadigmaPortal.Findes),

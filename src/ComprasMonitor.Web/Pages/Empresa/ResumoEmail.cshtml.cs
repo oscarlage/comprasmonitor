@@ -12,7 +12,7 @@ namespace ComprasMonitor.Web.Pages.Empresa;
 /// <summary>Configuração do resumo de oportunidades fortes por e-mail (ver ResumoFortes): liga/
 /// desliga, destinatários e o endereço do Monitor usado nos links. O envio usa o SMTP de
 /// Canais de envio.</summary>
-public class ResumoEmailModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, ResumoFortes resumo) : PageModel
+public class ResumoEmailModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, ResumoFortes resumo, ResumoFortesFalhas falhas) : PageModel
 {
     [BindProperty] public bool Ativo { get; set; }
     [BindProperty] public string? Emails { get; set; }
@@ -21,6 +21,7 @@ public class ResumoEmailModel(ComprasMonitorDbContext db, ICurrentCompanyAccesso
     public bool SmtpConfigurado { get; private set; }
     public DateTimeOffset? UltimoHorario { get; private set; }
     public int JaEnviadas { get; private set; }
+    public ResumoFortesFalhas.Falha? UltimaFalha { get; private set; }
 
     [TempData] public string? Mensagem { get; set; }
     [TempData] public string? Erro { get; set; }
@@ -74,6 +75,8 @@ public class ResumoEmailModel(ComprasMonitorDbContext db, ICurrentCompanyAccesso
         try
         {
             var total = await resumo.EnviarAgoraAsync(ct);
+            // Envio manual bem-sucedido prova que o SMTP voltou — o automático não precisa esperar.
+            falhas.Limpar(currentCompany.CompanyId);
             Mensagem = $"Resumo enviado com {total} oportunidade(s).";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -88,5 +91,6 @@ public class ResumoEmailModel(ComprasMonitorDbContext db, ICurrentCompanyAccesso
         SmtpConfigurado = s?.SmtpHost is not null && s.SmtpRemetente is not null;
         UltimoHorario = s?.ResumoFortesUltimoHorario;
         JaEnviadas = await db.OpportunityDigestEnvios.CountAsync();
+        UltimaFalha = falhas.Ultima(currentCompany.CompanyId);
     }
 }

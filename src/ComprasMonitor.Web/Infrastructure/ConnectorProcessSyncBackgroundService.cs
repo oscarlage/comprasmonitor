@@ -101,7 +101,7 @@ public sealed class ConnectorProcessSyncBackgroundService(
         await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
         {
             var lista = await lookupDb.ProcessSources.IgnoreQueryFilters()
-                .Where(s => s.Portal == PortalIds.Fieb && s.Process!.MonitoringEnabled && s.Process.Company!.DemoOfCompanyId == null)
+                .Where(s => s.Portal == PortalIds.Fieb && s.Connector != ConnectorIds.FiebMural && s.Process!.MonitoringEnabled && s.Process.Company!.DemoOfCompanyId == null)
                 .Select(s => new { s.ProcessId, s.CompanyId })
                 .ToListAsync(ct);
             processos = lista.Select(x => (x.ProcessId, x.CompanyId)).Distinct().ToList();

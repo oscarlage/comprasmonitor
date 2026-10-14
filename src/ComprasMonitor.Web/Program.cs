@@ -54,6 +54,7 @@ builder.Services.AddHttpClient(ComprasMonitor.Collector.Opportunities.Opportunit
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.KeywordService>();
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.OpportunitySyncService>();
 builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
+builder.Services.AddSingleton<ResumoFortesFalhas>();
 builder.Services.AddHostedService<ResumoFortesBackgroundService>();
 builder.Services.AddScoped<ResumoFortes>();
 // Processos adicionados a partir dos conectores (FIEB): página pública do portal, sem extensão.

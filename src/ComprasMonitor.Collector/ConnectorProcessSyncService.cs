@@ -23,7 +23,10 @@ public sealed class ConnectorProcessSyncService(HttpClient http)
 
     public sealed record Resultado(int Itens, int EsclarecimentosNovos, int DocumentosNovos);
 
-    public static bool Suporta(string portal) => portal == PortalIds.Fieb;
+    /// <summary>Só as fontes do SCA (sca.fieb.org.br). O mural Paradigma da FIEB (fieb.mural) usa
+    /// o mesmo portal mas outro site e outros ids — não tem página de detalhe lida aqui.</summary>
+    public static bool Suporta(string portal, string connector) =>
+        portal == PortalIds.Fieb && connector != ConnectorIds.FiebMural;
 
     /// <summary>Status de cada processo na listagem pública (a página de detalhe não mostra o
     /// status). Uma requisição cobre todos os processos FIEB do ciclo.</summary>
@@ -43,7 +46,7 @@ public sealed class ConnectorProcessSyncService(HttpClient http)
         ComprasMonitorDbContext db, Guid processId, IReadOnlyDictionary<string, string?>? statusPorId = null, CancellationToken ct = default)
     {
         var process = await db.Processes.Include(p => p.Sources).FirstOrDefaultAsync(p => p.Id == processId, ct);
-        var source = process?.Sources.FirstOrDefault(s => Suporta(s.Portal));
+        var source = process?.Sources.FirstOrDefault(s => Suporta(s.Portal, s.Connector));
         if (process is null || source is null)
             return null;
 

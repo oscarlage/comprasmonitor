@@ -30,6 +30,15 @@
     </div>
 }
 
+@if (Model.UltimaFalha is { } falha)
+{
+    <div class="alert alert-danger" style="max-width: 720px;">
+        <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>
+        O envio automático falhou (@falha.Tentativas tentativa(s), a última em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(falha.Em)): <code>@falha.Mensagem</code>
+        <span class="d-block mt-1">Próxima tentativa às @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(falha.ProximaTentativa). Gmail com verificação em duas etapas exige uma <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">senha de app</a> em <a asp-page="CanaisEnvio">Canais de envio</a>.</span>
+    </div>
+}
+
 <div class="cm-card mb-4" style="max-width: 720px;">
     <p class="mb-2">Como funciona (horário de Brasília):</p>
     <ul class="mb-2">

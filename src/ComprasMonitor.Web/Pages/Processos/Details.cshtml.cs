@@ -48,7 +48,7 @@ public class DetailsModel(
     public IList<Informativo> Informativos { get; set; } = [];
     public IList<ProcessDocument> Documentos { get; set; } = [];
     /// <summary>Fonte de um portal lido pelo servidor (FIEB) — nulo nos demais processos.</summary>
-    public ProcessSource? FonteConector => Processo.Sources.FirstOrDefault(s => ConnectorProcessSyncService.Suporta(s.Portal));
+    public ProcessSource? FonteConector => Processo.Sources.FirstOrDefault(s => ConnectorProcessSyncService.Suporta(s.Portal, s.Connector));
     public DateTimeOffset? DataCertame => ComprasMonitor.Web.Infrastructure.DataCertame.De(Processo);
     public IList<AgendaEvento> EventosAgenda { get; set; } = [];
     public Dictionary<Guid, int> PropostasPorItem { get; set; } = [];

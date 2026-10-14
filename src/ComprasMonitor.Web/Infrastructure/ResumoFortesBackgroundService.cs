@@ -8,10 +8,10 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// Agendador do resumo de oportunidades fortes por e-mail (ver <see cref="ResumoFortes"/>).
 /// Verifica a cada minuto; cada empresa roda no próprio contexto (configuração e envios são por
 /// empresa, RLS). Falha numa empresa (ex.: SMTP recusou) não impede as demais, e o horário não
-/// é marcado — tenta de novo no minuto seguinte.
+/// é marcado — tenta de novo após a espera de <see cref="ResumoFortesFalhas"/>.
 /// </summary>
 public sealed class ResumoFortesBackgroundService(
-    IConfiguration config, IDataProtectionProvider dataProtection, ILogger<ResumoFortesBackgroundService> logger)
+    IConfiguration config, IDataProtectionProvider dataProtection, ResumoFortesFalhas falhas, ILogger<ResumoFortesBackgroundService> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -41,16 +41,21 @@ public sealed class ResumoFortesBackgroundService(
 
         foreach (var companyId in empresas)
         {
+            if (!falhas.PodeTentar(companyId, now))
+                continue;
             try
             {
                 await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
                 var enviadas = await new ResumoFortes(db, dataProtection).ExecutarAsync(now, ct);
+                falhas.Limpar(companyId);
                 if (enviadas > 0)
                     logger.LogInformation("Resumo de fortes enviado para a empresa {CompanyId}: {Total} oportunidade(s)", companyId, enviadas);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Falha ao enviar o resumo de fortes da empresa {CompanyId}", companyId);
+                falhas.RegistrarFalha(companyId, ex.Message, now);
+                logger.LogWarning(ex, "Falha ao enviar o resumo de fortes da empresa {CompanyId} (nova tentativa em {Proxima:u})",
+                    companyId, falhas.Ultima(companyId)!.ProximaTentativa);
             }
         }
     }

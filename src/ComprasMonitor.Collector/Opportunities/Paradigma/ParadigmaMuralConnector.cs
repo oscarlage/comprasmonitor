@@ -14,6 +14,9 @@ namespace ComprasMonitor.Collector.Opportunities.Paradigma;
 public sealed record ParadigmaPortal(string Portal, string ConnectorId, string DisplayName, string BaseUrl)
 {
     public static readonly ParadigmaPortal Fiemg = new(PortalIds.Fiemg, ConnectorIds.FiemgMural, "FIEMG - Mural de Compras", "https://compras.fiemg.com.br");
+    // Portal de compras do sistema FIEB (SENAI CIMATEC, PARK, SESI/SENAI/IEL BA) — processos
+    // distintos dos do SCA (sca.fieb.org.br), que tem conectores próprios no mesmo portal "fieb".
+    public static readonly ParadigmaPortal Fieb = new(PortalIds.Fieb, ConnectorIds.FiebMural, "FIEB - Mural de Compras", "https://compras.fieb.org.br");
     public static readonly ParadigmaPortal Fiemt = new(PortalIds.Fiemt, ConnectorIds.FiemtMural, "FIEMT - Mural de Compras", "https://compras.sfiemt.ind.br");
     public static readonly ParadigmaPortal Fiec = new(PortalIds.Fiec, ConnectorIds.FiecMural, "FIEC - Mural de Compras", "https://portaldecompras.sfiec.org.br");
     public static readonly ParadigmaPortal Findes = new(PortalIds.Findes, ConnectorIds.FindesMural, "FINDES - Mural de Compras", "https://portaldecompras.findes.org.br");

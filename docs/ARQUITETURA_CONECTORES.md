@@ -101,6 +101,7 @@ painel `/Conectores`, seletores de palavra-chave e filtro de portal leem dela.
 | --- | --- | --- |
 | `fiemg.mural`, `fiemt.mural`, `fiec.mural`, `findes.mural`, `firjan.mural`, `fiesc.mural`, `fiergs.mural`, `fiems.mural` | `/portal/Mural.aspx` (plataforma Paradigma WBC) | API JSON interna `Servicos.asmx`, ordenada por `TDTINICIAL DESC` — um único `ParadigmaMuralConnector` parametrizado por `ParadigmaPortal` |
 | `fieb.processos`, `fieb.cotacoes` | `sca.fieb.org.br` | HTML renderizado no servidor |
+| `fieb.mural` | `compras.fieb.org.br` | Paradigma WBC (API JSON `Servicos.asmx`) — processos distintos do SCA |
 | `fieg.licitacoes`, `fieg.cotacoes` | `fieg.com.br/licitacao/site/` | HTML (Struts + displaytag), paginado, ISO-8859-1 |
 | `fiepi.licitacoes`, `fieam.licitacoes`, `fiero.licitacoes` | portal de licitações Django | API REST `/api/licitacoes/?status=A` — `PortalLicitacoesConnector` + `PortalLicitacoesSite` |
 | `fiern.transparencia`, `senaisp.transparencia`, `sesisp.transparencia` | portais de transparência SESI/SENAI | API `sistematransparenciaweb.com.br` por entidade/departamento — `TransparenciaWebConnector` + `TransparenciaWebSite` |
