@@ -1,0 +1,85 @@
+# Deploy em produção
+
+Produção: **https://monitor.3ipcloud.com.br**, VPS `2.25.142.79` (alias SSH `vps`).
+
+## Componentes no VPS
+
+| Peça | Detalhe |
+| --- | --- |
+| `comprasmonitor-web` | container da aplicação, imagem `comprasmonitor-web:<tag>`, porta `127.0.0.1:5200 → 8080` |
+| `comprasmonitor-postgres` | Postgres 17; usuário e banco `comprasmonitor` |
+| `comprasmonitor-net` | rede Docker; a Web usa `Host=comprasmonitor-postgres` na connection string |
+| `comprasmonitor_web_keys` | volume das chaves de Data Protection — sem ele todo deploy desloga os usuários e invalida as senhas SMTP protegidas |
+| `nginx` | proxy reverso + TLS (Let's Encrypt), `/etc/nginx/sites-available/monitor` |
+| `/opt/comprasmonitor-releases/<nome>-<AAAAMMDD-HHMMSS>` | uma pasta por release (código + backups daquele deploy) |
+| `/opt/comprasmonitor-src` | link simbólico para a release em produção |
+| `web.env` | variáveis de ambiente do container (connection string, Cowork, proxy). `chmod 600`, copiado de release em release — **nunca imprimir nem commitar** |
+
+## Procedimento (release + troca de container)
+
+Nunca apagar `/opt/comprasmonitor-src` nem reconstruir por cima da release atual: cada deploy
+cria uma pasta nova, e a anterior é o ponto de rollback.
+
+```bash
+T=<nome>-$(date +%Y%m%d-%H%M%S); R=/opt/comprasmonitor-releases/$T
+P=$(ssh vps readlink /opt/comprasmonitor-src)          # release atual
+
+# 1. Código versionado (só o que está commitado) e imagem
+ssh vps "mkdir -p $R"
+git archive HEAD | ssh vps "tar -x -C $R && cd $R && docker build -t comprasmonitor-web:$T ."
+
+# 2. Backup do banco e do estado atual
+ssh vps "docker exec comprasmonitor-postgres pg_dump -U comprasmonitor -d comprasmonitor -Fc > $R/database-before-$T.dump
+         docker inspect comprasmonitor-web > $R/previous-container.json
+         cp $P/web.env $R/web.env && chmod 600 $R/web.env"
+
+# 3. Migrations, se houver (ver abaixo) — depois do backup, antes da troca
+
+# 4. Troca do container
+ssh vps "docker rename comprasmonitor-web comprasmonitor-web-before-$T && docker stop comprasmonitor-web-before-$T
+         docker run -d --name comprasmonitor-web --network comprasmonitor-net --restart unless-stopped \
+           -p 127.0.0.1:5200:8080 -v comprasmonitor_web_keys:/root/.aspnet/DataProtection-Keys \
+           --env-file $R/web.env comprasmonitor-web:$T"
+
+# 5. Validação e link
+ssh vps "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5200/health/db"   # espera 200
+ssh vps "ln -sfn $R /opt/comprasmonitor-src"
+```
+
+O erro `libgssapi_krb5.so.2` no log do container é ruído conhecido do Npgsql, não falha de deploy.
+
+### Migrations
+
+Gerar o script idempotente localmente e aplicar depois do `pg_dump`:
+
+```bash
+dotnet ef migrations script <última-aplicada> <nova> --idempotent \
+  --project src/ComprasMonitor.Persistence --startup-project src/ComprasMonitor.Persistence -o migration.sql
+scp migration.sql vps:$R/
+ssh vps "docker exec -i comprasmonitor-postgres psql -U comprasmonitor -d comprasmonitor -v ON_ERROR_STOP=1 < $R/migration.sql"
+```
+
+Migrations já aplicadas: `select * from "__EFMigrationsHistory"`.
+
+## Rollback
+
+```bash
+ssh vps "docker rm -f comprasmonitor-web
+         docker rename comprasmonitor-web-before-$T comprasmonitor-web && docker start comprasmonitor-web
+         ln -sfn $P /opt/comprasmonitor-src"
+# Se a release aplicou migration: pg_restore do database-before-$T.dump.
+```
+
+## Manter só um ponto de rollback
+
+Depois que o deploy validar, remover **por nome exato** (sem curingas, e nunca nada de outros
+projetos do VPS):
+
+- containers `comprasmonitor-web-before-*` mais antigos que o do deploy atual;
+- imagens `comprasmonitor-web:<tag>` que não sejam a atual nem a do rollback;
+- pastas de release mais antigas que a anterior;
+- na pasta da release anterior: `*.dump`, `previous-container.json`, `containers-before.txt`,
+  `migration.sql` e `web.env`.
+
+Fica: container atual + container `before` parado (e sua imagem), pasta da release anterior (só
+código) e o dump feito antes do deploy atual (na pasta da release atual).
