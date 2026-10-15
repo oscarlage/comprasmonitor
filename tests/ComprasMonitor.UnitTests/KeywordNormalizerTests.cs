@@ -30,4 +30,14 @@ public class KeywordNormalizerTests
         Assert.Equal("fim�", KeywordNormalizer.Normalize("Fim\uDE00"));
         Assert.Equal("ok \U0001F600", KeywordNormalizer.Normalize("OK \U0001F600"));
     }
+
+    [Theory]
+    [InlineData("Cabo ￾ Rede", "cabo � rede")]
+    [InlineData("Cabo ￿ Rede", "cabo � rede")]
+    [InlineData("Cabo ﷐ Rede", "cabo � rede")]
+    [InlineData("Cabo 🿾 Rede", "cabo �� rede")]
+    public void Normalize_NaoCaractereUnicode_NaoLancaExcecao(string entrada, string esperado)
+    {
+        Assert.Equal(esperado, KeywordNormalizer.Normalize(entrada));
+    }
 }

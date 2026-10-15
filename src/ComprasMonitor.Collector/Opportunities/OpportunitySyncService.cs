@@ -79,7 +79,7 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
         catch (Exception ex)
         {
             log.Status = ConnectorRunStatus.Failed;
-            log.ErrorMessage = ex.Message;
+            log.ErrorMessage = ComOrigem(ex);
         }
         finally
         {
@@ -89,6 +89,15 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
         db.ConnectorRunLogs.Add(log);
         await db.SaveChangesAsync(cancellationToken);
         return log;
+    }
+
+    /// <summary>Mensagem + o primeiro frame do nosso código: a falha do ciclo inteiro só ficava
+    /// com ex.Message ("String contains invalid Unicode code points"), sem dizer onde.</summary>
+    private static string ComOrigem(Exception ex)
+    {
+        var frame = ex.StackTrace?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("ComprasMonitor."));
+        var texto = frame is null ? ex.Message : $"{ex.Message} — {frame}";
+        return texto.Length > 1000 ? texto[..1000] : texto;
     }
 
     private async Task ProcessOneAsync(

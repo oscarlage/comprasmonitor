@@ -26,19 +26,41 @@ public static class KeywordNormalizer
         return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 
-    /// <summary>Troca surrogates UTF-16 soltos por U+FFFD. Textos de portais (ex.: PNCP) às vezes
-    /// trazem um caractere cortado ao meio, e string.Normalize lança ArgumentException ("String
-    /// contains invalid Unicode code points") — o que derrubava o ciclo inteiro do conector.</summary>
+    /// <summary>Troca por U+FFFD o que faz string.Normalize lançar ArgumentException ("String
+    /// contains invalid Unicode code points") e derrubar o ciclo inteiro do conector: surrogates
+    /// UTF-16 soltos (caractere cortado ao meio) e não-caracteres Unicode (U+FFFE/U+FFFF de
+    /// cada plano e U+FDD0–U+FDEF). O PNCP traz os dois — só os surrogates eram tratados e o
+    /// conector falhou em todo ciclo de 03/10 a 15/10/2026.</summary>
     public static string ReplaceInvalidSurrogates(string text)
     {
         char[]? chars = null;
         for (var i = 0; i < text.Length; i++)
         {
-            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) { i++; continue; }
-            if (!char.IsSurrogate(text[i])) continue;
+            int codePoint;
+            var largura = 1;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                codePoint = char.ConvertToUtf32(text[i], text[i + 1]);
+                largura = 2;
+            }
+            else if (char.IsSurrogate(text[i]))
+                codePoint = -1;
+            else
+                codePoint = text[i];
+
+            if (codePoint >= 0 && !IsNonCharacter(codePoint))
+            {
+                i += largura - 1;
+                continue;
+            }
             chars ??= text.ToCharArray();
-            chars[i] = '\uFFFD';
+            for (var j = 0; j < largura; j++)
+                chars[i + j] = '�';
+            i += largura - 1;
         }
         return chars is null ? text : new string(chars);
     }
+
+    private static bool IsNonCharacter(int codePoint) =>
+        (codePoint & 0xFFFE) == 0xFFFE || codePoint is >= 0xFDD0 and <= 0xFDEF;
 }
