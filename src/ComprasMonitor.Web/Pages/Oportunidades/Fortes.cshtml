@@ -97,7 +97,9 @@
     }
     @foreach (var (tituloEsfera, grupo) in Model.PorEsfera)
     {
-    <h2 class="cm-h3 mt-4 mb-2">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2>
+    @* Seções começam recolhidas; o contador no título mostra o volume de cada esfera. *@
+    <details class="cm-esfera mt-4">
+    <summary class="mb-2"><h2 class="cm-h3 d-inline">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2></summary>
     @foreach (var opp in grupo)
     {
         var levelClass = opp.RelevanceLevel is RelevanceLevel.MuitoAlta or RelevanceLevel.Alta ? "status-success" : "status-analisar";
@@ -146,7 +148,16 @@
             </div>
         </article>
     }
+    </details>
     }
+    <script>
+        // Depois de uma ação a página volta para #opp-<id>; abre a seção do cartão para a âncora funcionar.
+        (() => {
+            const alvo = location.hash && document.getElementById(location.hash.slice(1));
+            const secao = alvo?.closest('details.cm-esfera');
+            if (secao) { secao.open = true; alvo.scrollIntoView(); }
+        })();
+    </script>
 }
 else
 {
