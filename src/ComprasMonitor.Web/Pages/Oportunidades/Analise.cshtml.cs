@@ -49,6 +49,43 @@ public class AnaliseModel(ComprasMonitorDbContext db) : PageModel
         TemOutros = Tabela.Colunas.Count > MaxColunas;
     }
 
+    /// <summary>Fatias da pizza; o resto vira "Outros" para a pizza continuar legível.</summary>
+    public const int MaxFatias = 8;
+    public const int MaxBarras = 20;
+    /// <summary>Séries do gráfico de barras empilhado (colunas da tabela cruzada).</summary>
+    public const int MaxSeries = 8;
+
+    /// <summary>
+    /// Dados dos gráficos (nomes em minúsculas, lidos pelo script da página). Pizza: total de cada
+    /// linha. Barras: as <see cref="MaxBarras"/> maiores linhas, empilhadas pelas colunas quando há
+    /// cruzamento (as menores colunas somadas em "Outros").
+    /// </summary>
+    public object DadosGraficos()
+    {
+        var t = Tabela;
+        var fatias = t.Linhas.Take(MaxFatias).Select(l => (l, t.TotalLinha[l])).ToList();
+        if (t.Linhas.Count > MaxFatias) fatias.Add(("Outros", t.Linhas.Skip(MaxFatias).Sum(l => t.TotalLinha[l])));
+
+        var linhas = t.Linhas.Take(MaxBarras).ToList();
+        object[] series;
+        if (Colunas == DimensaoAnalise.Nenhuma)
+            series = [new { nome = "Oportunidades", valores = linhas.Select(l => t.TotalLinha[l]) }];
+        else
+        {
+            var cols = t.Colunas.Take(MaxSeries).ToList();
+            var resto = t.Colunas.Skip(MaxSeries).ToList();
+            series = cols.Select(c => (object)new { nome = c, valores = linhas.Select(l => t.Celulas.GetValueOrDefault((l, c))) })
+                .Concat(resto.Count == 0 ? [] : [new { nome = "Outros", valores = linhas.Select(l => resto.Sum(c => t.Celulas.GetValueOrDefault((l, c)))) }])
+                .ToArray();
+        }
+
+        return new
+        {
+            pizza = new { rotulos = fatias.Select(f => f.Item1), valores = fatias.Select(f => f.Item2) },
+            barras = new { rotulos = linhas, series },
+        };
+    }
+
     public int Outros(string linha) =>
         Tabela.Colunas.Skip(MaxColunas).Sum(c => Tabela.Celulas.GetValueOrDefault((linha, c)));
 

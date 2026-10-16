@@ -103,6 +103,32 @@
     }
 </p>
 
+@if (t.Linhas.Count > 0)
+{
+    @* Pizza só quando as fatias somam o total: por Tipo uma oportunidade cai em várias linhas. *@
+    var pizza = Model.Linhas != DimensaoAnalise.Tipo;
+    <div class="row g-3 mb-4">
+        @if (pizza)
+        {
+            <div class="col-lg-4">
+                <div class="cm-card h-100">
+                    <h2 class="cm-h3">Participação por @AnaliseOportunidades.Label(Model.Linhas).ToLowerInvariant()</h2>
+                    <div style="position: relative; height: 320px"><canvas id="graficoPizza" aria-label="Gráfico de pizza"></canvas></div>
+                </div>
+            </div>
+        }
+        <div class="@(pizza ? "col-lg-8" : "col-12")">
+            <div class="cm-card h-100">
+                <h2 class="cm-h3">
+                    @AnaliseOportunidades.Label(Model.Linhas)@(cruzada ? $" × {AnaliseOportunidades.Label(Model.Colunas)}" : "")
+                    @if (t.Linhas.Count > AnaliseModel.MaxBarras) { <span class="cm-meta">— @AnaliseModel.MaxBarras maiores</span> }
+                </h2>
+                <div style="position: relative; height: @(Math.Max(240, Math.Min(t.Linhas.Count, AnaliseModel.MaxBarras) * 26 + 60))px"><canvas id="graficoBarras" aria-label="Gráfico de barras"></canvas></div>
+            </div>
+        </div>
+    </div>
+}
+
 <div class="cm-card p-0">
     <div class="table-responsive" style="max-height: 75vh">
         <table class="table table-sm table-hover mb-0 align-middle">
@@ -154,3 +180,50 @@
         </table>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script>
+        (() => {
+            const dados = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DadosGraficos()));
+            const paleta = ['#0d6efd', '#20c997', '#fd7e14', '#6f42c1', '#d63384', '#198754', '#ffc107', '#0dcaf0', '#6c757d', '#dc3545', '#6610f2', '#adb5bd'];
+            const cor = getComputedStyle(document.body).color;
+            Chart.defaults.color = cor;
+            const fmt = new Intl.NumberFormat('pt-BR');
+
+            const pizza = document.getElementById('graficoPizza');
+            if (pizza) new Chart(pizza, {
+                type: 'pie',
+                data: { labels: dados.pizza.rotulos, datasets: [{ data: dados.pizza.valores, backgroundColor: paleta }] },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12 } },
+                        tooltip: { callbacks: { label: c => {
+                            const total = c.dataset.data.reduce((a, b) => a + b, 0);
+                            return ` ${c.label}: ${fmt.format(c.raw)} (${(100 * c.raw / total).toFixed(1)}%)`;
+                        } } },
+                    },
+                },
+            });
+
+            const barras = document.getElementById('graficoBarras');
+            if (barras) new Chart(barras, {
+                type: 'bar',
+                data: {
+                    labels: dados.barras.rotulos,
+                    datasets: dados.barras.series.map((s, i) => ({ label: s.nome, data: s.valores, backgroundColor: paleta[i % paleta.length] })),
+                },
+                options: {
+                    indexAxis: 'y',
+                    maintainAspectRatio: false,
+                    scales: { x: { stacked: true, ticks: { callback: v => fmt.format(v) } }, y: { stacked: true } },
+                    plugins: {
+                        legend: { display: dados.barras.series.length > 1, position: 'bottom', labels: { boxWidth: 12 } },
+                        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmt.format(c.raw)}` } },
+                    },
+                },
+            });
+        })();
+    </script>
+}
