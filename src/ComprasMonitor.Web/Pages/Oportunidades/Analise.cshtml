@@ -1,0 +1,156 @@
+@page
+@using ComprasMonitor.Collector.Opportunities
+@using ComprasMonitor.Domain.Entities
+@model ComprasMonitor.Web.Pages.Oportunidades.AnaliseModel
+@{
+    ViewData["Title"] = "Análise de oportunidades";
+    var dimensoes = Enum.GetValues<DimensaoAnalise>();
+    var t = Model.Tabela;
+    var cruzada = Model.Colunas != DimensaoAnalise.Nenhuma;
+    var maior = t.Celulas.Count > 0 ? t.Celulas.Values.Max() : 0;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Oportunidades</h1>
+        <p class="page-subtitle">
+            Tabela dinâmica de tudo que os conectores coletaram. Escolha o que vai nas linhas e nas colunas e filtre.
+        </p>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Fortes">Fortes</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Index">Conectores</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Pncp">Busca no PNCP</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="/Oportunidades/Analise">Análise</a></li>
+</ul>
+
+<form method="get" class="cm-card mb-4 row g-3 align-items-end" id="filtros">
+    <div class="col-md-3">
+        <label class="form-label" for="Linhas">Linhas</label>
+        <select class="form-select" id="Linhas" name="Linhas" onchange="this.form.submit()">
+            @foreach (var d in dimensoes.Where(d => d != DimensaoAnalise.Nenhuma))
+            {
+                <option value="@d" selected="@(Model.Linhas == d)">@AnaliseOportunidades.Label(d)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="Colunas">Colunas</label>
+        <select class="form-select" id="Colunas" name="Colunas" onchange="this.form.submit()">
+            @foreach (var d in dimensoes.Where(d => d != Model.Linhas))
+            {
+                <option value="@d" selected="@(Model.Colunas == d)">@AnaliseOportunidades.Label(d)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="De">Coletadas de</label>
+        <input type="date" class="form-control" id="De" name="De" value="@Model.De?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="Ate">até</label>
+        <input type="date" class="form-control" id="Ate" name="Ate" value="@Model.Ate?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="RelevanciaMinima">Relevância mínima (%)</label>
+        <input type="number" min="0" max="100" class="form-control" id="RelevanciaMinima" name="RelevanciaMinima" value="@Model.RelevanciaMinima" />
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="Portal">Portal <span class="cm-meta">(Ctrl para vários; nada = todos)</span></label>
+        <select class="form-select" id="Portal" name="Portal" multiple size="5">
+            @foreach (var p in Model.PortaisDisponiveis)
+            {
+                <option value="@p" selected="@Model.Portal.Contains(p)">@p</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="Uf">UF</label>
+        <select class="form-select" id="Uf" name="Uf" multiple size="5">
+            @foreach (var uf in RegioesBrasil.TodasUfs)
+            {
+                <option value="@uf" selected="@Model.Uf.Contains(uf)">@uf</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="Esfera">Esfera</label>
+        <select class="form-select" id="Esfera" name="Esfera" multiple size="5">
+            @foreach (var e in Enum.GetValues<OpportunitySphere>())
+            {
+                <option value="@e" selected="@Model.Esfera.Contains(e)">@OpportunityFilters.SphereLabel(e)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2 d-flex flex-column gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar</button>
+        <a class="btn btn-outline-secondary" asp-page="/Oportunidades/Analise">Limpar</a>
+        <button type="submit" class="btn btn-outline-secondary" formaction="@Url.Page("/Oportunidades/Analise", "Csv")"><i class="bi bi-download" aria-hidden="true"></i> CSV</button>
+    </div>
+</form>
+
+<p class="cm-meta">
+    @t.Total.ToString("N0") oportunidade(s) · @t.Linhas.Count linha(s)@(cruzada ? $" × {t.Colunas.Count} coluna(s)" : "").
+    @if (Model.Linhas == DimensaoAnalise.Tipo || Model.Colunas == DimensaoAnalise.Tipo)
+    {
+        <text>Por tipo, cada oportunidade conta em todas as palavras-chave que encontrou — os totais contam oportunidades distintas e não são a soma das células. Só entram oportunidades com alguma palavra-chave.</text>
+    }
+    @if (Model.TemOutros)
+    {
+        <text>Mostrando as @AnaliseModel.MaxColunas maiores colunas; as demais estão em "Outros" (o CSV traz todas).</text>
+    }
+</p>
+
+<div class="cm-card p-0">
+    <div class="table-responsive" style="max-height: 75vh">
+        <table class="table table-sm table-hover mb-0 align-middle">
+            <thead class="sticky-top bg-body">
+                <tr>
+                    <th>@AnaliseOportunidades.Label(Model.Linhas)</th>
+                    @if (cruzada)
+                    {
+                        @foreach (var c in Model.ColunasVisiveis) { <th class="text-end">@c</th> }
+                        @if (Model.TemOutros) { <th class="text-end">Outros</th> }
+                    }
+                    <th class="text-end">Total</th>
+                    <th class="text-end">%</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in t.Linhas)
+                {
+                    <tr>
+                        <th scope="row" class="fw-normal">@l</th>
+                        @if (cruzada)
+                        {
+                            @foreach (var c in Model.ColunasVisiveis)
+                            {
+                                var v = t.Celulas.GetValueOrDefault((l, c));
+                                // Mapa de calor discreto: intensidade proporcional à maior célula.
+                                var alfa = maior == 0 || v == 0 ? 0 : 0.08 + 0.5 * v / maior;
+                                <td class="text-end" style="background-color: rgba(13,110,253,@alfa.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))">@(v == 0 ? "" : v.ToString("N0"))</td>
+                            }
+                            @if (Model.TemOutros) { <td class="text-end">@(Model.Outros(l) is var o && o > 0 ? o.ToString("N0") : "")</td> }
+                        }
+                        <td class="text-end fw-semibold">@t.TotalLinha[l].ToString("N0")</td>
+                        <td class="text-end cm-meta">@(t.Total == 0 ? "" : (100.0 * t.TotalLinha[l] / t.Total).ToString("0.0"))</td>
+                    </tr>
+                }
+            </tbody>
+            @if (cruzada)
+            {
+                <tfoot>
+                    <tr class="fw-semibold">
+                        <th>Total</th>
+                        @foreach (var c in Model.ColunasVisiveis) { <td class="text-end">@t.TotalColuna[c].ToString("N0")</td> }
+                        @if (Model.TemOutros) { <td class="text-end">@t.Colunas.Skip(AnaliseModel.MaxColunas).Sum(c => t.TotalColuna[c]).ToString("N0")</td> }
+                        <td class="text-end">@t.Total.ToString("N0")</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+</div>
