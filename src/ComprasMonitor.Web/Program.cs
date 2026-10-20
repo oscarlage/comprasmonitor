@@ -72,6 +72,10 @@ builder.Services.AddScoped<ComprasMonitor.Collector.Integracao.Cowork.AnaliseSer
 builder.Services.AddHostedService<EnviarParaAnaliseBackgroundService>();
 builder.Services.AddHostedService<SincronizarAnalisesBackgroundService>();
 
+// Notificações do app Android (PWA/TWA) por Web Push — ver PushEntregaBackgroundService.
+builder.Services.AddHttpClient(PushEntregaBackgroundService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHostedService<PushEntregaBackgroundService>();
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -232,5 +236,25 @@ app.MapPost("/api/alertas/{deliveryId:guid}/reconhecer", async (Guid deliveryId,
     var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
     return await AlertasEndpoint.HandleReconhecerAsync(db, userId, deliveryId, cancellationToken);
 }).RequireAuthorization();
+
+// App Android (PWA/TWA): chave pública VAPID para o navegador assinar a inscrição, inscrição do
+// aparelho no canal Push e o vínculo APK↔domínio. Ver PushEndpoint e docs/android.md.
+app.MapGet("/api/push/chave-publica", (IConfiguration config) =>
+    WebPushOptions.From(config) is { } o ? Results.Ok(new { chave = o.PublicKey }) : Results.NotFound())
+    .RequireAuthorization();
+
+app.MapPost("/api/push/inscrever", async (PushEndpoint.InscricaoRequest req, ComprasMonitorDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken) =>
+{
+    var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    return await PushEndpoint.HandleInscreverAsync(db, userId, req, cancellationToken);
+}).RequireAuthorization();
+
+app.MapPost("/api/push/cancelar", async (PushEndpoint.InscricaoRequest req, ComprasMonitorDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken) =>
+{
+    var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    return await PushEndpoint.HandleCancelarAsync(db, userId, req, cancellationToken);
+}).RequireAuthorization();
+
+app.MapGet("/.well-known/assetlinks.json", (IConfiguration config) => PushEndpoint.AssetLinks(config));
 
 app.Run();

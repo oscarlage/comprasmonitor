@@ -38,6 +38,7 @@ transitivo no `.csproj`, com comentário.
 | Serviços em segundo plano | `src/ComprasMonitor.Web/Infrastructure/*BackgroundService.cs`, registrados em `Program.cs` |
 | Telas | `src/ComprasMonitor.Web/Pages/<Área>/` (Razor Pages; pastas protegidas por `AuthorizeFolder` em `Program.cs`) |
 | Banco | `src/ComprasMonitor.Persistence/ComprasMonitorDbContext.cs` + `Migrations/` |
+| App Android (PWA/TWA) e push no celular | `wwwroot/manifest.webmanifest`, `wwwroot/sw.js`, `Web/Infrastructure/WebPush.cs`, `PushEntregaBackgroundService`, `PushEndpoint`; doc em `docs/android.md` |
 | Integração Cowork / Google Drive | `Collector/Integracao/Cowork/`, doc em `docs/integracao/cowork.md` |
 
 ## Regras do projeto

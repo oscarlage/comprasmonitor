@@ -1,0 +1,4 @@
+# Só twa-manifest.json é versionado; o resto é gerado pelo Bubblewrap (ver docs/android.md).
+*
+!.gitignore
+!twa-manifest.json

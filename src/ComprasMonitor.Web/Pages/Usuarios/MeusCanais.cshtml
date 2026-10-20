@@ -30,6 +30,19 @@
 </div>
 
 <div class="cm-card mb-4" style="max-width: 640px;">
+    <h2 class="cm-card-title">Celular (app Android)</h2>
+    <p class="cm-meta">
+        Notificação no celular com os mesmos alertas que iriam por e-mail, mesmo com o app fechado.
+        Abra esta página no app (ou no Chrome do celular) e ative uma vez em cada aparelho.
+    </p>
+    <button type="button" id="cm-push-ativar" class="btn btn-primary">
+        <i class="bi bi-phone-vibrate" aria-hidden="true"></i> Ativar notificações neste aparelho
+    </button>
+    <button type="button" id="cm-push-desativar" class="btn btn-ghost" hidden>Desativar neste aparelho</button>
+    <span id="cm-push-status" class="cm-meta ms-2"></span>
+</div>
+
+<div class="cm-card mb-4" style="max-width: 640px;">
     <h2 class="cm-card-title">Adicionar canal</h2>
     <form method="post" asp-page-handler="Adicionar" class="row g-2 align-items-end">
         <div asp-validation-summary="All" class="text-danger"></div>
@@ -67,7 +80,7 @@
                 {
                     <tr>
                         <td>@canal.Tipo</td>
-                        <td>@(canal.Tipo == NotificationChannelType.Sistema ? "—" : canal.Endereco)</td>
+                        <td>@(canal.Tipo == NotificationChannelType.Sistema ? "—" : canal.Tipo == NotificationChannelType.Push ? $"Aparelho cadastrado em {ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(canal.CreatedAt.UtcDateTime)}" : canal.Endereco)</td>
                         <td>
                             @if (canal.Ativo)
                             {
@@ -77,7 +90,7 @@
                             {
                                 <span class="cm-status status-encerrado">Inativo</span>
                             }
-                            @if (canal.Tipo != NotificationChannelType.Sistema)
+                            @if (canal.Tipo is not (NotificationChannelType.Sistema or NotificationChannelType.Push))
                             {
                                 <span class="cm-meta ms-1">(envio real ainda não configurado)</span>
                             }

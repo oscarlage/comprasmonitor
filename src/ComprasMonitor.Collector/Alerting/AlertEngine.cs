@@ -244,10 +244,15 @@ public static class AlertEngine
 
         var destinatarios = await ResolveDestinatariosAsync(db, alert.CompanyId, alert.ProcessId, rule, cancellationToken);
 
+        // Push no celular acompanha o e-mail: as regras já gravadas por empresa não conhecem
+        // "push", e a escolha foi o aparelho receber exatamente o que iria por e-mail.
+        var incluiPush = rule.Canais.Contains("push") || rule.Canais.Contains("email");
+
         foreach (var usuario in destinatarios)
         {
             var canais = await db.NotificationChannels
-                .Where(c => c.UserId == usuario.Id && c.Ativo && c.Verificado && rule.Canais.Contains(c.Tipo.ToString().ToLower()))
+                .Where(c => c.UserId == usuario.Id && c.Ativo && c.Verificado
+                    && (rule.Canais.Contains(c.Tipo.ToString().ToLower()) || (incluiPush && c.Tipo == NotificationChannelType.Push)))
                 .ToListAsync(cancellationToken);
 
             foreach (var canal in canais)
@@ -259,7 +264,8 @@ public static class AlertEngine
                     UserId = usuario.Id,
                     ChannelId = canal.Id,
                     TipoCanal = canal.Tipo,
-                    EnderecoMascarado = MascarEndereco(canal.Endereco),
+                    // A inscrição push é um JSON longo com chaves — não vale mascarar, só identificar.
+                    EnderecoMascarado = canal.Tipo == NotificationChannelType.Push ? "aparelho" : MascarEndereco(canal.Endereco),
                     Status = AlertDeliveryStatus.Pendente,
                     TokenReconhecimento = Guid.NewGuid().ToString("N"),
                 });

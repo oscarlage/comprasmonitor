@@ -1,0 +1,22 @@
+{
+  "name": "ComprasMonitor — Oportunidades",
+  "short_name": "Oportunidades",
+  "description": "Oportunidades de licitação e alertas do ComprasMonitor.",
+  "lang": "pt-BR",
+  "id": "/Oportunidades/Fortes",
+  "start_url": "/Oportunidades/Fortes",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Fortes a decidir", "url": "/Oportunidades/Fortes" },
+    { "name": "Todas as oportunidades", "url": "/Oportunidades" }
+  ]
+}

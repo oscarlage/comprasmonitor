@@ -31,6 +31,8 @@ public class MeusCanaisModel(ComprasMonitorDbContext db) : PageModel
     {
         if (Input.Tipo == NotificationChannelType.Sistema)
             ModelState.AddModelError(nameof(Input.Tipo), "O canal Sistema já é criado automaticamente.");
+        if (Input.Tipo == NotificationChannelType.Push)
+            ModelState.AddModelError(nameof(Input.Tipo), "O celular é cadastrado pelo botão \"Ativar notificações neste aparelho\".");
 
         if (!ModelState.IsValid)
         {
