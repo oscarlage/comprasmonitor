@@ -1,0 +1,165 @@
+@page "{id:guid}"
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Web.Pages.Oportunidades
+@model ComprasMonitor.Web.Pages.Oportunidades.ExtracaoModel
+@{
+    ViewData["Title"] = "Extração de dados";
+    var ext = Model.Extracao;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Extração de dados</h1>
+        <p class="page-subtitle">
+            @(Model.Oportunidade.ProcessNumber ?? Model.Oportunidade.ExternalId) · @Model.Oportunidade.BuyerEntity
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-page="/Oportunidades/Index" class="btn btn-secondary">Voltar</a>
+        <form method="post" asp-page-handler="Extrair" asp-route-id="@Model.Oportunidade.Id" class="m-0">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i> @(ext is null ? "Extrair dados" : "Reprocessar")
+            </button>
+        </form>
+    </div>
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Info"] as string, false))" />
+
+@if (!Model.Ativa)
+{
+    <div class="alert alert-warning">O extrator está desativado neste ambiente (EXTRACAO_ATIVA). Pedidos ficam na fila até ser ativado.</div>
+}
+
+@if (ext is null)
+{
+    <div class="cm-card">Esta oportunidade ainda não entrou na fila de extração.</div>
+}
+else
+{
+    <div class="cm-card mb-3">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <div class="cm-meta">Situação</div>
+                <span class="cm-status @ExtracaoRotulos.Classe(ext.Situacao)">@ExtracaoRotulos.Situacao(ext.Situacao)</span>
+                <div class="small text-muted mt-1">
+                    Tentativas: @ext.Tentativas
+                    @if (ext.ConcluidaEm is { } c) { <text>· última varredura @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(c)</text> }
+                    @if (ext.ProximaTentativaEm is { } p) { <text>· nova tentativa @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(p)</text> }
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="cm-meta">Encontrado (do órgão)</div>
+                @ext.QtdEmails e-mail(s) · @ext.QtdTelefones telefone(s) · @ext.QtdResponsaveis responsável(is) · @ext.QtdOrganizacoes organização(ões)/unidade(s)
+                <div class="small text-muted">@ext.DocumentosLidos documento(s) lido(s), @ext.DocumentosComFalha com problema</div>
+            </div>
+            <div class="col-md-3">
+                <div class="cm-meta">Órgão</div>
+                @(ext.OrgaoCnpj is { } cnpj ? ComprasMonitor.Collector.Extracao.Cnpj.Formatar(cnpj) : "CNPJ não identificado")
+                <div class="small">@ExtracaoRotulos.Natureza(ext.Natureza) · esfera @ExtracaoRotulos.Esfera(ext.Esfera)</div>
+            </div>
+            <div class="col-md-3">
+                <div class="cm-meta">Regime da contratação</div>
+                Declarado: <strong>@ExtracaoRotulos.Regime(ext.RegimeDeclarado)</strong><br />
+                Esperado: @ExtracaoRotulos.Regime(ext.RegimeEsperado)
+                <div class="small @(ext.SituacaoRegime == SituacaoRegime.Divergente ? "text-danger fw-bold" : "text-muted")">@ExtracaoRotulos.SituacaoRegime(ext.SituacaoRegime)</div>
+                @if (ext.Regulamento is not null) { <div class="small text-muted">@ext.Regulamento</div> }
+            </div>
+            <div class="col-12">
+                <div class="cm-meta">LicitaCore</div>
+                Sincronização: <strong>@ExtracaoRotulos.Sincronizacao(ext.Sincronizacao)</strong>
+                @if (ext.SincronizadaEm is { } s) { <text>em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(s)</text> }
+                @if (ext.LicitaCoreAccountId is { } acc) { <text>· conta #@acc</text> }
+                @if (ext.TentativasSincronizacao > 0) { <text>· @ext.TentativasSincronizacao tentativa(s)</text> }
+                @if (ext.ErroSincronizacao is not null) { <div class="small text-danger">@ext.ErroSincronizacao</div> }
+            </div>
+            @if (ext.Erro is not null)
+            {
+                <div class="col-12">
+                    <div class="cm-meta">Erros</div>
+                    <div class="small text-danger" style="white-space: pre-wrap">@ext.Erro</div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="cm-card mb-3">
+        <h2 class="cm-card-title">Dados extraídos</h2>
+        <p class="cm-card-subtitle">Só dados com vínculo "Órgão" e confiança ≥ @ComprasMonitor.Collector.Extracao.PayloadLicitaCore.ConfiancaMinima vão para o LicitaCore. Contatos de documento público não são considerados elegíveis para campanhas.</p>
+        @if (Model.Dados.Count == 0)
+        {
+            <p class="text-muted mb-0">Nenhum dado extraído.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr><th>Tipo</th><th>Valor</th><th>Vínculo</th><th>Confiança</th><th>Validação</th><th>Origem</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model.Dados)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@ExtracaoRotulos.Tipo(d.Tipo)</td>
+                                <td>
+                                    @(d.Tipo == TipoDado.Telefone ? ComprasMonitor.Collector.Extracao.TelefoneBr.Formatar(d.ValorNormalizado)
+                                      : d.Tipo == TipoDado.Cnpj ? ComprasMonitor.Collector.Extracao.Cnpj.Formatar(d.ValorNormalizado)
+                                      : d.Tipo is TipoDado.Unidade or TipoDado.Fundamentacao ? d.ValorOriginal : d.ValorNormalizado)
+                                    @if (d.Papel is not null) { <div class="small text-muted">@d.Papel</div> }
+                                </td>
+                                <td>@ExtracaoRotulos.Vinculo(d.Vinculo)</td>
+                                <td>@d.Confianca%</td>
+                                <td>@d.Validacao</td>
+                                <td class="small">
+                                    @d.DocumentoNome@(d.Pagina is { } pg ? $", p. {pg}" : "")
+                                    @if (d.Trecho is not null)
+                                    {
+                                        <details><summary class="text-muted">trecho</summary><span class="text-muted">@d.Trecho</span></details>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="cm-card">
+        <h2 class="cm-card-title">Documentos</h2>
+        <p class="cm-card-subtitle">Os arquivos foram apagados após a leitura; ficam só estes metadados.</p>
+        @if (Model.Documentos.Count == 0)
+        {
+            <p class="text-muted mb-0">Nenhum documento processado.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Documento</th><th>Formato</th><th>Situação</th><th>Páginas</th><th>Tamanho</th><th>SHA-256</th><th>Erro</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in Model.Documentos)
+                        {
+                            <tr>
+                                <td class="small">
+                                    @if (d.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <a href="@d.Url" target="_blank" rel="noopener noreferrer">@d.Nome</a>
+                                    }
+                                    else { @d.Nome }
+                                </td>
+                                <td>@d.Formato</td>
+                                <td>@ExtracaoRotulos.Documento(d.Situacao)</td>
+                                <td>@d.Paginas</td>
+                                <td class="text-nowrap">@(d.Bytes is { } b && b > 0 ? $"{b / 1024.0:0} KB" : "")</td>
+                                <td class="small"><code>@d.Sha256?[..12]</code></td>
+                                <td class="small text-danger">@d.Erro</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}

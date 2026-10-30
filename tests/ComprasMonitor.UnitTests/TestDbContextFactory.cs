@@ -2,6 +2,8 @@ using ComprasMonitor.Collector;
 using ComprasMonitor.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace ComprasMonitor.UnitTests;
 
@@ -24,7 +26,8 @@ public sealed class TestDbContextFactory : IDisposable
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
 
-        var builder = new DbContextOptionsBuilder<ComprasMonitorDbContext>().UseSqlite(_connection);
+        var builder = new DbContextOptionsBuilder<ComprasMonitorDbContext>().UseSqlite(_connection)
+            .ReplaceService<IModelCustomizer, SqliteDateTimeOffsetCustomizer>();
         if (logTo is not null)
             builder = builder.LogTo(logTo, Microsoft.Extensions.Logging.LogLevel.Information).EnableSensitiveDataLogging();
         var options = builder.Options;
@@ -37,5 +40,26 @@ public sealed class TestDbContextFactory : IDisposable
     {
         Db.Dispose();
         _connection.Dispose();
+    }
+
+    /// <summary>
+    /// O SQLite não compara nem ordena DateTimeOffset no SQL (o Postgres sim). A fila da extração
+    /// filtra por "próxima tentativa ≤ agora" no banco; guardar os ticks UTC preserva ordem e
+    /// precisão sem mudar o modelo de produção (que já grava tudo em UTC — ver AGENTS.md).
+    /// </summary>
+    private sealed class SqliteDateTimeOffsetCustomizer(ModelCustomizerDependencies dependencies) : ModelCustomizer(dependencies)
+    {
+        private static readonly ValueConverter<DateTimeOffset, long> Ticks =
+            new(v => v.UtcTicks, v => new DateTimeOffset(v, TimeSpan.Zero));
+        private static readonly ValueConverter<DateTimeOffset?, long?> TicksOpcional =
+            new(v => v.HasValue ? v.Value.UtcTicks : null, v => v.HasValue ? new DateTimeOffset(v.Value, TimeSpan.Zero) : null);
+
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            foreach (var propriedade in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetProperties())
+                         .Where(p => p.ClrType == typeof(DateTimeOffset) || p.ClrType == typeof(DateTimeOffset?)))
+                propriedade.SetValueConverter(propriedade.ClrType == typeof(DateTimeOffset) ? Ticks : TicksOpcional);
+        }
     }
 }

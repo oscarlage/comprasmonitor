@@ -40,6 +40,7 @@ transitivo no `.csproj`, com comentário.
 | Banco | `src/ComprasMonitor.Persistence/ComprasMonitorDbContext.cs` + `Migrations/` |
 | App Android (PWA/TWA) e push no celular | `wwwroot/manifest.webmanifest`, `wwwroot/sw.js`, `Web/Infrastructure/WebPush.cs`, `PushEntregaBackgroundService`, `PushEndpoint`; doc em `docs/android.md` |
 | Integração Cowork / Google Drive | `Collector/Integracao/Cowork/`, doc em `docs/integracao/cowork.md` |
+| Extração de dados de editais e envio ao LicitaCore | `Collector/Extracao/`, `ExtracaoBackgroundService`, doc em `docs/integracao/licitacore.md` |
 
 ## Regras do projeto
 

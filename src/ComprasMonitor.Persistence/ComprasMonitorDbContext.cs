@@ -62,6 +62,10 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<ConnectorRunLog> ConnectorRunLogs => Set<ConnectorRunLog>();
     public DbSet<ConnectorSetting> ConnectorSettings => Set<ConnectorSetting>();
     public DbSet<CollectionScope> CollectionScopes => Set<CollectionScope>();
+    // Extração de dados dos documentos das oportunidades — global como Opportunities.
+    public DbSet<ExtracaoEdital> ExtracoesEditais => Set<ExtracaoEdital>();
+    public DbSet<DadoExtraido> DadosExtraidos => Set<DadoExtraido>();
+    public DbSet<DocumentoExtracao> DocumentosExtracao => Set<DocumentoExtracao>();
     // Integração Cowork (Drive) — cursor global da Changes API, sem empresa.
     public DbSet<DriveSyncState> DriveSyncStates => Set<DriveSyncState>();
 
@@ -347,6 +351,55 @@ public sealed class ComprasMonitorDbContext(
             b.HasIndex(x => new { x.OpportunityId, x.Url }).IsUnique();
             b.HasOne(x => x.Opportunity).WithMany(x => x.Documents).HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
             b.Property(x => x.DownloadStatus).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<ExtracaoEdital>(b =>
+        {
+            b.HasIndex(x => x.OpportunityId).IsUnique();
+            b.HasIndex(x => new { x.Situacao, x.Prioridade });
+            b.HasIndex(x => x.Sincronizacao);
+            b.HasOne(x => x.Opportunity).WithMany().HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.Sincronizacao).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.Esfera).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.Natureza).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.RegimeDeclarado).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.RegimeEsperado).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.SituacaoRegime).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.OrgaoCnpj).HasMaxLength(14);
+            b.Property(x => x.Regulamento).HasMaxLength(300);
+            b.Property(x => x.Erro).HasMaxLength(2000);
+            b.Property(x => x.ErroSincronizacao).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<DadoExtraido>(b =>
+        {
+            b.HasIndex(x => new { x.ExtracaoId, x.Tipo });
+            b.HasIndex(x => new { x.Tipo, x.ValorNormalizado });
+            b.HasOne(x => x.Extracao).WithMany(x => x.Dados).HasForeignKey(x => x.ExtracaoId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Vinculo).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Validacao).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.ValorOriginal).HasMaxLength(500);
+            b.Property(x => x.ValorNormalizado).HasMaxLength(500);
+            b.Property(x => x.Papel).HasMaxLength(120);
+            b.Property(x => x.Metodo).HasMaxLength(60);
+            b.Property(x => x.DocumentoNome).HasMaxLength(300);
+            b.Property(x => x.DocumentoUrl).HasMaxLength(1000);
+            b.Property(x => x.Trecho).HasMaxLength(400);
+        });
+
+        modelBuilder.Entity<DocumentoExtracao>(b =>
+        {
+            b.HasIndex(x => x.ExtracaoId);
+            b.HasIndex(x => x.Sha256);
+            b.HasOne(x => x.Extracao).WithMany(x => x.Documentos).HasForeignKey(x => x.ExtracaoId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Nome).HasMaxLength(300);
+            b.Property(x => x.Url).HasMaxLength(1000);
+            b.Property(x => x.Formato).HasMaxLength(20);
+            b.Property(x => x.Sha256).HasMaxLength(64);
+            b.Property(x => x.Erro).HasMaxLength(1000);
         });
 
         modelBuilder.Entity<OpportunityKeywordHit>(b =>

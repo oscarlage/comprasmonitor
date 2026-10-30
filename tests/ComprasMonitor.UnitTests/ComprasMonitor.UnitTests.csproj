@@ -31,6 +31,8 @@
   <ItemGroup>
     <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\**\*.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\**\*.pdf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\**\*.docx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -72,6 +72,18 @@ builder.Services.AddScoped<ComprasMonitor.Collector.Integracao.Cowork.AnaliseSer
 builder.Services.AddHostedService<EnviarParaAnaliseBackgroundService>();
 builder.Services.AddHostedService<SincronizarAnalisesBackgroundService>();
 
+// Extrator de dados dos documentos das oportunidades + sincronização com o LicitaCore — ver
+// docs/integracao/licitacore.md. Download só pelo handler com proteção de SSRF.
+builder.Services.AddSingleton(ComprasMonitor.Collector.Extracao.ExtracaoOptions.From(builder.Configuration));
+builder.Services.AddHttpClient(ComprasMonitor.Collector.Extracao.DownloadSeguro.HttpClientName, http =>
+{
+    // O limite efetivo é por documento (EXTRACAO_TIMEOUT_DOWNLOAD_SEGUNDOS, via CancellationToken).
+    http.Timeout = TimeSpan.FromMinutes(10);
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("ComprasMonitor-Extrator/1.0");
+}).ConfigurePrimaryHttpMessageHandler(ComprasMonitor.Collector.Extracao.DownloadSeguro.CriarHandler);
+builder.Services.AddHttpClient(ComprasMonitor.Collector.Extracao.LicitaCoreClient.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHostedService<ExtracaoBackgroundService>();
+
 // Notificações do app Android (PWA/TWA) por Web Push — ver PushEntregaBackgroundService.
 builder.Services.AddHttpClient(PushEntregaBackgroundService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddHostedService<PushEntregaBackgroundService>();

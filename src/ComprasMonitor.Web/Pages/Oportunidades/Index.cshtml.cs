@@ -16,9 +16,14 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// </summary>
 public class IndexModel(
     ComprasMonitorDbContext db,
-    OportunidadeAdicionar adicionar) : PageModel
+    OportunidadeAdicionar adicionar,
+    ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes) : PageModel
 {
     public List<Opportunity> Oportunidades { get; set; } = [];
+    /// <summary>Resumo da extração de dados por oportunidade exibida (só contadores — o detalhe
+    /// fica em /Oportunidades/Extracao, para não pesar a listagem).</summary>
+    public Dictionary<Guid, ExtracaoEdital> Extracoes { get; set; } = [];
+    public bool ExtracaoAtiva => extracaoOpcoes.Ativa;
     /// <summary>Oportunidades da lista que a empresa já adicionou aos processos: chave
     /// "portal|idExterno" → processo.</summary>
     public Dictionary<string, Guid> Adicionadas { get; set; } = [];
@@ -130,7 +135,43 @@ public class IndexModel(
                 .ToListAsync())
             .GroupBy(x => Chave(x.Portal, x.ExternalProcessId))
             .ToDictionary(g => g.Key, g => g.First().ProcessId);
+
+        var oppIds = Oportunidades.Select(o => o.Id).ToList();
+        Extracoes = await db.ExtracoesEditais.AsNoTracking()
+            .Where(e => oppIds.Contains(e.OpportunityId))
+            .Select(e => new ExtracaoEdital
+            {
+                Id = e.Id, OpportunityId = e.OpportunityId, Situacao = e.Situacao, ConcluidaEm = e.ConcluidaEm,
+                QtdEmails = e.QtdEmails, QtdTelefones = e.QtdTelefones, QtdResponsaveis = e.QtdResponsaveis,
+                QtdOrganizacoes = e.QtdOrganizacoes, Sincronizacao = e.Sincronizacao,
+                RegimeDeclarado = e.RegimeDeclarado, SituacaoRegime = e.SituacaoRegime
+            })
+            .ToDictionaryAsync(e => e.OpportunityId);
     }
+
+    /// <summary>Extração manual de um edital (ou reprocessamento): vai para o topo da fila do worker.</summary>
+    public async Task<IActionResult> OnPostExtrairAsync(Guid opportunityId, CancellationToken ct)
+    {
+        await ComprasMonitor.Collector.Extracao.ExtracaoService.SolicitarAsync(db, opportunityId, DateTimeOffset.UtcNow, ct);
+        TempData["Info"] = MensagemExtracao(1);
+        return RedirectToPage();
+    }
+
+    /// <summary>Extração em lote dos editais selecionados na lista (até 100, o tamanho da página).</summary>
+    public async Task<IActionResult> OnPostExtrairLoteAsync(List<Guid> ids, CancellationToken ct)
+    {
+        var selecionados = ids.Distinct().Take(100).ToList();
+        foreach (var id in selecionados)
+            await ComprasMonitor.Collector.Extracao.ExtracaoService.SolicitarAsync(db, id, DateTimeOffset.UtcNow, ct);
+        TempData[selecionados.Count == 0 ? "Erro" : "Info"] = selecionados.Count == 0
+            ? "Selecione ao menos uma oportunidade para extrair."
+            : MensagemExtracao(selecionados.Count);
+        return RedirectToPage();
+    }
+
+    private string MensagemExtracao(int total) => ExtracaoAtiva
+        ? $"{total} extração(ões) no topo da fila — o resultado aparece em alguns minutos."
+        : $"{total} extração(ões) registrada(s), mas o extrator está desativado neste ambiente.";
 
     /// <summary>Adiciona a oportunidade aos processos monitorados e abre o processo criado (ou o
     /// já existente, se a empresa já a tinha adicionado).</summary>
