@@ -38,4 +38,8 @@ public sealed class User
     /// <summary>Convite de demonstração (trial): acesso somente leitura à empresa demo,
     /// válido até este instante. Nulo para usuários comuns. Ver TrialDemo.</summary>
     public DateTimeOffset? ExpiresAt { get; set; }
+
+    /// <summary>Identidade no AuthCore (claim <c>sub</c>), gravada no primeiro login por lá.
+    /// Depois disso o vínculo é por ela, não mais pelo e-mail.</summary>
+    public string? AuthcoreIdentityId { get; set; }
 }

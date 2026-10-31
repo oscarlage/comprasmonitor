@@ -10,6 +10,14 @@
         <h1 class="cm-h2 mt-2 mb-0">ComprasMonitor</h1>
         <p class="cm-meta">Entrar na sua conta</p>
     </div>
+    @if (Model.AvisoAuthcore is not null)
+    {
+        <div class="alert alert-warning small">@Model.AvisoAuthcore</div>
+    }
+    <a href="/auth/authcore" class="btn btn-secondary w-100 mb-3">
+        <i class="bi bi-person-badge" aria-hidden="true"></i> Entrar com a conta 3IPCloud
+    </a>
+    <p class="cm-meta text-center mb-3">ou com e-mail e senha</p>
     <form method="post">
         <div asp-validation-summary="All" class="text-danger"></div>
 

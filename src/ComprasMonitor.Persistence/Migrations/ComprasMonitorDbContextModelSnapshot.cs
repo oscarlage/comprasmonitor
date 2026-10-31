@@ -2674,6 +2674,10 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<bool>("Active")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("AuthcoreIdentityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
@@ -2703,6 +2707,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("text[]");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthcoreIdentityId")
+                        .IsUnique();
 
                     b.HasIndex("CompanyId");
 

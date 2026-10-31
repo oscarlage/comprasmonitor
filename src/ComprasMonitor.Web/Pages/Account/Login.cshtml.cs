@@ -1,10 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using ComprasMonitor.Web.Infrastructure;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -19,10 +16,22 @@ public class LoginModel(ComprasMonitorDbContext db) : PageModel
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
-    public void OnGet(string? email)
+    /// <summary>Retorno do login pelo AuthCore (/signin-authcore), em texto para o usuário.</summary>
+    public string? AvisoAuthcore { get; set; }
+
+    public void OnGet(string? email, string? authcore)
     {
         if (!string.IsNullOrWhiteSpace(email))
             Input.Email = email;
+        AvisoAuthcore = authcore switch
+        {
+            "indisponivel" => "O login pela conta 3IPCloud ainda não está disponível. Entre com e-mail e senha.",
+            "sessao" => "A tentativa de login expirou. Tente de novo.",
+            "sem-usuario" => "Sua conta 3IPCloud não tem acesso a este Compras Monitor. Peça ao administrador da sua empresa para cadastrar seu e-mail.",
+            "recusado" => "Acesso não permitido para esta conta.",
+            "falha" => "Não foi possível concluir o login pela conta 3IPCloud. Tente de novo ou entre com e-mail e senha.",
+            _ => null
+        };
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -51,22 +60,7 @@ public class LoginModel(ComprasMonitorDbContext db) : PageModel
             return Page();
         }
 
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.Name),
-            new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.Role.ToString()),
-            new(AppClaimTypes.CompanyId, user.CompanyId.ToString()),
-        };
-        AuthenticationProperties? props = null;
-        if (user.ExpiresAt is { } expira)
-        {
-            claims.Add(new(AppClaimTypes.TrialExpiresAt, expira.ToString("O")));
-            props = new AuthenticationProperties { IsPersistent = true, ExpiresUtc = expira, AllowRefresh = false };
-        }
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), props);
+        await SessaoUsuario.EntrarAsync(HttpContext, user);
 
         return user.ExpiresAt is null ? RedirectToPage("/Processos/Index") : RedirectToPage("/Dashboard/Index");
     }

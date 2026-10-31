@@ -90,6 +90,8 @@ public sealed class ComprasMonitorDbContext(
         modelBuilder.Entity<User>(b =>
         {
             b.HasIndex(x => x.Email).IsUnique();
+            b.HasIndex(x => x.AuthcoreIdentityId).IsUnique();
+            b.Property(x => x.AuthcoreIdentityId).HasMaxLength(64);
             b.HasOne(x => x.Company).WithMany(x => x.Users).HasForeignKey(x => x.CompanyId);
             // O login precisa localizar o usuário pelo e-mail antes de saber a empresa —
             // esse é o único caminho autorizado a usar IgnoreQueryFilters() nesta entidade,

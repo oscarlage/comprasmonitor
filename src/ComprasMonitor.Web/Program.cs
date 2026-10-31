@@ -94,6 +94,7 @@ builder.Services.AddSingleton<ComprasMonitor.Web.Infrastructure.Integracao3ip.In
 builder.Services.AddSingleton<ILoggerProvider, ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreLoggerProvider>();
 builder.Services.AddHttpClient(ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreBackgroundService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHostedService<ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreBackgroundService>();
+builder.Services.AddHttpClient(ComprasMonitor.Web.Infrastructure.Integracao3ip.AuthCoreLogin.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(15));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -167,6 +168,7 @@ app.MapGet("/health/db", async (ComprasMonitorDbContext db) =>
 
 // Protocolo 3ip-integracao/1: configuração e provisionamento vindos do BillingCore.
 ComprasMonitor.Web.Infrastructure.Integracao3ip.Integracao3ipEndpoints.Map(app);
+ComprasMonitor.Web.Infrastructure.Integracao3ip.AuthCoreLogin.Map(app);
 
 // Alimentado pela extensão de navegador (browser-extension/) — captura passiva no
 // navegador comum do usuário, alternativa ao coletor automatizado permanentemente

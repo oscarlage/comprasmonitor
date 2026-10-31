@@ -41,6 +41,7 @@ transitivo no `.csproj`, com comentário.
 | App Android (PWA/TWA) e push no celular | `wwwroot/manifest.webmanifest`, `wwwroot/sw.js`, `Web/Infrastructure/WebPush.cs`, `PushEntregaBackgroundService`, `PushEndpoint`; doc em `docs/android.md` |
 | Integração Cowork / Google Drive | `Collector/Integracao/Cowork/`, doc em `docs/integracao/cowork.md` |
 | Extração de dados de editais e envio ao LicitaCore | `Collector/Extracao/`, `ExtracaoBackgroundService`, doc em `docs/integracao/licitacore.md` |
+| BillingCore/AuthCore/SupportCore (protocolo 3IP), destinos da coleta, chamados | `Web/Infrastructure/Integracao3ip/`, `Collector/Integracao3ip/`, `Collector/Extracao/EntregaOrgaos.cs`, doc em `docs/integracao/3ip.md` |
 
 ## Regras do projeto
 

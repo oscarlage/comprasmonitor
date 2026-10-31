@@ -30,11 +30,17 @@ public sealed class TestDbContextFactory : IDisposable
             .ReplaceService<IModelCustomizer, SqliteDateTimeOffsetCustomizer>();
         if (logTo is not null)
             builder = builder.LogTo(logTo, Microsoft.Extensions.Logging.LogLevel.Information).EnableSensitiveDataLogging();
-        var options = builder.Options;
+        _options = builder.Options;
 
-        Db = new ComprasMonitorDbContext(options, new FixedCurrentCompanyAccessor(companyId));
+        Db = new ComprasMonitorDbContext(_options, new FixedCurrentCompanyAccessor(companyId));
         Db.Database.EnsureCreated();
     }
+
+    private readonly DbContextOptions<ComprasMonitorDbContext> _options;
+
+    /// <summary>Outro contexto no mesmo banco — para código que abre um contexto por empresa.</summary>
+    public ComprasMonitorDbContext NovoContexto(Guid? companyId = null) =>
+        new(_options, new FixedCurrentCompanyAccessor(companyId ?? CompanyId));
 
     public void Dispose()
     {
