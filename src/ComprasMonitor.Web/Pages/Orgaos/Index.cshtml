@@ -1,0 +1,107 @@
+@page
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Web.Pages.Oportunidades
+@model ComprasMonitor.Web.Pages.Orgaos.IndexModel
+@{
+    ViewData["Title"] = "Órgãos coletados";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Órgãos coletados</h1>
+        <p class="page-subtitle">
+            Dados do órgão extraídos dos editais, sem duplicidade: @Model.Resumo.Orgaos órgão(s) ·
+            @Model.Resumo.Emails e-mail(s) · @Model.Resumo.Telefones telefone(s) · @Model.Resumo.Responsaveis responsável(is)
+        </p>
+    </div>
+</div>
+
+<form method="get" class="cm-card mb-4 row g-3 align-items-end">
+    <div class="col-md-4">
+        <label for="busca" class="form-label">Buscar</label>
+        <input type="search" id="busca" name="busca" class="form-control" value="@Model.Busca" placeholder="Nome, CNPJ, e-mail ou responsável" />
+    </div>
+    <div class="col-md-2">
+        <label for="uf" class="form-label">UF</label>
+        <select id="uf" name="uf" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var uf in Model.Ufs) { <option value="@uf" selected="@(uf == Model.Uf)">@uf</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="esfera" class="form-label">Esfera</label>
+        <select id="esfera" name="esfera" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var e in Enum.GetValues<EsferaAdministrativa>()) { <option value="@e" selected="@(e == Model.Esfera)">@ExtracaoRotulos.Esfera(e)</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="natureza" class="form-label">Natureza</label>
+        <select id="natureza" name="natureza" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var n in Enum.GetValues<NaturezaJuridica>()) { <option value="@n" selected="@(n == Model.Natureza)">@ExtracaoRotulos.Natureza(n)</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <div class="form-check mb-2">
+            <input type="checkbox" id="soComContato" name="soComContato" value="true" class="form-check-input" checked="@Model.SoComContato" />
+            <label for="soComContato" class="form-check-label">Com e-mail ou telefone</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+</form>
+
+<div class="cm-card">
+    @if (Model.Linhas.Count == 0)
+    {
+        <p class="m-0 text-muted">Nenhum órgão encontrado. Os órgãos entram aqui à medida que os editais são lidos.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Órgão</th><th>CNPJ</th><th>Local</th><th>Natureza / esfera</th>
+                        <th class="text-end">Editais</th><th class="text-end">E-mails</th><th class="text-end">Telefones</th>
+                        <th class="text-end">Responsáveis</th><th>Última coleta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Linhas)
+                    {
+                        <tr>
+                            <td><a asp-page="/Orgaos/Detalhe" asp-route-id="@o.Id">@o.Nome</a></td>
+                            <td class="text-nowrap">@ComprasMonitor.Collector.Extracao.Cnpj.Formatar(o.Cnpj)</td>
+                            <td>@(o.Municipio is null ? o.Uf : $"{o.Municipio}/{o.Uf}")</td>
+                            <td class="small">@ExtracaoRotulos.Natureza(o.Natureza)<br /><span class="text-muted">@ExtracaoRotulos.Esfera(o.Esfera)</span></td>
+                            <td class="text-end">@o.QtdEditais</td>
+                            <td class="text-end">@o.Emails</td>
+                            <td class="text-end">@o.Telefones</td>
+                            <td class="text-end">@o.Responsaveis</td>
+                            <td class="small text-nowrap">@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(o.UltimaColetaEm)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">@Model.Total órgão(s) · página @Model.Pagina de @Model.TotalPaginas</span>
+                <div class="d-flex gap-2">
+                    @if (Model.Pagina > 1) { <a class="btn btn-secondary btn-sm" asp-all-route-data="@Rota(Model.Pagina - 1)">Anterior</a> }
+                    @if (Model.Pagina < Model.TotalPaginas) { <a class="btn btn-secondary btn-sm" asp-all-route-data="@Rota(Model.Pagina + 1)">Próxima</a> }
+                </div>
+            </nav>
+        }
+    }
+</div>
+
+@functions {
+    private Dictionary<string, string> Rota(int pagina) => new()
+    {
+        ["busca"] = Model.Busca ?? "", ["uf"] = Model.Uf ?? "", ["esfera"] = Model.Esfera?.ToString() ?? "",
+        ["natureza"] = Model.Natureza?.ToString() ?? "", ["soComContato"] = Model.SoComContato ? "true" : "", ["p"] = pagina.ToString()
+    };
+}

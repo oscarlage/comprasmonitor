@@ -406,6 +406,38 @@ public class ExtracaoTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(_pastaTemp));
     }
 
+    [Fact]
+    public async Task Consolidacao_DoisEditaisDoMesmoCnpj_UmOrgaoEContatosSemDuplicar()
+    {
+        using var f = new TestDbContextFactory(Guid.Empty);
+        var opp1 = NovaOportunidade();
+        var opp2 = NovaOportunidade();
+        opp2.ExternalId = "76970326000103-1-000108/2025";
+        f.Db.Opportunities.AddRange(opp1, opp2);
+        await f.Db.SaveChangesAsync();
+        var ext1 = await ProcessarAsync(f, opp1, RespostaColorado, EditalColorado);
+        var ext2 = await ProcessarAsync(f, opp2, RespostaColorado, EditalColorado);
+
+        Assert.Equal(2, await ConsolidacaoOrgaos.ConsolidarPendentesAsync(f.Db, 10, Agora, NullLogger.Instance, default));
+        // Segunda passada não tem pendente; reprocessar um edital não conta de novo.
+        Assert.Equal(0, await ConsolidacaoOrgaos.ConsolidarPendentesAsync(f.Db, 10, Agora, NullLogger.Instance, default));
+        await f.Db.ExtracoesEditais.Where(e => e.Id == ext1.Id).ExecuteUpdateAsync(u => u.SetProperty(e => e.ConsolidadaEm, (DateTimeOffset?)null));
+        f.Db.ChangeTracker.Clear();
+        Assert.Equal(1, await ConsolidacaoOrgaos.ConsolidarPendentesAsync(f.Db, 10, Agora, NullLogger.Instance, default));
+
+        f.Db.ChangeTracker.Clear();
+        var orgao = await f.Db.OrgaosColetados.Include(o => o.Contatos).ThenInclude(c => c.Origens).SingleAsync();
+        Assert.Equal("76970326000103", orgao.Cnpj);
+        Assert.Equal(2, orgao.QtdEditais);
+        Assert.Equal(NaturezaJuridica.AdministracaoDireta, orgao.Natureza);
+        var email = Assert.Single(orgao.Contatos, c => c.Tipo == TipoContatoOrgao.Email);
+        Assert.Equal("licitacao@colorado.pr.gov.br", email.Chave);
+        Assert.Equal(2, email.QtdEditais);
+        Assert.Equal(new[] { ext1.Id, ext2.Id }.Order(), email.Origens.Select(o => o.ExtracaoId).Order());
+        Assert.All(orgao.Contatos, c => Assert.Equal(c.Origens.Count, c.QtdEditais));
+        Assert.Equal(orgao.Contatos.Count, orgao.Contatos.Select(c => (c.Tipo, c.Chave)).Distinct().Count());
+    }
+
     [Fact] // cenário 3: documento lido sem nenhum dado ≠ falha
     public async Task EditalSemDados_NenhumDadoAdicional()
     {

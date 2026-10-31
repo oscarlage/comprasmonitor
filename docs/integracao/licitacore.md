@@ -75,6 +75,19 @@ segundo não conseguiu ler.
   conferência; nada é sobrescrito.
 - **Reprocessamento** substitui os dados daquela extração (uma linha por oportunidade).
 
+## Cadastro de órgãos (deduplicação)
+
+`ConsolidacaoOrgaos` roda a cada ciclo do `ExtracaoBackgroundService`, depois da extração, e leva
+cada extração concluída para `OrgaosColetados` / `ContatosOrgaos` / `OrigensContatosOrgaos`
+(globais, sem empresa). Tela: **Órgãos** (`Pages/Orgaos`).
+
+- Um órgão por CNPJ válido; extração sem CNPJ válido não entra (não há como atribuir o dado).
+- Só entra dado do órgão, não inválido e com confiança ≥ `PayloadLicitaCore.ConfiancaMinima` (50).
+- Contato único por órgão + tipo + chave: e-mail em minúsculas, telefone só dígitos (DDI+DDD),
+  nome e unidade normalizados (`KeywordNormalizer`), domínio do site.
+- Uma origem por contato e edital (índice único): reprocessar o edital não duplica nem conta de novo.
+- As origens não têm chave estrangeira para a extração — sobrevivem à retenção de oportunidades.
+
 ## Formatos e limites
 
 PDF com texto, DOCX e ZIP (até 2 níveis, 200 entradas, razão de compressão ≤ 150, orçamento total

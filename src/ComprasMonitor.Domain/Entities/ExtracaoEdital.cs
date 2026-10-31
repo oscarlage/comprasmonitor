@@ -92,6 +92,8 @@ public sealed class ExtracaoEdital
     public DateTimeOffset CriadaEm { get; set; }
     public DateTimeOffset? IniciadaEm { get; set; }
     public DateTimeOffset? ConcluidaEm { get; set; }
+    /// <summary>Quando os dados entraram no cadastro de órgãos (<c>OrgaoColetado</c>); nulo = ainda não.</summary>
+    public DateTimeOffset? ConsolidadaEm { get; set; }
     public string? Erro { get; set; }
 
     public int DocumentosLidos { get; set; }

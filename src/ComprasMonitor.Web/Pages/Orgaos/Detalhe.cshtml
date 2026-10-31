@@ -1,0 +1,64 @@
+@page "{id:guid}"
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Web.Pages.Oportunidades
+@using ComprasMonitor.Web.Pages.Orgaos
+@model ComprasMonitor.Web.Pages.Orgaos.DetalheModel
+@{
+    ViewData["Title"] = Model.Orgao.Nome;
+    var o = Model.Orgao;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@o.Nome</h1>
+        <p class="page-subtitle">
+            CNPJ @ComprasMonitor.Collector.Extracao.Cnpj.Formatar(o.Cnpj)
+            @if (o.Municipio is not null || o.Uf is not null) { <text>· @(o.Municipio is null ? o.Uf : $"{o.Municipio}/{o.Uf}")</text> }
+            · @ExtracaoRotulos.Natureza(o.Natureza) · esfera @ExtracaoRotulos.Esfera(o.Esfera) · regime @ExtracaoRotulos.Regime(o.Regime)
+        </p>
+        <p class="small text-muted m-0">
+            @o.QtdEditais edital(is) lido(s) · primeira coleta @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(o.PrimeiraColetaEm)
+            · última @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(o.UltimaColetaEm)
+        </p>
+    </div>
+    <a asp-page="/Orgaos/Index" class="btn btn-secondary">Voltar</a>
+</div>
+
+@if (Model.Contatos.Count == 0)
+{
+    <div class="cm-card">Nenhum contato do órgão com confiança suficiente foi encontrado nos editais lidos.</div>
+}
+
+@foreach (var grupo in Model.Contatos.GroupBy(c => c.Tipo))
+{
+    <div class="cm-card mb-3">
+        <h2 class="h6 mb-3">@DetalheModel.Tipo(grupo.Key) (@grupo.Count())</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle m-0">
+                <thead>
+                    <tr><th>Valor</th><th>Cargo / papel</th><th class="text-end">Confiança</th><th class="text-end">Editais</th><th>Origem mais recente</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in grupo)
+                    {
+                        var ultima = c.Origens.FirstOrDefault();
+                        <tr>
+                            <td>@(c.Tipo == TipoContatoOrgao.Telefone ? DetalheModel.Telefone(c.Valor) : c.Valor)</td>
+                            <td>@c.Papel</td>
+                            <td class="text-end">@c.ConfiancaMaxima</td>
+                            <td class="text-end">@c.QtdEditais</td>
+                            <td class="small">
+                                @if (ultima is not null)
+                                {
+                                    <a asp-page="/Oportunidades/Extracao" asp-route-id="@ultima.OportunidadeId">@ultima.DocumentoNome</a>
+                                    @if (ultima.Pagina is { } pg) { <text>· p. @pg</text> }
+                                    @if (ultima.Trecho is not null) { <div class="text-muted">“@ultima.Trecho”</div> }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

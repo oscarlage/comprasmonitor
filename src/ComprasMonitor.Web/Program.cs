@@ -16,6 +16,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Agenda");
     options.Conventions.AuthorizeFolder("/Processos");
     options.Conventions.AuthorizeFolder("/Oportunidades");
+    options.Conventions.AuthorizeFolder("/Orgaos");
     options.Conventions.AuthorizeFolder("/Empresa");
     options.Conventions.AuthorizeFolder("/Usuarios");
     options.Conventions.AuthorizeFolder("/Conectores");

@@ -18,6 +18,10 @@
     <i class="bi bi-search" aria-hidden="true"></i>
     <span>Oportunidades</span>
 </a>
+<a class="cm-nav-link @(IsActive("/Orgaos") ? "active" : "")" asp-page="/Orgaos/Index">
+    <i class="bi bi-bank" aria-hidden="true"></i>
+    <span>Órgãos</span>
+</a>
 @if (!User.HasClaim(c => c.Type == ComprasMonitor.Web.Infrastructure.AppClaimTypes.TrialExpiresAt))
 {
 <div class="cm-nav-section" role="presentation"><span>Configurações</span></div>

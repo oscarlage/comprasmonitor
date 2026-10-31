@@ -86,6 +86,13 @@ public sealed class ExtracaoBackgroundService(
         if (processadas + falhas > 0)
             logger.LogInformation("Extração: {Processadas} edital(is) processado(s), {Falhas} com erro inesperado", processadas, falhas);
 
+        await using (var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
+        {
+            var consolidadas = await ConsolidacaoOrgaos.ConsolidarPendentesAsync(db, 200, DateTimeOffset.UtcNow, logger, ct);
+            if (consolidadas > 0)
+                logger.LogInformation("Extração: {Total} resultado(s) levado(s) ao cadastro de órgãos", consolidadas);
+        }
+
         if (opcoes.LicitaCoreConfigurado)
         {
             await using var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty);

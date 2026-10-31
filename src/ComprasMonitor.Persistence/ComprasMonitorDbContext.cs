@@ -66,6 +66,10 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<ExtracaoEdital> ExtracoesEditais => Set<ExtracaoEdital>();
     public DbSet<DadoExtraido> DadosExtraidos => Set<DadoExtraido>();
     public DbSet<DocumentoExtracao> DocumentosExtracao => Set<DocumentoExtracao>();
+    // Cadastro de órgãos consolidado dos editais — global, como as oportunidades.
+    public DbSet<OrgaoColetado> OrgaosColetados => Set<OrgaoColetado>();
+    public DbSet<ContatoOrgao> ContatosOrgaos => Set<ContatoOrgao>();
+    public DbSet<OrigemContatoOrgao> OrigensContatosOrgaos => Set<OrigemContatoOrgao>();
     // Integração Cowork (Drive) — cursor global da Changes API, sem empresa.
     public DbSet<DriveSyncState> DriveSyncStates => Set<DriveSyncState>();
 
@@ -387,6 +391,41 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.DocumentoNome).HasMaxLength(300);
             b.Property(x => x.DocumentoUrl).HasMaxLength(1000);
             b.Property(x => x.Trecho).HasMaxLength(400);
+        });
+
+        modelBuilder.Entity<OrgaoColetado>(b =>
+        {
+            b.HasIndex(x => x.Cnpj).IsUnique();
+            b.HasIndex(x => new { x.Uf, x.Esfera });
+            b.Property(x => x.Cnpj).HasMaxLength(14);
+            b.Property(x => x.Nome).HasMaxLength(300);
+            b.Property(x => x.Uf).HasMaxLength(2);
+            b.Property(x => x.Municipio).HasMaxLength(200);
+            b.Property(x => x.Esfera).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.Natureza).HasConversion<string>().HasMaxLength(40);
+            b.Property(x => x.Regime).HasConversion<string>().HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<ContatoOrgao>(b =>
+        {
+            b.HasIndex(x => new { x.OrgaoId, x.Tipo, x.Chave }).IsUnique();
+            b.HasIndex(x => new { x.Tipo, x.Chave });
+            b.HasOne(x => x.Orgao).WithMany(x => x.Contatos).HasForeignKey(x => x.OrgaoId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Chave).HasMaxLength(300);
+            b.Property(x => x.Valor).HasMaxLength(300);
+            b.Property(x => x.Papel).HasMaxLength(120);
+        });
+
+        modelBuilder.Entity<OrigemContatoOrgao>(b =>
+        {
+            b.HasIndex(x => new { x.ContatoId, x.ExtracaoId }).IsUnique();
+            b.HasIndex(x => x.ExtracaoId);
+            b.HasOne(x => x.Contato).WithMany(x => x.Origens).HasForeignKey(x => x.ContatoId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.DocumentoNome).HasMaxLength(300);
+            b.Property(x => x.DocumentoUrl).HasMaxLength(1000);
+            b.Property(x => x.Trecho).HasMaxLength(400);
+            b.Property(x => x.Metodo).HasMaxLength(60);
         });
 
         modelBuilder.Entity<DocumentoExtracao>(b =>

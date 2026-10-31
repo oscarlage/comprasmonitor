@@ -237,6 +237,7 @@ public sealed class ExtracaoService(
         ext.Regulamento = resultado.Regulamento;
         ext.ReservadaAte = null;
         ext.ConcluidaEm = agora;
+        ext.ConsolidadaEm = null; // resultado novo: entra de novo no cadastro de órgãos
         ext.Erro = null;
 
         var temDados = ext.QtdEmails + ext.QtdTelefones + ext.QtdResponsaveis + ext.QtdOrganizacoes > 0;
