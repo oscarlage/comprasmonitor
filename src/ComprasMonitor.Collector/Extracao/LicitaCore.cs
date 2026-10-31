@@ -117,7 +117,7 @@ public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string tok
 {
     public const string HttpClientName = "licitacore";
     public const string Rota = "/api/v1/integrations/comprasmonitor/orgaos";
-    public const string RotaArpMailer = "/integracao/orgaos.php";
+    public const string RotaArpMailer = "/v1/integracao/comprasmonitor/orgaos";
 
     public async Task<RespostaLicitaCore> EnviarAsync(string payload, string chave, DateTimeOffset agora, CancellationToken ct)
     {

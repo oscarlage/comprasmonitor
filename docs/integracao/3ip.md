@@ -40,7 +40,7 @@ O Compras Monitor não tem base de clientes: só coleta se houver destino. Desti
 assinatura `active`/`overdue` e um produto vinculado: LicitaCore (preferido) ou ARP Mailer. Com os
 dois, só o LicitaCore recebe (o ARP Mailer usa a lista dele). Entrega por órgão, payload v2
 (`EntregaOrgaos`), reenviada só quando o conteúdo muda. O ARP Mailer recebe o mesmo payload em
-`{ARPMAILER_URL}/integracao/orgaos.php` (`ARPMAILER_URL` = base até `/public`, `ARPMAILER_TOKEN`,
+`{ARPMAILER_URL}/v1/integracao/comprasmonitor/orgaos` (`ARPMAILER_URL` = `https://arpmailer.3ipcloud.com.br`, `ARPMAILER_TOKEN`,
 `ARPMAILER_HMAC_SECRET` no `web.env`; lá, `COMPRASMONITOR_INTEGRATION_*` com os mesmos valores);
 destino sem credencial configurada fica de fora, com aviso no log. Envio legado por edital ao tenant fixo
 continua enquanto `EXTRACAO_ENVIO_LEGADO` não for `false`.

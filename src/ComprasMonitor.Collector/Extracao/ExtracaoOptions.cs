@@ -32,7 +32,7 @@ public sealed record ExtracaoOptions(
     public bool LicitaCoreConfigurado =>
         !string.IsNullOrWhiteSpace(LicitaCoreUrl) && !string.IsNullOrWhiteSpace(LicitaCoreToken) && !string.IsNullOrWhiteSpace(LicitaCoreSegredo);
 
-    /// <summary>Entrega ao ARP Mailer (public/integracao/orgaos.php): URL base até /public.</summary>
+    /// <summary>Entrega ao ARP Mailer (app/recebimento_orgaos.py do ARP Mailer em Python): URL base, ex. https://arpmailer.3ipcloud.com.br.</summary>
     public bool ArpMailerConfigurado =>
         !string.IsNullOrWhiteSpace(ArpMailerUrl) && !string.IsNullOrWhiteSpace(ArpMailerToken) && !string.IsNullOrWhiteSpace(ArpMailerSegredo);
 
