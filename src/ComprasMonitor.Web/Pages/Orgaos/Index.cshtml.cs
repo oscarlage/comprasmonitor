@@ -9,7 +9,9 @@ namespace ComprasMonitor.Web.Pages.Orgaos;
 /// <summary>
 /// Cadastro de órgãos consolidado dos editais (<see cref="OrgaoColetado"/>): o que já foi
 /// coletado, deduplicado por CNPJ, com a contagem de e-mails, telefones e responsáveis. É dado
-/// global (como as oportunidades); a entrega a cada destino integrado vem em etapa seguinte.
+/// global (como as oportunidades). Empresa cliente vinda do BillingCore (tem AssinaturaEmpresa)
+/// vê só os órgãos entregues ao destino dela (LicitaCore/ARP Mailer); a operação da plataforma,
+/// sem assinatura espelhada, vê o cadastro inteiro.
 /// </summary>
 public class IndexModel(ComprasMonitorDbContext db) : PageModel
 {
@@ -30,10 +32,20 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
     public int TotalPaginas => Math.Max(1, (int)Math.Ceiling(Total / (double)TamanhoPagina));
     public (int Orgaos, int Emails, int Telefones, int Responsaveis) Resumo { get; set; }
     public List<string> Ufs { get; set; } = [];
+    public bool VisaoCliente { get; set; }
+    public Dictionary<SituacaoEntrega, int> Entregas { get; set; } = [];
 
     public async Task OnGetAsync(CancellationToken ct)
     {
         var q = db.OrgaosColetados.AsNoTracking().AsQueryable();
+        // Os dois DbSets abaixo têm query filter da empresa logada.
+        VisaoCliente = await db.AssinaturasEmpresas.AnyAsync(ct);
+        if (VisaoCliente)
+        {
+            q = q.Where(o => db.EntregasOrgaos.Any(e => e.OrgaoId == o.Id));
+            Entregas = await db.EntregasOrgaos.GroupBy(e => e.Situacao).Select(g => new { g.Key, Qtd = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.Qtd, ct);
+        }
         if (!string.IsNullOrWhiteSpace(Busca))
         {
             var termo = Busca.Trim();
@@ -57,9 +69,11 @@ public class IndexModel(ComprasMonitorDbContext db) : PageModel
                 o.UltimaColetaEm))
             .ToListAsync(ct);
 
-        var porTipo = await db.ContatosOrgaos.AsNoTracking().GroupBy(c => c.Tipo)
+        var contatos = db.ContatosOrgaos.AsNoTracking();
+        if (VisaoCliente) contatos = contatos.Where(c => db.EntregasOrgaos.Any(e => e.OrgaoId == c.OrgaoId));
+        var porTipo = await contatos.GroupBy(c => c.Tipo)
             .Select(g => new { g.Key, Qtd = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Qtd, ct);
-        Resumo = (await db.OrgaosColetados.CountAsync(ct), porTipo.GetValueOrDefault(TipoContatoOrgao.Email),
+        Resumo = (VisaoCliente ? await db.EntregasOrgaos.CountAsync(ct) : await db.OrgaosColetados.CountAsync(ct), porTipo.GetValueOrDefault(TipoContatoOrgao.Email),
             porTipo.GetValueOrDefault(TipoContatoOrgao.Telefone), porTipo.GetValueOrDefault(TipoContatoOrgao.Responsavel));
         Ufs = await db.OrgaosColetados.AsNoTracking().Where(o => o.Uf != null).Select(o => o.Uf!).Distinct().OrderBy(u => u).ToListAsync(ct);
     }

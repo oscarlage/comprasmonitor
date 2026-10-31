@@ -70,6 +70,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<OrgaoColetado> OrgaosColetados => Set<OrgaoColetado>();
     public DbSet<ContatoOrgao> ContatosOrgaos => Set<ContatoOrgao>();
     public DbSet<OrigemContatoOrgao> OrigensContatosOrgaos => Set<OrigemContatoOrgao>();
+    public DbSet<EntregaOrgao> EntregasOrgaos => Set<EntregaOrgao>();
     // Protocolo 3ip-integracao/1: credenciais da instalação (globais) e espelho do BillingCore por empresa.
     public DbSet<IntegracaoConfig> IntegracoesConfig => Set<IntegracaoConfig>();
     public DbSet<IntegracaoNonce> IntegracoesNonces => Set<IntegracaoNonce>();
@@ -396,6 +397,19 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.DocumentoNome).HasMaxLength(300);
             b.Property(x => x.DocumentoUrl).HasMaxLength(1000);
             b.Property(x => x.Trecho).HasMaxLength(400);
+        });
+
+        modelBuilder.Entity<EntregaOrgao>(b =>
+        {
+            b.HasIndex(x => new { x.Sistema, x.LocalTenantId, x.OrgaoId }).IsUnique();
+            b.HasIndex(x => new { x.Situacao, x.ProximaTentativaEm });
+            b.HasOne(x => x.Orgao).WithMany().HasForeignKey(x => x.OrgaoId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Sistema).HasMaxLength(30);
+            b.Property(x => x.LocalTenantId).HasMaxLength(64);
+            b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.HashEnviado).HasMaxLength(64);
+            b.Property(x => x.Erro).HasMaxLength(2000);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<IntegracaoConfig>(b =>

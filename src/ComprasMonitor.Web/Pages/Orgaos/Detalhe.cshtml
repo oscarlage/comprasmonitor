@@ -24,6 +24,23 @@
     <a asp-page="/Orgaos/Index" class="btn btn-secondary">Voltar</a>
 </div>
 
+@if (Model.Entregas.Count > 0)
+{
+    <div class="cm-card mb-3">
+        <div class="cm-meta">Entrega</div>
+        @foreach (var e in Model.Entregas)
+        {
+            <div class="small">
+                @(e.Sistema == "licitacore" ? "LicitaCore" : "ARP Mailer") (tenant @e.LocalTenantId):
+                <strong>@DetalheModel.Situacao(e.Situacao)</strong>
+                @if (e.EntregueEm is { } em) { <text>· @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(em)</text> }
+                @if (e.RemotoId is { } rid) { <text>· conta #@rid</text> }
+                @if (e.Erro is not null) { <div class="text-danger">@e.Erro</div> }
+            </div>
+        }
+    </div>
+}
+
 @if (Model.Contatos.Count == 0)
 {
     <div class="cm-card">Nenhum contato do órgão com confiança suficiente foi encontrado nos editais lidos.</div>

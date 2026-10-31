@@ -1042,6 +1042,68 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("EndpointDefinitions");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.EntregaOrgao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AvaliadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EntregueEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Erro")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("HashEnviado")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("LocalTenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("OrgaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ProximaTentativaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("RemotoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Sistema")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrgaoId");
+
+                    b.HasIndex("Situacao", "ProximaTentativaEm");
+
+                    b.HasIndex("Sistema", "LocalTenantId", "OrgaoId")
+                        .IsUnique();
+
+                    b.ToTable("EntregasOrgaos");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ExtracaoEdital", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2791,6 +2853,17 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Extracao");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.EntregaOrgao", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.OrgaoColetado", "Orgao")
+                        .WithMany()
+                        .HasForeignKey("OrgaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Orgao");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ExtracaoEdital", b =>

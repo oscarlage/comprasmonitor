@@ -50,6 +50,22 @@ public sealed class ExtracaoBackgroundService(
             logger.LogWarning("Extração: {Total} pasta(s) temporária(s) órfã(s) removida(s)", removidas);
 
         var connectionString = config.GetConnectionString("ComprasMonitor")!;
+        List<DestinoEntrega> destinos;
+        await using (var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
+            destinos = await DestinosEntrega.AtivosAsync(db, ct);
+
+        // O Compras Monitor não tem base de clientes: sem destino (LicitaCore ou ARP Mailer de um
+        // cliente ativo) não há para quem coletar. O envio legado ao tenant fixo conta como destino.
+        var envioLegado = opcoes.EnvioLegado && opcoes.LicitaCoreConfigurado;
+        if (destinos.Count == 0 && !envioLegado)
+        {
+            if (!_avisouSemDestino)
+                logger.LogInformation("Extração: nenhum destino ativo (LicitaCore/ARP Mailer) — coleta em espera");
+            _avisouSemDestino = true;
+            return;
+        }
+        _avisouSemDestino = false;
+
         await using (var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
         {
             var novas = await ExtracaoService.EnfileirarAsync(db, opcoes.LoteEnfileiramento, DateTimeOffset.UtcNow, ct);
@@ -98,7 +114,9 @@ public sealed class ExtracaoBackgroundService(
                 logger.LogInformation("Extração: {Total} resultado(s) levado(s) ao cadastro de órgãos", consolidadas);
         }
 
-        if (opcoes.LicitaCoreConfigurado)
+        await EntregarAsync(connectionString, destinos, ct);
+
+        if (envioLegado)
         {
             await using var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty);
             var client = new LicitaCoreClient(httpClientFactory.CreateClient(LicitaCoreClient.HttpClientName),
@@ -109,6 +127,34 @@ public sealed class ExtracaoBackgroundService(
                 logger.LogInformation("Extração: {Total} resultado(s) sincronizado(s) com o LicitaCore", enviadas);
         }
     }
+
+    /// <summary>Entrega o cadastro de órgãos a cada destino, num contexto da empresa cliente.
+    /// Hoje só o LicitaCore tem cliente; o ARP Mailer entra quando o endpoint dele existir.</summary>
+    private async Task EntregarAsync(string connectionString, List<DestinoEntrega> destinos, CancellationToken ct)
+    {
+        if (!opcoes.LicitaCoreConfigurado) return;
+        var client = new LicitaCoreClient(httpClientFactory.CreateClient(LicitaCoreClient.HttpClientName),
+            opcoes.LicitaCoreUrl!, opcoes.LicitaCoreToken!, opcoes.LicitaCoreSegredo!);
+        var entrega = new EntregaOrgaos(logger);
+        foreach (var d in destinos.Where(d => d.Sistema == DestinosEntrega.LicitaCore))
+        {
+            try
+            {
+                await using var db = ComprasMonitorDbContextFactory.Create(connectionString, d.CompanyId);
+                var pendentes = await entrega.PlanejarAsync(db, d, 500, DateTimeOffset.UtcNow, ct);
+                var entregues = await entrega.EnviarAsync(db, d, client, 200, DateTimeOffset.UtcNow, ct);
+                if (pendentes + entregues > 0)
+                    logger.LogInformation("Entrega de órgãos a {Sistema}/{Tenant}: {Pendentes} pendente(s), {Entregues} entregue(s)",
+                        d.Sistema, d.LocalTenantId, pendentes, entregues);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Entrega de órgãos a {Sistema}/{Tenant} falhou", d.Sistema, d.LocalTenantId);
+            }
+        }
+    }
+
+    private bool _avisouSemDestino;
 
     private async Task<bool> ProcessarAsync(string connectionString, Guid id, CancellationToken ct)
     {

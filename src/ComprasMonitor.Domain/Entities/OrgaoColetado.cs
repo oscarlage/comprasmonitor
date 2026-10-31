@@ -78,3 +78,40 @@ public sealed class OrigemContatoOrgao
     public string Metodo { get; set; } = null!;
     public DateTimeOffset ColetadoEm { get; set; }
 }
+
+public enum SituacaoEntrega
+{
+    Pendente,
+    Entregue,
+    Falha,
+    /// <summary>Destino recusou por conflito (ex.: CNPJ em duas contas) — precisa de gente.</summary>
+    Revisao
+}
+
+/// <summary>
+/// Entrega de um órgão do cadastro a um destino integrado (tenant do LicitaCore ou do ARP Mailer
+/// do cliente). Uma linha por destino × órgão; o órgão só é reenviado quando o conteúdo muda
+/// (<see cref="HashEnviado"/>), e a chave de idempotência sai do mesmo hash. Pertence à empresa
+/// cliente que contratou — é o que ela vê na tela de órgãos.
+/// </summary>
+public sealed class EntregaOrgao
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    /// <summary>licitacore | arpmailer.</summary>
+    public string Sistema { get; set; } = null!;
+    public string LocalTenantId { get; set; } = null!;
+    public Guid OrgaoId { get; set; }
+    public OrgaoColetado? Orgao { get; set; }
+
+    public SituacaoEntrega Situacao { get; set; }
+    public string? HashEnviado { get; set; }
+    public int Tentativas { get; set; }
+    public DateTimeOffset? ProximaTentativaEm { get; set; }
+    public DateTimeOffset? EntregueEm { get; set; }
+    /// <summary>Última vez que o conteúdo do órgão foi comparado com o entregue.</summary>
+    public DateTimeOffset AvaliadaEm { get; set; }
+    public string? Erro { get; set; }
+    /// <summary>Id da conta no destino (LicitaCore: accounts.id).</summary>
+    public long? RemotoId { get; set; }
+}

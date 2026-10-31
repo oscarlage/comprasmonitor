@@ -6,6 +6,8 @@ namespace ComprasMonitor.Collector.Extracao;
 /// Configuração do extrator de dados de editais — variáveis de ambiente (web.env no VPS) ou
 /// user-secrets. Desligado por padrão (feature flag EXTRACAO_ATIVA): ligar é decisão de deploy.
 /// A sincronização com o LicitaCore só roda com URL, token e segredo HMAC preenchidos.
+/// <see cref="EnvioLegado"/>: envio por edital ao tenant fixo do LicitaCore (antes dos destinos
+/// vindos do BillingCore); desligar quando o LicitaCore aceitar o payload v2 por tenant.
 /// </summary>
 public sealed record ExtracaoOptions(
     bool Ativa,
@@ -21,7 +23,8 @@ public sealed record ExtracaoOptions(
     string PastaTemporaria,
     string? LicitaCoreUrl,
     string? LicitaCoreToken,
-    string? LicitaCoreSegredo)
+    string? LicitaCoreSegredo,
+    bool EnvioLegado = true)
 {
     public bool LicitaCoreConfigurado =>
         !string.IsNullOrWhiteSpace(LicitaCoreUrl) && !string.IsNullOrWhiteSpace(LicitaCoreToken) && !string.IsNullOrWhiteSpace(LicitaCoreSegredo);
@@ -42,7 +45,8 @@ public sealed record ExtracaoOptions(
             : config["EXTRACAO_PASTA_TEMPORARIA"]!,
         LicitaCoreUrl: config["LICITACORE_URL"],
         LicitaCoreToken: config["LICITACORE_TOKEN"],
-        LicitaCoreSegredo: config["LICITACORE_HMAC_SECRET"]);
+        LicitaCoreSegredo: config["LICITACORE_HMAC_SECRET"],
+        EnvioLegado: !bool.TryParse(config["EXTRACAO_ENVIO_LEGADO"], out var legado) || legado);
 
     private static int Inteiro(string? valor, int padrao, int min, int max) =>
         int.TryParse(valor, out var v) ? Math.Clamp(v, min, max) : padrao;
