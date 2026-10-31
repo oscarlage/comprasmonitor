@@ -17,6 +17,8 @@ public static class Integracao3ipEndpoints
     {
         var config = app.Configuration;
         var chavePublica = Protocolo3ip.ChavePublica(config["BILLINGCORE_CHAVE_PUBLICA"]);
+        if (chavePublica is null && !string.IsNullOrWhiteSpace(config["BILLINGCORE_CHAVE_PUBLICA"]))
+            app.Logger.LogWarning("BILLINGCORE_CHAVE_PUBLICA inválida (esperado base64 de 32 bytes); integração 3IP indisponível");
         var urlPublica = (config["URL_PUBLICA"] ?? "https://monitor.3ipcloud.com.br").TrimEnd('/');
         var conn = config.GetConnectionString("ComprasMonitor")!;
 

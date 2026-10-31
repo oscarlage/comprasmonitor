@@ -39,6 +39,17 @@ public class Integracao3ipTests
         _publica = (Ed25519PublicKeyParameters)par.Public;
     }
 
+    [Fact] // produção: chave colada sem o "=" final derrubava a aplicação na subida
+    public void ChavePublica_ToleraCopiaManual_EInvalidaNaoLanca()
+    {
+        var b64 = Convert.ToBase64String(_publica.GetEncoded());
+        foreach (var colada in new[] { b64, b64.TrimEnd('='), $" {b64}\r", $"\"{b64}\"", $"BILLINGCORE_CHAVE_PUBLICA={b64}" })
+            Assert.Equal(_publica.GetEncoded(), Protocolo3ip.ChavePublica(colada)!.GetEncoded());
+        Assert.Null(Protocolo3ip.ChavePublica("não é base64!"));
+        Assert.Null(Protocolo3ip.ChavePublica(Convert.ToBase64String(new byte[16])));
+        Assert.Null(Protocolo3ip.ChavePublica(""));
+    }
+
     private Integracao3ipService Servico(TestDbContextFactory f, bool comChave = true) => new(f.Db, _dp, comChave ? _publica : null);
 
     private (string Ts, string Nonce, string Assinatura) Assinar(byte[] corpo, DateTimeOffset? quando = null)
