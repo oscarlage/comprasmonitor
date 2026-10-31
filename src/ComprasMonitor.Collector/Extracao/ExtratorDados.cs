@@ -4,7 +4,12 @@ using ComprasMonitor.Domain.Entities;
 
 namespace ComprasMonitor.Collector.Extracao;
 
-public sealed record PaginaTexto(int? Pagina, string Texto);
+/// <summary>Texto de uma página. O NUL (U+0000) é trocado por espaço: alguns PDFs o trazem no texto e
+/// o PostgreSQL recusa o caractere em colunas de texto, o que derrubava a gravação da extração inteira.</summary>
+public sealed record PaginaTexto(int? Pagina, string Texto)
+{
+    public string Texto { get; } = Texto.Replace('\0', ' ');
+}
 
 public sealed record TextoDocumento(string Nome, string Url, IReadOnlyList<PaginaTexto> Paginas);
 
@@ -381,7 +386,7 @@ public static partial class ExtratorDados
     [GeneratedRegex(@"^\p{Lu}[\p{L}'´]+(?:[ \t]+\p{L}[\p{L}'´]*){1,6}$")]
     private static partial Regex NomeLinha();
 
-    [GeneratedRegex(@"\b(nome|representante|razao social|assinatura|licitante|empresa|contratante|contratada|testemunha|cpf|cnpj|anexo|modelo|declaracao|edital|pregao|processo|item|lote|municipio|prefeitura|secretaria|departamento|estado|governo|conforme|objeto|valor)\b")]
+    [GeneratedRegex(@"\b(nome|representante|razao social|assinatura|licitante|empresa|contratante|contratada|testemunha|cpf|cnpj|anexo|modelo|declaracao|edital|pregao|processo|item|lote|municipio|prefeitura|secretaria|departamento|estado|governo|conforme|objeto|valor|termo|referencia|estudo|minuta|contrato|aviso)\b")]
     private static partial Regex NomeProibido();
 
     [GeneratedRegex(@"\b(contratada|fornecedor|compromitente|detentora|licitante|empresa vencedora|proponente)\b")]

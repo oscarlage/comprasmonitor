@@ -125,6 +125,19 @@ public class ExtracaoTests : IDisposable
         Assert.All(r.Dados, d => Assert.Equal(1, d.Pagina));
     }
 
+    [Fact] // produção: PDF com NUL no texto derrubava a gravação; título de documento lido como pessoa
+    public void TextoComNul_ETituloDeDocumentoNaoViraResponsavel()
+    {
+        Assert.Equal("a b", new PaginaTexto(1, "a\0b").Texto);
+
+        var r = Extrair("""
+            Fiscal do contrato: Termo de Referência
+            Gestor do contrato - Estudo Técnico Preliminar
+            """);
+
+        Assert.DoesNotContain(r.Dados, d => d.Tipo == TipoDado.Responsavel);
+    }
+
     [Fact] // cenários 3 e 4
     public void DocumentoSoComDadosInstitucionais_SemContatos()
     {
