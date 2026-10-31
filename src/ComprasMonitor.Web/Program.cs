@@ -17,6 +17,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Processos");
     options.Conventions.AuthorizeFolder("/Oportunidades");
     options.Conventions.AuthorizeFolder("/Orgaos");
+    options.Conventions.AuthorizeFolder("/Suporte");
     options.Conventions.AuthorizeFolder("/Empresa");
     options.Conventions.AuthorizeFolder("/Usuarios");
     options.Conventions.AuthorizeFolder("/Conectores");
@@ -88,6 +89,11 @@ builder.Services.AddHostedService<ExtracaoBackgroundService>();
 // Notificações do app Android (PWA/TWA) por Web Push — ver PushEntregaBackgroundService.
 builder.Services.AddHttpClient(PushEntregaBackgroundService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddHostedService<PushEntregaBackgroundService>();
+// SupportCore: incidentes automáticos (todo log Error com exceção) e chamados de usuário.
+builder.Services.AddSingleton<ComprasMonitor.Web.Infrastructure.Integracao3ip.IncidentesSupportCore>();
+builder.Services.AddSingleton<ILoggerProvider, ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreLoggerProvider>();
+builder.Services.AddHttpClient(ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreBackgroundService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHostedService<ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreBackgroundService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

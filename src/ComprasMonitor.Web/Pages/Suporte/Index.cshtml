@@ -1,0 +1,74 @@
+@page
+@using ComprasMonitor.Collector.Integracao3ip
+@using ComprasMonitor.Web.Pages.Suporte
+@model ComprasMonitor.Web.Pages.Suporte.IndexModel
+@{
+    ViewData["Title"] = "Suporte";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Suporte</h1>
+        <p class="page-subtitle">Tire dúvidas, sugira melhorias, peça uma funcionalidade ou relate um problema.</p>
+    </div>
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Info"] as string, false))" />
+
+<form method="post" class="cm-card mb-4 row g-3">
+    <input type="hidden" asp-for="Input.Pagina" />
+    <div class="col-md-4">
+        <label asp-for="Input.Categoria" class="form-label">Tipo</label>
+        <select asp-for="Input.Categoria" class="form-select">
+            @foreach (var c in SupportCore.Categorias)
+            {
+                <option value="@c">@IndexModel.Categoria(c)</option>
+            }
+        </select>
+        <span asp-validation-for="Input.Categoria" class="text-danger small"></span>
+    </div>
+    <div class="col-md-8">
+        <label asp-for="Input.Titulo" class="form-label">Título</label>
+        <input asp-for="Input.Titulo" class="form-control" maxlength="200" />
+        <span asp-validation-for="Input.Titulo" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Input.Descricao" class="form-label">Descrição</label>
+        <textarea asp-for="Input.Descricao" class="form-control" rows="5" maxlength="5000"></textarea>
+        <span asp-validation-for="Input.Descricao" class="text-danger small"></span>
+        <div class="form-text">Para erros, conte o que você fez, o que esperava e o que aconteceu.</div>
+    </div>
+    <div class="col-12">
+        <button type="submit" class="btn btn-primary">Abrir chamado</button>
+    </div>
+</form>
+
+<div class="cm-card">
+    <h2 class="h6 mb-3">Chamados da empresa</h2>
+    @if (Model.Chamados.Count == 0)
+    {
+        <p class="m-0 text-muted">Nenhum chamado aberto.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle m-0">
+                <thead><tr><th>Aberto em</th><th>Tipo</th><th>Título</th><th>Situação</th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model.Chamados)
+                    {
+                        <tr>
+                            <td class="small text-nowrap">@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(c.CriadoEm)</td>
+                            <td>@IndexModel.Categoria(c.Categoria)</td>
+                            <td>@c.Titulo</td>
+                            <td class="small">
+                                @IndexModel.Situacao(c.Situacao)
+                                @if (c.TicketExterno is not null) { <span class="text-muted">· nº @c.TicketExterno</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

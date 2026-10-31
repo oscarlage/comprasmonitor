@@ -76,6 +76,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<IntegracaoNonce> IntegracoesNonces => Set<IntegracaoNonce>();
     public DbSet<IntegracaoEvento> IntegracoesEventos => Set<IntegracaoEvento>();
     public DbSet<AssinaturaEmpresa> AssinaturasEmpresas => Set<AssinaturaEmpresa>();
+    public DbSet<ChamadoSuporte> ChamadosSuporte => Set<ChamadoSuporte>();
     // Integração Cowork (Drive) — cursor global da Changes API, sem empresa.
     public DbSet<DriveSyncState> DriveSyncStates => Set<DriveSyncState>();
 
@@ -409,6 +410,20 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.HashEnviado).HasMaxLength(64);
             b.Property(x => x.Erro).HasMaxLength(2000);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ChamadoSuporte>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.CriadoEm });
+            b.HasIndex(x => x.Situacao);
+            b.Property(x => x.Categoria).HasMaxLength(30);
+            b.Property(x => x.Titulo).HasMaxLength(200);
+            b.Property(x => x.Descricao).HasMaxLength(5000);
+            b.Property(x => x.Pagina).HasMaxLength(300);
+            b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.TicketExterno).HasMaxLength(100);
+            b.Property(x => x.Erro).HasMaxLength(500);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
