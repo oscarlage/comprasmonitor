@@ -41,6 +41,8 @@ public sealed class ExtracaoBackgroundService(
         while (await periodic.WaitForNextTickAsync(stoppingToken));
     }
 
+    private static readonly TimeSpan FatiaExtracao = TimeSpan.FromMinutes(5);
+
     private async Task RodarCicloAsync(CancellationToken ct)
     {
         var removidas = PastaTemporaria.LimparOrfaos(opcoes.PastaTemporaria, IdadeOrfao);
@@ -57,7 +59,10 @@ public sealed class ExtracaoBackgroundService(
 
         int processadas = 0, falhas = 0;
         using var semaforo = new SemaphoreSlim(opcoes.Concorrencia);
-        while (!ct.IsCancellationRequested)
+        // Fatia de tempo por ciclo: com fila grande (primeira carga), consolidação e envio ao
+        // LicitaCore ficavam esperando a fila inteira esvaziar.
+        var inicio = DateTimeOffset.UtcNow;
+        while (!ct.IsCancellationRequested && DateTimeOffset.UtcNow - inicio < FatiaExtracao)
         {
             List<Guid> lote;
             await using (var db = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
