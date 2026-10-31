@@ -31,7 +31,8 @@ public enum TipoContatoOrgao
     Telefone,
     Responsavel,
     Unidade,
-    Site
+    Site,
+    Endereco
 }
 
 /// <summary>

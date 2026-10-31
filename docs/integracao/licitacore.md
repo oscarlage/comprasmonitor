@@ -71,6 +71,11 @@ segundo não conseguiu ler.
   ("regido pela", "nos termos da"); "subsidiariamente" rebaixa; valores ("R$ 13.303,00") não
   contam. Declarado só quando um regime domina. Comparado ao esperado pela natureza jurídica:
   confirmado, divergente (para revisão, sem correção automática), só declarado, só sugerido.
+- **Endereço da sede**: só no preâmbulo do edital principal, após "com sede na", "situado na",
+  "sediada à" etc.; corta no verbo seguinte ("torna público", "através", "inscrito") e exige um
+  número. Mantido como escrito (o edital de Colorado traz "AnevidaBrasil nº 1250"). No corpo do
+  edital "sede" fala do licitante ou do local de entrega, por isso fica de fora. Vai no v2 como
+  `orgao.endereco` (o de maior confiança; CEP separado quando citado).
 - **Campos já existentes** na oportunidade (número do processo, órgão, esfera) são usados só para
   conferência; nada é sobrescrito.
 - **Reprocessamento** substitui os dados daquela extração (uma linha por oportunidade).

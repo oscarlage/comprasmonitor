@@ -147,6 +147,21 @@ public static partial class ExtratorDados
 
                 brutos.AddRange(Assinaturas(texto, Novo));
 
+                foreach (Match m in Sedes().Matches(texto))
+                {
+                    if (m.Index >= preambuloRestante) break;
+                    if (MarcadorTerceiro().IsMatch(Antes(texto, m.Index, 100))) continue;
+                    var endereco = CortarEndereco(m.Groups["end"].Value);
+                    if (endereco is null) continue;
+                    // Lookahead: a captura não consome o texto, então uma âncora descartada ("com sede
+                    // na Avenida juntamente…") não engole a seguinte ("situado na …").
+                    var d = Novo(TipoDado.Endereco, m.Value + endereco, endereco, m.Index, m.Index + m.Length + endereco.Length);
+                    d.Vinculo = VinculoDado.Orgao;
+                    d.Confianca = m.Groups["ancora"].Value.Contains("sede", StringComparison.OrdinalIgnoreCase) ? 80 : 70;
+                    d.Validacao = ValidacaoDado.NaoVerificado;
+                    brutos.Add(d);
+                }
+
                 foreach (Match m in Unidades().Matches(texto))
                 {
                     var nome = Regex.Replace(m.Value, @"\s+", " ").Trim();
@@ -307,6 +322,20 @@ public static partial class ExtratorDados
         }
     }
 
+    /// <summary>
+    /// Endereço da sede só no preâmbulo ("com sede na", "situado na", "sediada à"): no corpo o
+    /// edital fala da sede do licitante e de locais de entrega. O texto é mantido como escrito
+    /// (editais reais trazem erros como "AnevidaBrasil"); corta no verbo seguinte ("torna
+    /// público", "através") e exige um número — "com sede na Avenida juntamente com…" é descartado.
+    /// </summary>
+    internal static string? CortarEndereco(string bruto)
+    {
+        var fim = FimEndereco().Match(bruto);
+        var texto = Regex.Replace(fim.Success ? bruto[..fim.Index] : bruto, @"\s+", " ").Trim().TrimEnd(',', '.', ';', '-', ' ');
+        if (texto.Length < 10 || !texto.Any(char.IsAsciiDigit)) return null;
+        return Limitar(texto, 250);
+    }
+
     private static void NumeroIdentificador(string texto, Regex regex, TipoDado tipo, string? conhecido, List<DadoExtraido> destino,
         Func<TipoDado, string, string, int, int, DadoExtraido> novo)
     {
@@ -415,6 +444,12 @@ public static partial class ExtratorDados
 
     [GeneratedRegex(@"^(\p{L}+)\b.*\b\1\b")]
     private static partial Regex UnidadeRepetida();
+
+    [GeneratedRegex(@"(?<ancora>(?i:com\s+sede|sediad[oa]|situad[oa]|localizad[oa]|estabelecid[oa]))\s+(?i:na|no|à|em)\s+(?=(?<end>[^\n;]{8,260}))")]
+    private static partial Regex Sedes();
+
+    [GeneratedRegex(@"\s(?i:torna|atrav[ée]s|neste\s+ato|inscrit[oa]|representad[oa]|doravante|por\s+interm[ée]dio|por\s+meio|juntamente|realizar[áa]|nos\s+termos|pessoa\s+jur[íi]dica|com\s+sede|CNPJ)\b|\.\s+\p{Lu}")]
+    private static partial Regex FimEndereco();
 
     [GeneratedRegex(@"(?i:preg[ãa]o(?:\s+eletr[ôo]nico)?|edital|concorr[êe]ncia(?:\s+eletr[ôo]nica)?|dispensa(?:\s+eletr[ôo]nica)?|tomada\s+de\s+pre[çc]os)\s*(?i:n[º°o.]*)\s*(?<num>\d{1,6}\s*/\s*\d{4})")]
     private static partial Regex NumeroEdital();

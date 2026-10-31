@@ -132,6 +132,7 @@ public static class ConsolidacaoOrgaos
         TipoDado.Responsavel => TipoContatoOrgao.Responsavel,
         TipoDado.Unidade => TipoContatoOrgao.Unidade,
         TipoDado.Site => TipoContatoOrgao.Site,
+        TipoDado.Endereco => TipoContatoOrgao.Endereco,
         _ => null
     };
 

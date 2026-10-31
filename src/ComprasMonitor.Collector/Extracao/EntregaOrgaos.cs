@@ -84,6 +84,10 @@ public static class PayloadOrgao
                 o.Uf, o.Municipio,
                 Sites = De(TipoContatoOrgao.Site).Select(c => c.Valor).ToList(),
                 Telefones = De(TipoContatoOrgao.Telefone).Select(c => new { Numero = c.Chave, Origem = Origem(c) }).ToList(),
+                // Um só: o de maior confiança, desempate pelo mais citado entre os editais.
+                Endereco = o.Contatos.Where(c => c.Tipo == TipoContatoOrgao.Endereco)
+                    .OrderByDescending(c => c.ConfiancaMaxima).ThenByDescending(c => c.QtdEditais).ThenBy(c => c.Chave, StringComparer.Ordinal)
+                    .Select(c => new { Logradouro = c.Valor, Cep = Cep(c.Valor), Origem = Origem(c) }).FirstOrDefault(),
             },
             Unidades = De(TipoContatoOrgao.Unidade).Select(c => new { Nome = c.Valor, Origem = Origem(c) }).Take(30).ToList(),
             Contatos = De(TipoContatoOrgao.Email)
@@ -95,6 +99,13 @@ public static class PayloadOrgao
         var json = JsonSerializer.Serialize(payload, Json);
         return (json, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json))));
     }
+
+    /// <summary>CEP citado no endereço (8 dígitos), ou nulo.</summary>
+    public static string? Cep(string endereco) =>
+        System.Text.RegularExpressions.Regex.Match(endereco, @"(?<!\d)(\d{2})\.?(\d{3})-?(\d{3})(?!\d)") is { Success: true } m
+            && System.Text.RegularExpressions.Regex.IsMatch(endereco, @"(?i)cep")
+            ? m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value
+            : null;
 
     public static string ChaveIdempotencia(DestinoEntrega d, Guid orgaoId, string hash) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{d.Sistema}:{d.LocalTenantId}:{orgaoId:N}:{hash}")));

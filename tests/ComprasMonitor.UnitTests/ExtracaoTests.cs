@@ -99,7 +99,32 @@ public class ExtracaoTests : IDisposable
         Assert.Equal("bnb.gov.br", Assert.Single(r.DoOrgao(TipoDado.Site)).ValorNormalizado);
     }
 
+    [Fact] // real: "com sede na Avenida juntamente…" incompleto; o endereço vem depois, com erro de digitação
+    public void Colorado_EnderecoDaSede_ComoEscritoNoPreambulo()
+    {
+        var r = ExtrairFixture("edital-colorado-2025-107.docx", Colorado);
+        var endereco = Assert.Single(r.DoOrgao(TipoDado.Endereco));
+        Assert.Equal("AnevidaBrasil nº 1250, Centro, Colorado, Estado do Paraná", endereco.ValorNormalizado);
+        Assert.Equal(70, endereco.Confianca);
+    }
+
     // ---------- Textos montados ----------
+
+    [Fact]
+    public void Endereco_SoNoPreambulo_ComNumero_ECep()
+    {
+        var r = Extrair("PREFEITURA MUNICIPAL DE ITU, com sede na Rua Barão de Itaim, nº 105, Centro, CEP 13300-160, Itu/SP, torna público que realizará licitação.\n"
+            + "O Município, com sede na Avenida juntamente com o Fundo Municipal.\n"
+            + new string('x', 4200) + "\nEntrega na sede da contratante, situada na Rua das Flores, 99.");
+        var endereco = Assert.Single(r.DoOrgao(TipoDado.Endereco));
+        Assert.Equal("Rua Barão de Itaim, nº 105, Centro, CEP 13300-160, Itu/SP", endereco.ValorNormalizado);
+        Assert.Equal(80, endereco.Confianca);
+        Assert.Equal("13300160", PayloadOrgao.Cep(endereco.ValorNormalizado));
+        Assert.Null(PayloadOrgao.Cep("AnevidaBrasil nº 1250, Centro"));
+
+        var licitante = Extrair("A licitante vencedora, com sede na Rua Sete, nº 10, Curitiba, assinará o contrato.");
+        Assert.Empty(licitante.DoOrgao(TipoDado.Endereco));
+    }
 
     private static ResultadoExtracao Extrair(string texto, ContextoOportunidade? ctx = null, string nome = "Edital.pdf") =>
         ExtratorDados.Extrair(ctx ?? new(null, null, null, null, null),

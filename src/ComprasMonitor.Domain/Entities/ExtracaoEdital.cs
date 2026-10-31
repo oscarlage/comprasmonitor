@@ -134,7 +134,9 @@ public enum TipoDado
     Site,
     NumeroEdital,
     NumeroProcesso,
-    Fundamentacao
+    Fundamentacao,
+    /// <summary>Sede do órgão declarada no preâmbulo (logradouro, número, bairro, CEP como escritos).</summary>
+    Endereco
 }
 
 /// <summary>A quem o dado pertence. Só <see cref="Orgao"/> vai para o LicitaCore.</summary>
