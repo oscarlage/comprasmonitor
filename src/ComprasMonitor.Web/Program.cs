@@ -159,6 +159,9 @@ app.MapGet("/health/db", async (ComprasMonitorDbContext db) =>
     return canConnect ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503);
 });
 
+// Protocolo 3ip-integracao/1: configuração e provisionamento vindos do BillingCore.
+ComprasMonitor.Web.Infrastructure.Integracao3ip.Integracao3ipEndpoints.Map(app);
+
 // Alimentado pela extensão de navegador (browser-extension/) — captura passiva no
 // navegador comum do usuário, alternativa ao coletor automatizado permanentemente
 // bloqueado (ver COMPRASGOV_API_MAPEADA.md ADENDO 3). Usa a factory do Collector, não o

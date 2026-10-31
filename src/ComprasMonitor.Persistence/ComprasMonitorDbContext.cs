@@ -70,6 +70,11 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<OrgaoColetado> OrgaosColetados => Set<OrgaoColetado>();
     public DbSet<ContatoOrgao> ContatosOrgaos => Set<ContatoOrgao>();
     public DbSet<OrigemContatoOrgao> OrigensContatosOrgaos => Set<OrigemContatoOrgao>();
+    // Protocolo 3ip-integracao/1: credenciais da instalação (globais) e espelho do BillingCore por empresa.
+    public DbSet<IntegracaoConfig> IntegracoesConfig => Set<IntegracaoConfig>();
+    public DbSet<IntegracaoNonce> IntegracoesNonces => Set<IntegracaoNonce>();
+    public DbSet<IntegracaoEvento> IntegracoesEventos => Set<IntegracaoEvento>();
+    public DbSet<AssinaturaEmpresa> AssinaturasEmpresas => Set<AssinaturaEmpresa>();
     // Integração Cowork (Drive) — cursor global da Changes API, sem empresa.
     public DbSet<DriveSyncState> DriveSyncStates => Set<DriveSyncState>();
 
@@ -391,6 +396,40 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.DocumentoNome).HasMaxLength(300);
             b.Property(x => x.DocumentoUrl).HasMaxLength(1000);
             b.Property(x => x.Trecho).HasMaxLength(400);
+        });
+
+        modelBuilder.Entity<IntegracaoConfig>(b =>
+        {
+            b.HasKey(x => x.Codigo);
+            b.Property(x => x.Codigo).HasMaxLength(30);
+        });
+
+        modelBuilder.Entity<IntegracaoNonce>(b =>
+        {
+            b.HasKey(x => x.Nonce);
+            b.Property(x => x.Nonce).HasMaxLength(200);
+            b.HasIndex(x => x.CriadoEm);
+        });
+
+        modelBuilder.Entity<IntegracaoEvento>(b =>
+        {
+            b.HasKey(x => x.EventId);
+            b.Property(x => x.EventId).HasMaxLength(100);
+            b.Property(x => x.Tipo).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<AssinaturaEmpresa>(b =>
+        {
+            b.HasKey(x => x.CompanyId);
+            b.HasOne(x => x.Company).WithOne().HasForeignKey<AssinaturaEmpresa>(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => x.GlobalTenantId).IsUnique();
+            b.Property(x => x.GlobalTenantId).HasMaxLength(64);
+            b.Property(x => x.AuthcoreTenantId).HasMaxLength(64);
+            b.Property(x => x.PlanoCodigo).HasMaxLength(100);
+            b.Property(x => x.Status).HasMaxLength(20);
+            b.Property(x => x.ContratadoComoAddonDe).HasMaxLength(60);
+            // Lido pelos serviços de fundo com IgnoreQueryFilters (varredura de destinos ativos).
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<OrgaoColetado>(b =>

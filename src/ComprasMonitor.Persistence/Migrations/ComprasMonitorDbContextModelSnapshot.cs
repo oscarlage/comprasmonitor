@@ -353,6 +353,58 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("ApiRequests");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AssinaturaEmpresa", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AtualizadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AuthcoreTenantId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly?>("CarenciaAte")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ContratadoComoAddonDe")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("GlobalTenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly?>("PagoAte")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PlanoCodigo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ProdutosVinculadosJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("Recursos")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("CompanyId");
+
+                    b.HasIndex("GlobalTenantId")
+                        .IsUnique();
+
+                    b.ToTable("AssinaturasEmpresas");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.CollectionScope", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1154,6 +1206,66 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Informativos");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.IntegracaoConfig", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset>("AtualizadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ConfigProtegida")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Codigo");
+
+                    b.ToTable("IntegracoesConfig");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.IntegracaoEvento", b =>
+                {
+                    b.Property<string>("EventId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("IntegracoesEventos");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.IntegracaoNonce", b =>
+                {
+                    b.Property<string>("Nonce")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Nonce");
+
+                    b.HasIndex("CriadoEm");
+
+                    b.ToTable("IntegracoesNonces");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ItemOficial", b =>
@@ -2602,6 +2714,17 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Process");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AssinaturaEmpresa", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithOne()
+                        .HasForeignKey("ComprasMonitor.Domain.Entities.AssinaturaEmpresa", "CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.CompanyNotificationSettings", b =>

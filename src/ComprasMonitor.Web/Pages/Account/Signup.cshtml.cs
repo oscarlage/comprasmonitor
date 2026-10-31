@@ -73,34 +73,7 @@ public class SignupModel(ComprasMonitorDbContext db) : PageModel
         };
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, Input.Password);
 
-        db.Companies.Add(company);
-        db.Users.Add(user);
-
-        db.NotificationChannels.Add(new NotificationChannel
-        {
-            Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Tipo = NotificationChannelType.Sistema,
-            Endereco = "",
-            Verificado = true,
-            Ativo = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-        });
-
-        foreach (var rule in DefaultAlertRules.Catalog)
-        {
-            db.AlertRules.Add(new AlertRule
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = company.Id,
-                Evento = rule.Evento,
-                Severidade = rule.Severidade,
-                NotificarVendedor = rule.NotificarVendedor,
-                NotificarGerente = rule.NotificarGerente,
-                Canais = rule.Canais,
-                IgnoraSilencio = rule.IgnoraSilencio,
-            });
-        }
+        EmpresaInicial.Adicionar(db, company, user);
 
         await db.SaveChangesAsync();
 
