@@ -129,15 +129,25 @@ public sealed class ExtracaoBackgroundService(
     }
 
     /// <summary>Entrega o cadastro de órgãos a cada destino, num contexto da empresa cliente.
-    /// Hoje só o LicitaCore tem cliente; o ARP Mailer entra quando o endpoint dele existir.</summary>
+    /// Destino de sistema sem credencial configurada fica de fora (aviso uma vez).</summary>
     private async Task EntregarAsync(string connectionString, List<DestinoEntrega> destinos, CancellationToken ct)
     {
-        if (!opcoes.LicitaCoreConfigurado) return;
-        var client = new LicitaCoreClient(httpClientFactory.CreateClient(LicitaCoreClient.HttpClientName),
-            opcoes.LicitaCoreUrl!, opcoes.LicitaCoreToken!, opcoes.LicitaCoreSegredo!);
+        var http = httpClientFactory.CreateClient(LicitaCoreClient.HttpClientName);
+        var clientes = new Dictionary<string, LicitaCoreClient>();
+        if (opcoes.LicitaCoreConfigurado)
+            clientes[DestinosEntrega.LicitaCore] = new(http, opcoes.LicitaCoreUrl!, opcoes.LicitaCoreToken!, opcoes.LicitaCoreSegredo!);
+        if (opcoes.ArpMailerConfigurado)
+            clientes[DestinosEntrega.ArpMailer] = new(http, opcoes.ArpMailerUrl!, opcoes.ArpMailerToken!, opcoes.ArpMailerSegredo!, LicitaCoreClient.RotaArpMailer);
+
         var entrega = new EntregaOrgaos(logger);
-        foreach (var d in destinos.Where(d => d.Sistema == DestinosEntrega.LicitaCore))
+        foreach (var d in destinos)
         {
+            if (!clientes.TryGetValue(d.Sistema, out var client))
+            {
+                if (_avisadosSemCliente.Add(d.Sistema))
+                    logger.LogWarning("Entrega de órgãos: destino {Sistema} sem URL/token/segredo configurados", d.Sistema);
+                continue;
+            }
             try
             {
                 await using var db = ComprasMonitorDbContextFactory.Create(connectionString, d.CompanyId);
@@ -155,6 +165,7 @@ public sealed class ExtracaoBackgroundService(
     }
 
     private bool _avisouSemDestino;
+    private readonly HashSet<string> _avisadosSemCliente = [];
 
     private async Task<bool> ProcessarAsync(string connectionString, Guid id, CancellationToken ct)
     {

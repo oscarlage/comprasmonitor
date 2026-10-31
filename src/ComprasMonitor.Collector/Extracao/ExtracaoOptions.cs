@@ -24,10 +24,17 @@ public sealed record ExtracaoOptions(
     string? LicitaCoreUrl,
     string? LicitaCoreToken,
     string? LicitaCoreSegredo,
-    bool EnvioLegado = true)
+    bool EnvioLegado = true,
+    string? ArpMailerUrl = null,
+    string? ArpMailerToken = null,
+    string? ArpMailerSegredo = null)
 {
     public bool LicitaCoreConfigurado =>
         !string.IsNullOrWhiteSpace(LicitaCoreUrl) && !string.IsNullOrWhiteSpace(LicitaCoreToken) && !string.IsNullOrWhiteSpace(LicitaCoreSegredo);
+
+    /// <summary>Entrega ao ARP Mailer (public/integracao/orgaos.php): URL base até /public.</summary>
+    public bool ArpMailerConfigurado =>
+        !string.IsNullOrWhiteSpace(ArpMailerUrl) && !string.IsNullOrWhiteSpace(ArpMailerToken) && !string.IsNullOrWhiteSpace(ArpMailerSegredo);
 
     public static ExtracaoOptions From(IConfiguration config) => new(
         Ativa: bool.TryParse(config["EXTRACAO_ATIVA"], out var ativa) && ativa,
@@ -46,7 +53,10 @@ public sealed record ExtracaoOptions(
         LicitaCoreUrl: config["LICITACORE_URL"],
         LicitaCoreToken: config["LICITACORE_TOKEN"],
         LicitaCoreSegredo: config["LICITACORE_HMAC_SECRET"],
-        EnvioLegado: !bool.TryParse(config["EXTRACAO_ENVIO_LEGADO"], out var legado) || legado);
+        EnvioLegado: !bool.TryParse(config["EXTRACAO_ENVIO_LEGADO"], out var legado) || legado,
+        ArpMailerUrl: config["ARPMAILER_URL"],
+        ArpMailerToken: config["ARPMAILER_TOKEN"],
+        ArpMailerSegredo: config["ARPMAILER_HMAC_SECRET"]);
 
     private static int Inteiro(string? valor, int padrao, int min, int max) =>
         int.TryParse(valor, out var v) ? Math.Clamp(v, min, max) : padrao;

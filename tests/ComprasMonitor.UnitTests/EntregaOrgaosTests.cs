@@ -98,6 +98,33 @@ public class EntregaOrgaosTests
     }
 
     [Fact]
+    public async Task ArpMailer_MesmoContratoNaRotaDele_ComDestinoArp()
+    {
+        var companyId = Guid.NewGuid();
+        using var f = new TestDbContextFactory(companyId);
+        f.Db.OrgaosColetados.Add(Orgao(Agora.AddHours(-1)).Orgao);
+        await f.Db.SaveChangesAsync();
+        var destino = new DestinoEntrega(companyId, DestinosEntrega.ArpMailer, "7");
+
+        HttpRequestMessage? pedido = null;
+        JsonNode? corpo = null;
+        var client = new LicitaCoreClient(new HttpClient(new StubHttpHandler(req =>
+        {
+            pedido = req;
+            corpo = JsonNode.Parse(req.Content!.ReadAsStringAsync().Result);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"status":"ok","account":{"id":31}}""") };
+        })), "https://arp.test/arp/public", "token", "segredo", LicitaCoreClient.RotaArpMailer);
+        var entrega = new EntregaOrgaos(NullLogger.Instance);
+
+        Assert.Equal(1, await entrega.PlanejarAsync(f.Db, destino, 100, Agora, default));
+        Assert.Equal(1, await entrega.EnviarAsync(f.Db, destino, client, 100, Agora, default));
+        Assert.Equal("https://arp.test/arp/public/integracao/orgaos.php", pedido!.RequestUri!.ToString());
+        Assert.StartsWith("sha256=", pedido.Headers.GetValues("X-Signature").Single());
+        Assert.Equal(("arpmailer", "7"), (corpo!["destino"]!["sistema"]!.GetValue<string>(), corpo["destino"]!["tenant_id"]!.GetValue<string>()));
+        Assert.Equal(31L, (await f.Db.EntregasOrgaos.SingleAsync()).RemotoId);
+    }
+
+    [Fact]
     public async Task Conflito_VaiParaRevisao_ETransitoriaReagenda()
     {
         var companyId = Guid.NewGuid();

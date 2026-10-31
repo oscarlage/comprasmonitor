@@ -109,10 +109,15 @@ public sealed class LicitaCoreException(string message, bool transitoria, HttpSt
 /// BillingCore e LicitaCore: Bearer + HMAC-SHA256 de "timestamp\nnonce\nchave\ncorpo", com
 /// janela de 5 min. O segredo nunca vai para log.
 /// </summary>
-public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string token, string segredo)
+/// <summary>
+/// Cliente assinado (Bearer + HMAC de "ts\nnonce\nchave\ncorpo"). O ARP Mailer aceita o mesmo
+/// contrato v2 em outra rota (<see cref="RotaArpMailer"/>), com token e segredo próprios.
+/// </summary>
+public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string token, string segredo, string rota = LicitaCoreClient.Rota)
 {
     public const string HttpClientName = "licitacore";
     public const string Rota = "/api/v1/integrations/comprasmonitor/orgaos";
+    public const string RotaArpMailer = "/integracao/orgaos.php";
 
     public async Task<RespostaLicitaCore> EnviarAsync(string payload, string chave, DateTimeOffset agora, CancellationToken ct)
     {
@@ -121,7 +126,7 @@ public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string tok
         var assinatura = "sha256=" + Convert.ToHexStringLower(
             HMACSHA256.HashData(Encoding.UTF8.GetBytes(segredo), Encoding.UTF8.GetBytes($"{timestamp}\n{nonce}\n{chave}\n{payload}")));
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + Rota)
+        using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + rota)
         {
             Content = new StringContent(payload, Encoding.UTF8, "application/json")
         };
