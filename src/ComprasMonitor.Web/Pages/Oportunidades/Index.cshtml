@@ -19,7 +19,7 @@
 <partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Info"] as string, false))" />
 
 <ul class="nav nav-tabs mb-4">
-    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Fortes">Fortes</a></li>
+    <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Fortes">Potenciais</a></li>
     <li class="nav-item"><a class="nav-link active" asp-page="/Oportunidades/Index">Conectores</a></li>
     <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Pncp">Busca no PNCP</a></li>
     <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Analise">Análise</a></li>
@@ -142,7 +142,7 @@
     <details class="cm-card mb-3 cm-secao" open="@(primeiroDia || Model.AgruparEsfera)">
         <summary class="cm-card-header">
             <div>
-                <h2 class="cm-card-title">@tituloGrupo</h2>
+                <h2 class="cm-card-title"><input type="checkbox" class="form-check-input cm-sel-secao me-2" aria-label="Selecionar todas desta seção" title="Selecionar todas desta seção" />@tituloGrupo</h2>
                 <p class="cm-card-subtitle">
                     @dia.Count() oportunidade(s)
                     @if (dia.Count(o => o.RelevanceLevel is RelevanceLevel.Alta or RelevanceLevel.MuitoAlta) is > 0 and var relevantes)
@@ -261,6 +261,30 @@
     </details>
     primeiroDia = false;
 }
+<script>
+    // Caixa "selecionar todas" no cabeçalho de cada seção: marca/desmarca só as oportunidades daquela seção.
+    // Fica no <summary>, mas clicar num input não abre/fecha o <details>.
+    (() => {
+        const caixasDa = sel => [...sel.closest('details').querySelectorAll('input[type=checkbox][form]')];
+        const sincronizar = sel => {
+            const cs = caixasDa(sel), n = cs.filter(c => c.checked).length;
+            sel.checked = n > 0 && n === cs.length;
+            sel.indeterminate = n > 0 && n < cs.length;
+        };
+        document.querySelectorAll('.cm-sel-secao').forEach(sel => {
+            sel.addEventListener('change', () => caixasDa(sel).forEach(c => {
+                c.checked = sel.checked;
+                c.dispatchEvent(new Event('change', { bubbles: true }));
+            }));
+            sincronizar(sel);
+        });
+        document.addEventListener('change', e => {
+            if (!e.target.matches('input[type=checkbox][form]')) return;
+            const sel = e.target.closest('details')?.querySelector('.cm-sel-secao');
+            if (sel) sincronizar(sel);
+        });
+    })();
+</script>
 
 @if (Model.Oportunidades.Count == 0)
 {

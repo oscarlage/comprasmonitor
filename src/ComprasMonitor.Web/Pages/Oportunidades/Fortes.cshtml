@@ -3,14 +3,14 @@
 @using ComprasMonitor.Web.Infrastructure
 @model ComprasMonitor.Web.Pages.Oportunidades.FortesModel
 @{
-    ViewData["Title"] = "Oportunidades fortes";
+    ViewData["Title"] = "Oportunidades potenciais";
 }
 
 <div class="page-header">
     <div>
         <h1 class="page-title">Oportunidades</h1>
         <p class="page-subtitle">
-            Oportunidades fortes (relevância de @ComprasMonitor.Collector.Opportunities.OpportunitySyncService.AlertThreshold% ou mais) ainda abertas.
+            Oportunidades potenciais (relevância de @ComprasMonitor.Collector.Opportunities.OpportunitySyncService.AlertThreshold% ou mais) ainda abertas.
             Decida em cada uma se a empresa vai participar.
         </p>
     </div>
@@ -19,7 +19,7 @@
 <partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Erro"] as string ?? TempData["Ok"] as string, TempData.Peek("Erro") is not null))" />
 
 <ul class="nav nav-tabs mb-4">
-    <li class="nav-item"><a class="nav-link active" asp-page="/Oportunidades/Fortes">Fortes <span class="badge bg-primary">@Model.TotalPendentes</span></a></li>
+    <li class="nav-item"><a class="nav-link active" asp-page="/Oportunidades/Fortes">Potenciais <span class="badge bg-primary">@Model.TotalPendentes</span></a></li>
     <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Index">Conectores</a></li>
     <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Pncp">Busca no PNCP</a></li>
     <li class="nav-item"><a class="nav-link" asp-page="/Oportunidades/Analise">Análise</a></li>
@@ -55,7 +55,7 @@
         <div class="cm-card">
             <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
                 Icon: "check2-all",
-                Title: "Nenhuma oportunidade forte aguardando decisão"))" />
+                Title: "Nenhuma oportunidade potencial aguardando decisão"))" />
         </div>
     }
     else if (Model.TotalPendentes > Model.Pendentes.Count)
@@ -79,6 +79,8 @@
                     onclick="return confirm('Adicionar as oportunidades selecionadas aos processos?')"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar das selecionadas</button>
             <button type="submit" name="acao" value="nao" class="btn btn-outline-secondary btn-sm" disabled data-lote
                     onclick="return confirm('Marcar as oportunidades selecionadas como não participar?')"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar das selecionadas</button>
+            <button type="submit" name="acao" value="extrair" class="btn btn-outline-primary btn-sm" disabled data-lote
+                    title="Lê edital, TR e anexos e extrai órgão, contatos e regime jurídico"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Extrair dados das selecionadas</button>
         </form>
         <script>
             (() => {
@@ -100,7 +102,7 @@
     {
     @* Seções começam recolhidas; o contador no título mostra o volume de cada esfera. *@
     <details class="cm-esfera mt-4">
-    <summary class="mb-2"><h2 class="cm-h3 d-inline">@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2></summary>
+    <summary class="mb-2"><h2 class="cm-h3 d-inline"><input type="checkbox" class="form-check-input cm-sel-secao me-2" aria-label="Selecionar todas desta seção" title="Selecionar todas desta seção" />@tituloEsfera <span class="badge bg-secondary">@grupo.Count</span></h2></summary>
     @foreach (var opp in grupo)
     {
         var levelClass = opp.RelevanceLevel is RelevanceLevel.MuitoAlta or RelevanceLevel.Alta ? "status-success" : "status-analisar";
@@ -151,6 +153,30 @@
     }
     </details>
     }
+    <script>
+        // Caixa "selecionar todas" no cabeçalho de cada seção: marca/desmarca só as oportunidades daquela seção.
+        // Fica no <summary>, mas clicar num input não abre/fecha o <details>.
+        (() => {
+            const caixasDa = sel => [...sel.closest('details').querySelectorAll('input[type=checkbox][form]')];
+            const sincronizar = sel => {
+                const cs = caixasDa(sel), n = cs.filter(c => c.checked).length;
+                sel.checked = n > 0 && n === cs.length;
+                sel.indeterminate = n > 0 && n < cs.length;
+            };
+            document.querySelectorAll('.cm-sel-secao').forEach(sel => {
+                sel.addEventListener('change', () => caixasDa(sel).forEach(c => {
+                    c.checked = sel.checked;
+                    c.dispatchEvent(new Event('change', { bubbles: true }));
+                }));
+                sincronizar(sel);
+            });
+            document.addEventListener('change', e => {
+                if (!e.target.matches('input[type=checkbox][form]')) return;
+                const sel = e.target.closest('details')?.querySelector('.cm-sel-secao');
+                if (sel) sincronizar(sel);
+            });
+        })();
+    </script>
     <script>
         // Depois de uma ação a página volta para #opp-<id>; abre a seção do cartão para a âncora funcionar.
         (() => {

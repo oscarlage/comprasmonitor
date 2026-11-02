@@ -19,7 +19,8 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// </summary>
 public class FortesModel(
     ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar,
-    AnaliseService analise, CoworkOptions cowork) : PageModel
+    AnaliseService analise, CoworkOptions cowork,
+    ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes) : PageModel
 {
     public const int Limite = 200;
 
@@ -142,6 +143,18 @@ public class FortesModel(
         if (ids.Count == 0)
         {
             TempData["Erro"] = "Nenhuma oportunidade selecionada.";
+            return VoltarParaLista(null);
+        }
+
+        if (acao == "extrair")
+        {
+            // Mesmo limite da extração em lote da aba Conectores; a decisão de participar continua pendente.
+            var selecionados = ids.Take(100).ToList();
+            foreach (var id in selecionados)
+                await ComprasMonitor.Collector.Extracao.ExtracaoService.SolicitarAsync(db, id, DateTimeOffset.UtcNow, ct);
+            TempData["Ok"] = extracaoOpcoes.Ativa
+                ? $"{selecionados.Count} extração(ões) no topo da fila — o resultado aparece em alguns minutos."
+                : $"{selecionados.Count} extração(ões) registrada(s), mas o extrator está desativado neste ambiente.";
             return VoltarParaLista(null);
         }
 
