@@ -164,10 +164,12 @@
                 sel.indeterminate = n > 0 && n < cs.length;
             };
             document.querySelectorAll('.cm-sel-secao').forEach(sel => {
-                sel.addEventListener('change', () => caixasDa(sel).forEach(c => {
-                    c.checked = sel.checked;
-                    c.dispatchEvent(new Event('change', { bubbles: true }));
-                }));
+                sel.addEventListener('change', () => {
+                    // Marca todas antes de avisar: um evento por caixa ressincronizaria a da seção no meio do laço.
+                    const cs = caixasDa(sel), marcar = sel.checked;
+                    cs.forEach(c => c.checked = marcar);
+                    cs[0]?.dispatchEvent(new Event('change', { bubbles: true }));
+                });
                 sincronizar(sel);
             });
             document.addEventListener('change', e => {
