@@ -109,6 +109,14 @@
         <label class="form-label" for="certameAte">Certame até</label>
         <input type="date" id="certameAte" name="certameAte" class="form-control" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
     </div>
+    <div class="col-md-2">
+        <label class="form-label" for="coletaDe">Coletadas de</label>
+        <input type="date" id="coletaDe" name="coletaDe" class="form-control" value="@Model.ColetaDe?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="coletaAte">Coletadas até</label>
+        <input type="date" id="coletaAte" name="coletaAte" class="form-control" value="@Model.ColetaAte?.ToString("yyyy-MM-dd")" />
+    </div>
     <div class="col-12 d-flex align-items-center gap-3 flex-wrap">
         <button type="submit" class="btn btn-primary">Filtrar</button>
         <span class="cm-meta">Data do certame = abertura da sessão; quando o portal não informa, o prazo final das propostas.</span>
@@ -122,7 +130,7 @@
         ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Futuros => "com prazo ou abertura a partir de agora",
         ComprasMonitor.Collector.Opportunities.OpportunityPeriod.Historico => "com prazo ou abertura já passados",
         _ => "em qualquer data"
-    }) — mostrando as 100 mais recentes, agrupadas por @(Model.AgruparEsfera ? "esfera" : "data de coleta") e ordenadas por relevância.
+    }) — mostrando as 100 coletadas mais recentemente (use "Coletadas de/até" para ver dias anteriores), agrupadas por @(Model.AgruparEsfera ? "esfera" : "data de coleta") e ordenadas por relevância.
 </p>
 
 @* Extração em lote: as caixas de seleção de cada oportunidade apontam para este form (atributo form). *@

@@ -61,6 +61,10 @@ public class IndexModel(
     public LocalFiltroModel Local { get; set; } = new([], [], [], []);
     public DateOnly? CertameDe { get; set; }
     public DateOnly? CertameAte { get; set; }
+    /// <summary>Intervalo do dia de coleta (primeira vez vista). A lista mostra só as 100 mais
+    /// recentes, então sem ele os dias mais antigos ficam inalcançáveis.</summary>
+    public DateOnly? ColetaDe { get; set; }
+    public DateOnly? ColetaAte { get; set; }
 
     public List<string> StatusDisponiveis { get; set; } = [];
 
@@ -68,7 +72,8 @@ public class IndexModel(
         string? portal, OpportunitySourceType? sourceType, string? status, int minScore = 0,
         OpportunityPeriod periodo = OpportunityPeriod.Futuros, string? busca = null, bool comPalavraChave = false,
         DateOnly? certameDe = null, DateOnly? certameAte = null, OpportunityOrigin origem = OpportunityOrigin.Todas,
-        List<OpportunitySphere>? esfera = null, bool agruparEsfera = false, List<string>? uf = null, List<string>? cidade = null)
+        List<OpportunitySphere>? esfera = null, bool agruparEsfera = false, List<string>? uf = null, List<string>? cidade = null,
+        DateOnly? coletaDe = null, DateOnly? coletaAte = null)
     {
         uf = uf?.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList() ?? [];
         cidade = cidade?.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList() ?? [];
@@ -77,6 +82,8 @@ public class IndexModel(
         AgruparEsfera = agruparEsfera;
         CertameDe = certameDe;
         CertameAte = certameAte;
+        ColetaDe = coletaDe;
+        ColetaAte = coletaAte;
         ComPalavraChave = comPalavraChave;
         Periodo = periodo;
         Busca = string.IsNullOrWhiteSpace(busca) ? null : busca.Trim();
@@ -105,6 +112,16 @@ public class IndexModel(
                 CertameDe is { } de ? BrasiliaTime.ToUtc(de.ToDateTime(TimeOnly.MinValue)) : null,
                 CertameAte is { } ate ? BrasiliaTime.ToUtc(ate.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null);
 
+        if (ColetaDe is { } coletaInicio)
+        {
+            var inicio = BrasiliaTime.ToUtc(coletaInicio.ToDateTime(TimeOnly.MinValue));
+            query = query.Where(o => o.FirstSeenAt >= inicio);
+        }
+        if (ColetaAte is { } coletaFim)
+        {
+            var fim = BrasiliaTime.ToUtc(coletaFim.AddDays(1).ToDateTime(TimeOnly.MinValue));
+            query = query.Where(o => o.FirstSeenAt < fim);
+        }
         if (Portal is not null)
             query = query.Where(o => o.Portal == Portal);
         if (SourceType is not null)
