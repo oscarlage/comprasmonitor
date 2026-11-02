@@ -109,7 +109,8 @@
         <label class="form-label" for="certameAte">Certame até</label>
         <input type="date" id="certameAte" name="certameAte" class="form-control" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" />
     </div>
-    <div class="col-md-2">
+    @* Deslocada para ficar sob "Certame de"/"Certame até" (últimas colunas da linha acima). *@
+    <div class="col-md-2 offset-md-8">
         <label class="form-label" for="coletaDe">Coletadas de</label>
         <input type="date" id="coletaDe" name="coletaDe" class="form-control" value="@Model.ColetaDe?.ToString("yyyy-MM-dd")" />
     </div>
