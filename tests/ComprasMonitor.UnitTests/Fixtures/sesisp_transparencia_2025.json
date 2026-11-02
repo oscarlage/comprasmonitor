@@ -1,0 +1,177 @@
+[
+ {
+  "codigoLicitacao": 380588,
+  "idLicitacao": 3000406632,
+  "numero": "000000588/2025",
+  "titulo": "Aquisição de microcomputadores, notebooks, smartphones e tablets IOS para o SESI e SENAI",
+  "dataAbertura": "16/12/2025",
+  "idEmpresa": 1,
+  "nmEmpresa": "SESI",
+  "anoSolicitacao": 2025,
+  "modalidade": "PS - Disputa Aberta",
+  "objeto": "Aquisição de microcomputadores, notebooks, smartphones e tablets IOS para as unidades do SESI-SP e SENAI-SP.",
+  "statusLicitacao": "Aberto/Em Execução",
+  "critJulgamento": "Econômico",
+  "dtHomologacao": "30/11/0002",
+  "critica": null,
+  "periodoFechamento": "AUTOMATICO",
+  "ano": 2025,
+  "dataPublicacao": "01/01/2025 11:00:00",
+  "entidadeNacional": "SESI",
+  "entidadeRegional": "SESI-SP",
+  "tituloTnf": "Licitações/Processos de Seleção",
+  "nota": " ",
+  "fonte": "SESI",
+  "analise": "",
+  "extra": "",
+  "itensLotes": []
+ },
+ {
+  "codigoLicitacao": 368055,
+  "idLicitacao": 3000333290,
+  "numero": "000000427/2024",
+  "titulo": "Contratação de empresa especializada na prestação de serviço de ambulância para eventos do SESI-SP",
+  "dataAbertura": "05/02/2025",
+  "idEmpresa": 1,
+  "nmEmpresa": "SESI",
+  "anoSolicitacao": 2024,
+  "modalidade": "PS - Disputa Aberta",
+  "objeto": "Contratação de empresa especializada para prestação de serviços de atendimento médico e remoção por ambulância, para atendimen to de circunstâncias emergenciais de alunos, atletas, funcionários e participantes dos eventos promovidos pelo SESI-SP.",
+  "statusLicitacao": "Aberto/Em Execução",
+  "critJulgamento": "Econômico",
+  "dtHomologacao": "30/11/0002",
+  "critica": null,
+  "periodoFechamento": "AUTOMATICO",
+  "ano": 2025,
+  "dataPublicacao": "01/01/2025 11:00:00",
+  "entidadeNacional": "SESI",
+  "entidadeRegional": "SESI-SP",
+  "tituloTnf": "Licitações/Processos de Seleção",
+  "nota": " ",
+  "fonte": "SESI",
+  "analise": "",
+  "extra": "",
+  "itensLotes": []
+ },
+ {
+  "codigoLicitacao": 368054,
+  "idLicitacao": 3000333290,
+  "numero": "000000427/2024",
+  "titulo": "Contratação de empresa especializada na prestação de serviço de ambulância para eventos do SESI-SP",
+  "dataAbertura": "31/01/2025",
+  "idEmpresa": 1,
+  "nmEmpresa": "SESI",
+  "anoSolicitacao": 2024,
+  "modalidade": "PS - Disputa Aberta",
+  "objeto": "Contratação de empresa especializada para prestação de serviços de atendimento médico e remoção por ambulância, para atendimen to de circunstâncias emergenciais de alunos, atletas, funcionários e participantes dos eventos promovidos pelo SESI-SP.",
+  "statusLicitacao": "Aberto/Em Execução",
+  "critJulgamento": "Econômico",
+  "dtHomologacao": "30/11/0002",
+  "critica": null,
+  "periodoFechamento": "AUTOMATICO",
+  "ano": 2025,
+  "dataPublicacao": "01/01/2025 11:00:00",
+  "entidadeNacional": "SESI",
+  "entidadeRegional": "SESI-SP",
+  "tituloTnf": "Licitações/Processos de Seleção",
+  "nota": " ",
+  "fonte": "SESI",
+  "analise": "",
+  "extra": "",
+  "itensLotes": []
+ },
+ {
+  "codigoLicitacao": 368056,
+  "idLicitacao": 3000333290,
+  "numero": "000000427/2024",
+  "titulo": "Contratação de empresa especializada na prestação de serviço de ambulância para eventos do SESI-SP",
+  "dataAbertura": "06/03/2025",
+  "idEmpresa": 1,
+  "nmEmpresa": "SESI",
+  "anoSolicitacao": 2024,
+  "modalidade": "PS - Disputa Aberta",
+  "objeto": "Contratação de empresa especializada para prestação de serviços de atendimento médico e remoção por ambulância, para atendimen to de circunstâncias emergenciais de alunos, atletas, funcionários e participantes dos eventos promovidos pelo SESI-SP.",
+  "statusLicitacao": "Encerrado/Concluído",
+  "critJulgamento": "Econômico",
+  "dtHomologacao": "01/04/2025",
+  "critica": null,
+  "periodoFechamento": "AUTOMATICO",
+  "ano": 2025,
+  "dataPublicacao": "01/01/2025 11:00:00",
+  "entidadeNacional": "SESI",
+  "entidadeRegional": "SESI-SP",
+  "tituloTnf": "Licitações/Processos de Seleção",
+  "nota": " ",
+  "fonte": "SESI",
+  "analise": "",
+  "extra": "",
+  "itensLotes": [
+   {
+    "tipo": "0001",
+    "valorPropostaVencedora": "569999.80",
+    "participantes": [
+     {
+      "participante": "TORRE EMERGENCIAS MEDICAS LTDA",
+      "cnpjCpf": "08279286000106",
+      "valorProposta": 569999.8
+     }
+    ]
+   },
+   {
+    "tipo": "0002",
+    "valorPropostaVencedora": "349999.16",
+    "participantes": [
+     {
+      "participante": "TORRE EMERGENCIAS MEDICAS LTDA",
+      "cnpjCpf": "08279286000106",
+      "valorProposta": 349999.16
+     }
+    ]
+   },
+   {
+    "tipo": "0003",
+    "valorPropostaVencedora": "677040.00",
+    "participantes": [
+     {
+      "participante": "TORRE EMERGENCIAS MEDICAS LTDA",
+      "cnpjCpf": "08279286000106",
+      "valorProposta": 677040.0
+     }
+    ]
+   },
+   {
+    "tipo": "0004",
+    "valorPropostaVencedora": "379999.56",
+    "participantes": [
+     {
+      "participante": "TORRE EMERGENCIAS MEDICAS LTDA",
+      "cnpjCpf": "08279286000106",
+      "valorProposta": 379999.56
+     }
+    ]
+   },
+   {
+    "tipo": "0005",
+    "valorPropostaVencedora": "875980.00",
+    "participantes": [
+     {
+      "participante": "TORRE EMERGENCIAS MEDICAS LTDA",
+      "cnpjCpf": "08279286000106",
+      "valorProposta": 875980.0
+     }
+    ]
+   },
+   {
+    "tipo": "0006",
+    "valorPropostaVencedora": "119980.00",
+    "participantes": [
+     {
+      "participante": "TORRE EMERGENCIAS MEDICAS LTDA",
+      "cnpjCpf": "08279286000106",
+      "valorProposta": 119980.0
+     }
+    ]
+   }
+  ]
+ }
+]

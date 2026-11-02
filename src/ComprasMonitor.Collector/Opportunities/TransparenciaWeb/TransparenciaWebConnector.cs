@@ -44,6 +44,12 @@ public sealed record TransparenciaWebSite(
 /// histórico do período (homologados, encerrados, ...) — a classificação decide o que importa.
 /// A listagem já é tudo o que a API expõe (itensLotes só traz lotes/participantes, sem descrição),
 /// então EnrichDetailAsync não faz requisição.
+///
+/// Identidade = idLicitacao, não codigoLicitacao. Confirmado em chamada real (SESI-SP, nov/2026):
+/// o mesmo processo vem com um codigoLicitacao por ano consultado e um por sessão/reabertura
+/// (mesmo idLicitacao, dataAbertura diferente), e os códigos mudam entre coletas — usar o
+/// codigoLicitacao gerou dezenas de milhares de oportunidades duplicadas. Das linhas do mesmo
+/// processo fica a de sessão mais recente.
 /// </summary>
 public sealed class TransparenciaWebConnector(HttpClient http, TransparenciaWebSite site, TimeProvider? timeProvider = null)
     : IOpportunityConnector
@@ -61,7 +67,7 @@ public sealed class TransparenciaWebConnector(HttpClient http, TransparenciaWebS
         IReadOnlyList<EffectiveKeyword> keywords, CancellationToken cancellationToken)
     {
         var anoAtual = (timeProvider ?? TimeProvider.System).GetUtcNow().ToOffset(BrasiliaOffset).Year;
-        var result = new List<NormalizedOpportunity>();
+        var result = new List<TransparenciaWebLicitacao>();
 
         foreach (var (entidade, departamento) in site.Entidades)
         {
@@ -69,11 +75,18 @@ public sealed class TransparenciaWebConnector(HttpClient http, TransparenciaWebS
             {
                 var url = $"{ApiUrl}?ano={ano}&departamento={departamento}&entidade={entidade}";
                 var licitacoes = await http.GetFromJsonAsync<List<TransparenciaWebLicitacao>>(url, cancellationToken) ?? [];
-                result.AddRange(licitacoes.Select(ToNormalized));
+                result.AddRange(licitacoes);
             }
         }
 
-        return result.DistinctBy(o => o.ExternalId).ToList();
+        return result
+            .GroupBy(l => l.IdLicitacao)
+            .Select(g => g
+                .OrderByDescending(l => ParseDate(l.DataAbertura) ?? DateTimeOffset.MinValue)
+                .ThenByDescending(l => l.CodigoLicitacao)
+                .First())
+            .Select(ToNormalized)
+            .ToList();
     }
 
     public Task<NormalizedOpportunity> EnrichDetailAsync(NormalizedOpportunity opportunity, CancellationToken cancellationToken) =>
@@ -99,7 +112,7 @@ public sealed class TransparenciaWebConnector(HttpClient http, TransparenciaWebS
         Portal = site.Portal,
         Connector = site.ConnectorId,
         SourceType = OpportunitySourceType.Processo,
-        ExternalId = dto.CodigoLicitacao.ToString(CultureInfo.InvariantCulture),
+        ExternalId = dto.IdLicitacao.ToString(CultureInfo.InvariantCulture),
         ProcessNumber = dto.Numero,
         Title = dto.Titulo,
         Object = dto.Objeto,
@@ -122,6 +135,7 @@ public sealed class TransparenciaWebConnector(HttpClient http, TransparenciaWebS
 
 internal sealed record TransparenciaWebLicitacao(
     [property: JsonPropertyName("codigoLicitacao")] long CodigoLicitacao,
+    [property: JsonPropertyName("idLicitacao")] long IdLicitacao,
     [property: JsonPropertyName("numero")] string? Numero,
     [property: JsonPropertyName("titulo")] string? Titulo,
     [property: JsonPropertyName("dataAbertura")] string? DataAbertura,

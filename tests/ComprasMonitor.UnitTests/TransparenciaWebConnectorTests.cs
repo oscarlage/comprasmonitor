@@ -32,9 +32,10 @@ public class TransparenciaWebConnectorTests
                 "?ano=2025&departamento=SENAI-RN&entidade=SENAI",
             ],
             handler.Requests.Select(r => r.RequestUri!.Query));
-        Assert.Equal(68, opportunities.Count);
+        // 68 linhas na API, 66 processos (idLicitacao) distintos.
+        Assert.Equal(66, opportunities.Count);
 
-        var corrida = opportunities.Single(o => o.ExternalId == "91355");
+        var corrida = opportunities.Single(o => o.ExternalId == "188");
         Assert.Equal("fiern", corrida.Portal);
         Assert.Equal("fiern.transparencia", corrida.Connector);
         Assert.Equal(OpportunitySourceType.Processo, corrida.SourceType);
@@ -61,5 +62,26 @@ public class TransparenciaWebConnectorTests
         Assert.Equal(
             ["?ano=2026&departamento=SENAI-SP&entidade=SENAI", "?ano=2025&departamento=SENAI-SP&entidade=SENAI"],
             handler.Requests.Select(r => r.RequestUri!.Query));
+    }
+
+    [Fact]
+    public async Task DiscoverAsync_SesiSp_UmaOportunidadePorProcessoComASessaoMaisRecente()
+    {
+        var porAno = new Dictionary<string, string>
+        {
+            ["?ano=2026&departamento=SESI-SP&entidade=SESI"] = StubHttpHandler.ReadFixture("sesisp_transparencia_2026.json"),
+            ["?ano=2025&departamento=SESI-SP&entidade=SESI"] = StubHttpHandler.ReadFixture("sesisp_transparencia_2025.json"),
+        };
+        var handler = new StubHttpHandler(request => StubHttpHandler.Json(porAno[request.RequestUri!.Query]));
+        using var http = new HttpClient(handler);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero));
+
+        var opportunities = await new TransparenciaWebConnector(http, TransparenciaWebSite.SesiSp, clock).DiscoverAsync([], CancellationToken.None);
+
+        // 5 linhas: um processo nas consultas de 2025 e 2026, outro com três sessões em 2025.
+        Assert.Equal(["3000333290", "3000406632"], opportunities.Select(o => o.ExternalId).Order());
+        var tresSessoes = opportunities.Single(o => o.ExternalId == "3000333290");
+        Assert.Equal(new DateTimeOffset(2025, 3, 6, 3, 0, 0, TimeSpan.Zero), tresSessoes.SessionAt);
+        Assert.Equal("000000427/2024", tresSessoes.ProcessNumber);
     }
 }

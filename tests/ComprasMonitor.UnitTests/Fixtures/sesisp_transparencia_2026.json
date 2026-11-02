@@ -1,0 +1,144 @@
+[
+ {
+  "codigoLicitacao": 380590,
+  "idLicitacao": 3000406632,
+  "numero": "000000588/2025",
+  "titulo": "Aquisição de microcomputadores, notebooks, smartphones e tablets IOS para o SESI e SENAI",
+  "dataAbertura": "16/12/2025",
+  "idEmpresa": 1,
+  "nmEmpresa": "SESI",
+  "anoSolicitacao": 2025,
+  "modalidade": "PS - Disputa Aberta",
+  "objeto": "Aquisição de microcomputadores, notebooks, smartphones e tablets IOS para as unidades do SESI-SP e SENAI-SP.",
+  "statusLicitacao": "Aberto/Em Execução",
+  "critJulgamento": "Econômico",
+  "dtHomologacao": "30/11/0002",
+  "critica": null,
+  "periodoFechamento": "AUTOMATICO",
+  "ano": 2026,
+  "dataPublicacao": "01/01/2026 11:00:00",
+  "entidadeNacional": "SESI",
+  "entidadeRegional": "SESI-SP",
+  "tituloTnf": "",
+  "nota": "",
+  "fonte": "",
+  "analise": "",
+  "extra": "",
+  "itensLotes": [
+   {
+    "tipo": "0001",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 1849999.5
+     }
+    ]
+   },
+   {
+    "tipo": "0002",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 48999.0
+     }
+    ]
+   },
+   {
+    "tipo": "0003",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 599999.85
+     }
+    ]
+   },
+   {
+    "tipo": "0004",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 250000.0
+     }
+    ]
+   },
+   {
+    "tipo": "0005",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 75500.0
+     }
+    ]
+   },
+   {
+    "tipo": "0006",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "ALEXANDRE FREIRE LTDA",
+      "cnpjCpf": "39334587000100",
+      "valorProposta": 60000.0
+     },
+     {
+      "participante": "L N CASTAGNARO LTDA",
+      "cnpjCpf": "45687323000133",
+      "valorProposta": 60999.96
+     },
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 69000.0
+     }
+    ]
+   },
+   {
+    "tipo": "0007",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 319999.95
+     }
+    ]
+   },
+   {
+    "tipo": "0008",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "ALEXANDRE FREIRE LTDA",
+      "cnpjCpf": "39334587000100",
+      "valorProposta": 19300.0
+     },
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 19500.0
+     }
+    ]
+   },
+   {
+    "tipo": "0009",
+    "valorPropostaVencedora": null,
+    "participantes": [
+     {
+      "participante": "GLOBAL DISTRIBUICAO DE BENS DE CONSUMO",
+      "cnpjCpf": "89237911028908",
+      "valorProposta": 2299999.74
+     }
+    ]
+   }
+  ]
+ }
+]
