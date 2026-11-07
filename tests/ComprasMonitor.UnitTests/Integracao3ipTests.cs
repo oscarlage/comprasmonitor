@@ -19,7 +19,7 @@ namespace ComprasMonitor.UnitTests;
 /// eventos de provisionamento com HMAC (mesmo formato do ProvisioningDispatcherService) e
 /// entitlements. Chaves geradas no teste; nada de rede.
 /// </summary>
-public class Integracao3ipTests
+public partial class Integracao3ipTests
 {
     private static readonly DateTimeOffset Agora = new(2026, 10, 31, 12, 0, 0, TimeSpan.Zero);
     private readonly Ed25519PrivateKeyParameters _privada;
@@ -50,7 +50,8 @@ public class Integracao3ipTests
         Assert.Null(Protocolo3ip.ChavePublica(""));
     }
 
-    private Integracao3ipService Servico(TestDbContextFactory f, bool comChave = true) => new(f.Db, _dp, comChave ? _publica : null);
+    private Integracao3ipService Servico(TestDbContextFactory f, bool comChave = true) => new(f.Db, _dp, comChave ? _publica : null,
+        companyId => f.NovoContexto(companyId));
 
     private (string Ts, string Nonce, string Assinatura) Assinar(byte[] corpo, DateTimeOffset? quando = null)
     {

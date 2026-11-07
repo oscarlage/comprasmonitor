@@ -37,6 +37,11 @@ public sealed class IntegracaoEvento
 /// </summary>
 public sealed class AssinaturaEmpresa
 {
+    /// <summary>Recibo da troca de responsável; independente do estado comercial da assinatura.</summary>
+    public long ResponsavelVersao { get; set; }
+    public string? ResponsavelIdentidadeId { get; set; }
+    public string? ResponsavelOperacaoId { get; set; }
+
     public Guid CompanyId { get; set; }
     public Company? Company { get; set; }
 

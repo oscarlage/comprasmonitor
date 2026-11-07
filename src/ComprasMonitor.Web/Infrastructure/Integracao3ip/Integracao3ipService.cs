@@ -24,7 +24,8 @@ namespace ComprasMonitor.Web.Infrastructure.Integracao3ip;
 /// não uma requisição de usuário. Empresa já existente com o mesmo CNPJ e sem vínculo é adotada
 /// (clientes anteriores ao BillingCore), nunca duplicada.
 /// </summary>
-public sealed class Integracao3ipService(ComprasMonitorDbContext db, IDataProtectionProvider dataProtection, Ed25519PublicKeyParameters? chavePublica)
+public sealed partial class Integracao3ipService(ComprasMonitorDbContext db, IDataProtectionProvider dataProtection, Ed25519PublicKeyParameters? chavePublica,
+    Func<Guid, ComprasMonitorDbContext>? contextoDaEmpresa = null)
 {
     private const string ProtectorPurpose = "ComprasMonitor.Integracao3ip.v1";
     private readonly IDataProtector _protector = dataProtection.CreateProtector(ProtectorPurpose);
@@ -131,8 +132,12 @@ public sealed class Integracao3ipService(ComprasMonitorDbContext db, IDataProtec
         JsonNode? ev;
         try { ev = JsonNode.Parse(corpo); }
         catch (JsonException) { return new(422, new { erro = "dados_invalidos" }); }
-        if (ev is null || ev["event_id"]?.GetValue<string>() != eventId)
+        if (ev is not JsonObject || ev["event_id"] is not JsonValue id || !id.TryGetValue<string>(out var corpoId) || corpoId != eventId)
             return new(422, new { erro = "dados_invalidos", mensagem = "X-Event-Id difere do corpo." });
+
+        if (ev["event_type"] is JsonValue tipoValor && tipoValor.TryGetValue<string>(out var tipoEvento)
+            && tipoEvento == "tenant.admin_changed")
+            return await TrocarResponsavelAsync(ev, eventId!, corpo, agora, ct);
 
         var ja = await db.IntegracoesEventos.AsNoTracking().FirstOrDefaultAsync(e => e.EventId == eventId, ct);
         if (ja is not null) return new(200, JsonNode.Parse(ja.Resultado)!);

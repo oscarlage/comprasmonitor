@@ -13,7 +13,7 @@ public static class Integracao3ipEndpoints
 {
     private const int LimiteCorpo = 256 * 1024;
 
-    public static void Map(WebApplication app)
+    public static void Map(WebApplication app, Func<Guid, Persistence.ComprasMonitorDbContext>? contexto = null)
     {
         var config = app.Configuration;
         var chavePublica = Protocolo3ip.ChavePublica(config["BILLINGCORE_CHAVE_PUBLICA"]);
@@ -21,9 +21,12 @@ public static class Integracao3ipEndpoints
             app.Logger.LogWarning("BILLINGCORE_CHAVE_PUBLICA inválida (esperado base64 de 32 bytes); integração 3IP indisponível");
         var urlPublica = (config["URL_PUBLICA"] ?? "https://monitor.3ipcloud.com.br").TrimEnd('/');
         var conn = config.GetConnectionString("ComprasMonitor")!;
+        Persistence.ComprasMonitorDbContext Abrir(Guid companyId) => contexto is null
+            ? ComprasMonitorDbContextFactory.Create(conn, companyId) : contexto(companyId);
 
         Integracao3ipService Servico(IServiceProvider sp, Persistence.ComprasMonitorDbContext db) =>
-            new(db, sp.GetRequiredService<IDataProtectionProvider>(), chavePublica);
+            new(db, sp.GetRequiredService<IDataProtectionProvider>(), chavePublica,
+                Abrir);
 
         app.MapGet("/v1/integracao/manifesto", () => Results.Json(Integracao3ipService.Manifesto(urlPublica)));
 
@@ -31,7 +34,7 @@ public static class Integracao3ipEndpoints
         {
             var corpo = await LerCorpoAsync(req, ct);
             if (corpo is null) return Results.StatusCode(413);
-            await using var db = ComprasMonitorDbContextFactory.Create(conn, Guid.Empty);
+            await using var db = Abrir(Guid.Empty);
             var r = await Servico(sp, db).ConfigurarAsync(Cab(req, "X-3IP-Protocolo"), Cab(req, "X-3IP-Timestamp"), Cab(req, "X-3IP-Nonce"),
                 Cab(req, "X-3IP-Assinatura"), corpo, DateTimeOffset.UtcNow, ct);
             return Results.Json(r.Corpo, statusCode: r.Status);
@@ -41,7 +44,7 @@ public static class Integracao3ipEndpoints
         {
             var corpo = await LerCorpoAsync(req, ct);
             if (corpo is null) return Results.StatusCode(413);
-            await using var db = ComprasMonitorDbContextFactory.Create(conn, Guid.Empty);
+            await using var db = Abrir(Guid.Empty);
             var r = await Servico(sp, db).AplicarEventoAsync(Bearer(req), Cab(req, "X-Event-Id"), Cab(req, "X-Timestamp"), Cab(req, "X-Nonce"),
                 Cab(req, "X-Signature"), corpo, DateTimeOffset.UtcNow, ct);
             return Results.Json(r.Corpo, statusCode: r.Status);
@@ -51,7 +54,7 @@ public static class Integracao3ipEndpoints
         {
             var corpo = await LerCorpoAsync(req, ct);
             if (corpo is null) return Results.StatusCode(413);
-            await using var db = ComprasMonitorDbContextFactory.Create(conn, Guid.Empty);
+            await using var db = Abrir(Guid.Empty);
             var r = await Servico(sp, db).AplicarEntitlementAsync(Bearer(req), corpo, DateTimeOffset.UtcNow, ct);
             return Results.Json(r.Corpo, statusCode: r.Status);
         });

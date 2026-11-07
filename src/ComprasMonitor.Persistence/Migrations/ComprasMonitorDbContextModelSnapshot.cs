@@ -392,6 +392,15 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<string>("ResponsavelIdentidadeId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResponsavelOperacaoId")
+                        .HasColumnType("text");
+
+                    b.Property<long>("ResponsavelVersao")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

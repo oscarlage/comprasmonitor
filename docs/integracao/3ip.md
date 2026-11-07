@@ -34,6 +34,21 @@ pacote precisa ser reenviado). Não há `INTEGRACAO_CHAVE`: o Data Protection cu
   recursos e `produtos_vinculados` (os outros produtos do mesmo cliente, com o tenant de cada um).
 - Idempotente por `event_id` (`IntegracoesEventos`).
 
+### Troca do responsável de acesso
+
+`tenant.admin_changed` recebe o novo administrador definido pelo BillingCore/AuthCore. Exige
+Bearer + HMAC, ULIDs de tenant/identidade/operação, versão positiva e produto `comprasmonitor`.
+A empresa já deve existir e seu tenant AuthCore deve conferir. Usuário de outra empresa,
+inativo, demo ou associado a outra identidade é recusado com 409; empresa desconhecida retorna
+404 e payload inválido, 422. O usuário anterior e seu acesso são preservados.
+
+A escrita ocorre em contexto da empresa com transação e lock do espelho da assinatura.
+`ResponsavelVersao`, `ResponsavelIdentidadeId` e `ResponsavelOperacaoId` são aditivos e não alteram
+status, cobrança ou entitlements. Evento e usuário são salvos juntos; replay confere hash do
+corpo e devolve o recibo `synchronized`, operação, identidade e tenant local. HTTP 200 de evento
+ignorado não é confirmação de sincronização. A migration `AddResponsavelIntegrado` deve ser
+aplicada antes da nova imagem. O BillingCore só pode liberar este produto após essa publicação.
+
 ## Destinos da coleta de órgãos
 
 O Compras Monitor não tem base de clientes: só coleta se houver destino. Destino = empresa com
