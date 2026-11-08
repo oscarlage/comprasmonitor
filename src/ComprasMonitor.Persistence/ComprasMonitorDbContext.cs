@@ -528,15 +528,26 @@ public sealed class ComprasMonitorDbContext(
 
         modelBuilder.Entity<ConnectorKeyword>(b =>
         {
-            b.HasIndex(x => new { x.ConnectorId, x.Active });
+            b.HasIndex(x => new { x.CompanyId, x.ConnectorId, x.Active });
+            b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
             b.Property(x => x.KeywordType).HasConversion<string>();
             b.Property(x => x.MatchType).HasConversion<string>();
+            // A coleta (contexto global) lê a união das empresas com IgnoreQueryFilters — ver KeywordService.
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<ConnectorKeywordAlias>(b =>
         {
             b.HasIndex(x => x.ConnectorKeywordId);
             b.HasOne(x => x.ConnectorKeyword).WithMany(x => x.Aliases).HasForeignKey(x => x.ConnectorKeywordId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.ConnectorKeyword!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<CollectionScope>(b =>
+        {
+            b.HasIndex(x => x.CompanyId).IsUnique();
+            b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 
         modelBuilder.Entity<ConnectorRunLog>(b =>

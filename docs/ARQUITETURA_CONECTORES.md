@@ -97,6 +97,14 @@ Descoberta automática de oportunidades nos portais de compras do Sistema Indús
 única fica em `ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry` — agendador,
 painel `/Conectores`, seletores de palavra-chave e filtro de portal leem dela.
 
+**Critério de coleta por empresa.** Os conectores são globais (cada portal é varrido uma vez), mas
+as palavras-chave (`ConnectorKeyword`) e a abrangência (`CollectionScope`) pertencem a cada
+empresa. A coleta usa a união das empresas reais: `KeywordService` junta as palavras (mesma
+palavra em várias empresas → a de maior peso, aliases e escopos somados) e `AbrangenciaColeta`
+grava a oportunidade se ela estiver na abrangência de alguma empresa. Linhas com `CompanyId` nulo
+são o modelo copiado para empresas novas (`EmpresaInicial.CopiarModeloColetaAsync`) e não entram
+na coleta; empresas de demonstração também não.
+
 | Conector | Fonte | Técnica |
 | --- | --- | --- |
 | `fiemg.mural`, `fiemt.mural`, `fiec.mural`, `findes.mural`, `firjan.mural`, `fiesc.mural`, `fiergs.mural`, `fiems.mural` | `/portal/Mural.aspx` (plataforma Paradigma WBC) | API JSON interna `Servicos.asmx`, ordenada por `TDTINICIAL DESC` — um único `ParadigmaMuralConnector` parametrizado por `ParadigmaPortal` |

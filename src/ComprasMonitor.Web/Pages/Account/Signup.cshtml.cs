@@ -73,7 +73,7 @@ public class SignupModel(ComprasMonitorDbContext db) : PageModel
         };
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, Input.Password);
 
-        EmpresaInicial.Adicionar(db, company, user);
+        await EmpresaInicial.AdicionarAsync(db, company, user);
 
         await db.SaveChangesAsync();
 

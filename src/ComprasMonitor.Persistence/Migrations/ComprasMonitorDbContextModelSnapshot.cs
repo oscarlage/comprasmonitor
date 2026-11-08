@@ -483,6 +483,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid");
+
                     b.PrimitiveCollection<string[]>("Esferas")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -505,6 +508,9 @@ namespace ComprasMonitor.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique();
 
                     b.ToTable("CollectionScopes");
                 });
@@ -619,6 +625,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<bool>("ClassifyLocal")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ConnectorId")
                         .HasColumnType("text");
 
@@ -667,7 +676,7 @@ namespace ComprasMonitor.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ConnectorId", "Active");
+                    b.HasIndex("CompanyId", "ConnectorId", "Active");
 
                     b.ToTable("ConnectorKeywords");
                 });
@@ -2864,6 +2873,14 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.CollectionScope", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.CompanyNotificationSettings", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
@@ -2873,6 +2890,14 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorKeyword", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.ConnectorKeywordAlias", b =>

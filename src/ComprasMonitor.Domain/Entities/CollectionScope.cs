@@ -2,13 +2,17 @@ namespace ComprasMonitor.Domain.Entities;
 
 /// <summary>
 /// Abrangência da coleta de oportunidades — restringe o que os conectores gravam por localidade
-/// (regiões, UFs, cidades) e esfera. Global e única (linha só), como as palavras-chave: as
-/// oportunidades são dado público sem CompanyId. Listas vazias = sem restrição naquela dimensão.
-/// Aplicada em OpportunitySyncService logo depois da descoberta (ver CollectionScopeFilter).
+/// (regiões, UFs, cidades) e esfera. Uma por empresa, como as palavras-chave; a linha com
+/// CompanyId nulo é o modelo copiado para empresas novas. Listas vazias = sem restrição naquela
+/// dimensão. Aplicada em OpportunitySyncService logo depois da descoberta (ver
+/// CollectionScopeFilter / AbrangenciaColeta).
 /// </summary>
 public sealed class CollectionScope
 {
     public Guid Id { get; set; }
+
+    /// <summary>Nulo = modelo inicial (não usado na coleta).</summary>
+    public Guid? CompanyId { get; set; }
 
     /// <summary>Nomes de RegioesBrasil (Norte, Nordeste, Centro-Oeste, Sudeste, Sul).</summary>
     public string[] Regioes { get; set; } = [];

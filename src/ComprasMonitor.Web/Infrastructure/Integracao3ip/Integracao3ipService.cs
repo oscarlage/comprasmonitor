@@ -209,7 +209,7 @@ public sealed partial class Integracao3ipService(ComprasMonitorDbContext db, IDa
             };
             // Sem senha utilizável: o acesso é pelo AuthCore (ou redefinição de senha).
             admin.PasswordHash = new PasswordHasher<User>().HashPassword(admin, Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
-            EmpresaInicial.Adicionar(db, company, admin);
+            await EmpresaInicial.AdicionarAsync(db, company, admin, ct);
         }
 
         var assinaturaEmpresa = new AssinaturaEmpresa { CompanyId = company.Id, GlobalTenantId = globalTenantId, Status = "pending" };

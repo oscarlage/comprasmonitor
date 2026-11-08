@@ -37,11 +37,25 @@ public class OpportunitySyncServiceTests
         DiscoveryMethod = "LOCAL_FILTER"
     };
 
-    private static async Task<ConnectorKeyword> SeedAccessPointKeywordAsync(ComprasMonitor.Persistence.ComprasMonitorDbContext db)
+    /// <summary>Garante a empresa do contexto: palavras e abrangência são por empresa, e a coleta
+    /// só usa as de empresas reais.</summary>
+    private static async Task<Guid> GarantirEmpresaAsync(ComprasMonitor.Persistence.ComprasMonitorDbContext db, Guid id, Guid? demoDe = null)
     {
+        var companyId = id;
+        if (!await db.Companies.IgnoreQueryFilters().AnyAsync(c => c.Id == companyId))
+        {
+            db.Companies.Add(new Company { Id = companyId, Name = "Empresa " + companyId.ToString()[..4], Document = companyId.ToString("N"), DemoOfCompanyId = demoDe });
+            await db.SaveChangesAsync();
+        }
+        return companyId;
+    }
+
+    private static async Task<ConnectorKeyword> SeedAccessPointKeywordAsync(ComprasMonitor.Persistence.ComprasMonitorDbContext db, Guid companyId)
+    {
+        var empresa = await GarantirEmpresaAsync(db, companyId);
         var keyword = new ConnectorKeyword
         {
-            Id = Guid.NewGuid(), ConnectorId = null, Keyword = "Access Point", NormalizedKeyword = "access point",
+            Id = Guid.NewGuid(), CompanyId = empresa, ConnectorId = null, Keyword = "Access Point", NormalizedKeyword = "access point",
             Active = true, KeywordType = KeywordType.Include, MatchType = KeywordMatchType.Phrase, Weight = 50,
             ClassifyLocal = true, ScopeObject = true, ScopeTitle = true, ScopeDescription = true, ScopeItems = true,
             CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
@@ -55,7 +69,7 @@ public class OpportunitySyncServiceTests
     public async Task PrimeiraColeta_CriaOportunidadeNova()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         var connector = new FakeConnector(() => [BaseOpportunity()]);
         var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
@@ -74,7 +88,7 @@ public class OpportunitySyncServiceTests
     public async Task OportunidadeNovaNoLimiarDeAlerta_EntraEmRelevantes_SoNaPrimeiraColeta()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         var connector = new FakeConnector(() => [BaseOpportunity()]);
         var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
@@ -90,7 +104,7 @@ public class OpportunitySyncServiceTests
     public async Task OportunidadeAbaixoDoLimiar_NaoEntraEmRelevantes()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         var connector = new FakeConnector(() => [BaseOpportunity(objeto: "Aquisição de cadeiras de escritório")]);
         var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
@@ -104,7 +118,7 @@ public class OpportunitySyncServiceTests
     public async Task SegundaColeta_SemAlteracao_NaoDuplicaENaoGeraEvento()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         var connector = new FakeConnector(() => [BaseOpportunity()]);
         var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
@@ -124,7 +138,7 @@ public class OpportunitySyncServiceTests
     public async Task ColetaComMudancaDeStatus_AtualizaERegistraEvento()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         var status = "Em recebimento";
         var connector = new FakeConnector(() => [BaseOpportunity(status: status)]);
@@ -147,7 +161,7 @@ public class OpportunitySyncServiceTests
     public async Task ColetaComNovoDocumento_AdicionaDocumentoERegistraEvento()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         // Muda o status (para gerar RawHash diferente e entrar no branch de atualização) e,
         // junto, entrega um documento novo que a primeira coleta não tinha.
@@ -171,7 +185,7 @@ public class OpportunitySyncServiceTests
     public async Task ColetaComItensAlterados_SubstituiItensERegistraEvento()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         IReadOnlyList<NormalizedItem> items = [new NormalizedItem(1, "Access Point antigo", 1, "un")];
         var connector = new FakeConnector(() => [BaseOpportunity() with { Items = items }]);
@@ -205,7 +219,7 @@ public class OpportunitySyncServiceTests
     public async Task ScoreAcimaDoLimiar_BuscaDetalhe()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
 
         var connector = new FakeConnector(() => [BaseOpportunity()]);
         var service = new OpportunitySyncService(factory.Db, new KeywordService(factory.Db));
@@ -231,8 +245,8 @@ public class OpportunitySyncServiceTests
     public async Task ForaDaAbrangencia_NaoGrava_EContaNoLog()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());
-        await SeedAccessPointKeywordAsync(factory.Db);
-        factory.Db.CollectionScopes.Add(new CollectionScope { Id = Guid.NewGuid(), Regioes = ["Sul"], UpdatedAt = DateTimeOffset.UtcNow });
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
+        factory.Db.CollectionScopes.Add(new CollectionScope { Id = Guid.NewGuid(), CompanyId = factory.CompanyId, Regioes = ["Sul"], UpdatedAt = DateTimeOffset.UtcNow });
         await factory.Db.SaveChangesAsync();
 
         // Portal fieb = BA (Nordeste); a segunda vem com UF própria do Sul.
@@ -245,5 +259,68 @@ public class OpportunitySyncServiceTests
         Assert.Equal(1, log.RecordsNew);
         Assert.Equal(1, connector.EnrichCalls);
         Assert.Equal("PRC2", (await factory.Db.Opportunities.SingleAsync()).ExternalId);
+    }
+
+    [Fact]
+    public async Task PalavraDoModeloOuDeEmpresaDemo_NaoEntraNaColeta()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var real = await GarantirEmpresaAsync(factory.Db, factory.CompanyId);
+        var demo = await GarantirEmpresaAsync(factory.Db, Guid.NewGuid(), demoDe: real);
+        ConnectorKeyword Palavra(Guid? empresa, string texto, int peso) => new()
+        {
+            Id = Guid.NewGuid(), CompanyId = empresa, Keyword = texto, NormalizedKeyword = texto, Active = true,
+            KeywordType = KeywordType.Include, MatchType = KeywordMatchType.Word, Weight = peso,
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
+        };
+        factory.Db.ConnectorKeywords.AddRange(Palavra(null, "modelo", 10), Palavra(demo, "demo", 10), Palavra(real, "switch", 10));
+        await factory.Db.SaveChangesAsync();
+
+        var efetivas = await new KeywordService(factory.Db).GetEffectiveKeywordsAsync("fieb.processos", CancellationToken.None);
+
+        Assert.Equal(["switch"], efetivas.Select(k => k.NormalizedKeyword));
+    }
+
+    [Fact]
+    public async Task MesmaPalavraEmDuasEmpresas_UneComMaiorPesoEAliases()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        var a = await GarantirEmpresaAsync(factory.Db, factory.CompanyId);
+        var b = await GarantirEmpresaAsync(factory.Db, Guid.NewGuid());
+        ConnectorKeyword Palavra(Guid empresa, int peso, string alias, bool remota) => new()
+        {
+            Id = Guid.NewGuid(), CompanyId = empresa, Keyword = "Wi-Fi", NormalizedKeyword = "wi fi", Active = true,
+            KeywordType = KeywordType.Include, MatchType = KeywordMatchType.Phrase, Weight = peso, SearchRemote = remota,
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
+            Aliases = [new ConnectorKeywordAlias { Id = Guid.NewGuid(), Alias = alias, NormalizedAlias = alias, Active = true }],
+        };
+        factory.Db.ConnectorKeywords.AddRange(Palavra(a, 20, "wifi", false), Palavra(b, 60, "wireless", true));
+        await factory.Db.SaveChangesAsync();
+
+        var k = Assert.Single(await new KeywordService(factory.Db).GetEffectiveKeywordsAsync("fieb.processos", CancellationToken.None));
+
+        Assert.Equal(60, k.Weight);
+        Assert.True(k.SearchRemote);
+        Assert.Equal(["wifi", "wireless"], k.NormalizedAliases);
+    }
+
+    [Fact]
+    public async Task Abrangencia_GravaSeAlgumaEmpresaTemInteresse()
+    {
+        using var factory = new TestDbContextFactory(Guid.NewGuid());
+        await SeedAccessPointKeywordAsync(factory.Db, factory.CompanyId);
+        var outra = await GarantirEmpresaAsync(factory.Db, Guid.NewGuid());
+        factory.Db.CollectionScopes.AddRange(
+            new CollectionScope { Id = Guid.NewGuid(), CompanyId = factory.CompanyId, Regioes = ["Sul"], UpdatedAt = DateTimeOffset.UtcNow },
+            new CollectionScope { Id = Guid.NewGuid(), CompanyId = outra, Ufs = ["BA"], UpdatedAt = DateTimeOffset.UtcNow },
+            // Modelo: não restringe nem libera nada na coleta.
+            new CollectionScope { Id = Guid.NewGuid(), CompanyId = null, Ufs = ["AM"], UpdatedAt = DateTimeOffset.UtcNow });
+        await factory.Db.SaveChangesAsync();
+
+        var connector = new FakeConnector(() => [BaseOpportunity(), BaseOpportunity() with { ExternalId = "PRC2", Uf = "PR" }, BaseOpportunity() with { ExternalId = "PRC3", Uf = "SP" }]);
+        var log = await new OpportunitySyncService(factory.Db, new KeywordService(factory.Db)).RunAsync(connector, CancellationToken.None);
+
+        Assert.Equal(1, log.RecordsOutOfScope);
+        Assert.Equal(2, log.RecordsNew);
     }
 }

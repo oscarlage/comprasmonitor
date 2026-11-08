@@ -1,3 +1,4 @@
+using ComprasMonitor.Domain;
 using System.ComponentModel.DataAnnotations;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Connectors;
@@ -12,9 +13,10 @@ namespace ComprasMonitor.Web.Pages.Conectores;
 /// <summary>
 /// CRUD de palavras-chave por conector — o pedido central do spec: nada fica hardcoded em código
 /// de conector, tudo vem daqui via KeywordService.GetEffectiveKeywordsAsync. ConnectorId vazio =
-/// palavra global (vale para todo conector, salvo override específico).
+/// palavra global (vale para todo conector, salvo override específico). Cada empresa edita só as
+/// suas (query filter); a gravação usa a empresa da sessão, nunca um parâmetro da requisição.
 /// </summary>
-public class KeywordsModel(ComprasMonitorDbContext db) : PageModel
+public class KeywordsModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
 {
     public List<ConnectorKeyword> Keywords { get; set; } = [];
 
@@ -35,6 +37,7 @@ public class KeywordsModel(ComprasMonitorDbContext db) : PageModel
         var keyword = new ConnectorKeyword
         {
             Id = Guid.NewGuid(),
+            CompanyId = currentCompany.CompanyId,
             ConnectorId = string.IsNullOrWhiteSpace(Input.ConnectorId) ? null : Input.ConnectorId,
             Keyword = Input.Keyword.Trim(),
             NormalizedKeyword = KeywordNormalizer.Normalize(Input.Keyword),
@@ -100,6 +103,7 @@ public class KeywordsModel(ComprasMonitorDbContext db) : PageModel
             var copia = new ConnectorKeyword
             {
                 Id = Guid.NewGuid(),
+                CompanyId = currentCompany.CompanyId,
                 ConnectorId = destinoConnectorId,
                 Keyword = keyword.Keyword,
                 NormalizedKeyword = keyword.NormalizedKeyword,

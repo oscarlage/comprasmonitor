@@ -1,3 +1,4 @@
+using ComprasMonitor.Domain;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
@@ -9,10 +10,11 @@ namespace ComprasMonitor.Web.Pages.Conectores;
 
 /// <summary>
 /// Abrangência da coleta (CollectionScope): regiões, UFs, cidades e esferas que os conectores
-/// gravam. Global, como as palavras-chave. Mostra quanto do que já foi coletado fica de fora,
+/// gravam. Uma por empresa (query filter), como as palavras-chave; a coleta usa a união das
+/// empresas (AbrangenciaColeta). Mostra quanto do que já foi coletado fica de fora,
 /// para calibrar — o que já está gravado não é apagado.
 /// </summary>
-public class AbrangenciaModel(ComprasMonitorDbContext db) : PageModel
+public class AbrangenciaModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany) : PageModel
 {
     [BindProperty] public string[] Regioes { get; set; } = [];
     [BindProperty] public string[] Ufs { get; set; } = [];
@@ -60,7 +62,7 @@ public class AbrangenciaModel(ComprasMonitorDbContext db) : PageModel
         var scope = await db.CollectionScopes.FirstOrDefaultAsync();
         if (scope is null)
         {
-            scope = new CollectionScope { Id = Guid.NewGuid() };
+            scope = new CollectionScope { Id = Guid.NewGuid(), CompanyId = currentCompany.CompanyId };
             db.CollectionScopes.Add(scope);
         }
 

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 
@@ -89,5 +90,27 @@ public sealed class CollectionScopeFilter
         var nome = KeywordNormalizer.Normalize(cidadeUf![..barra]);
         var uf = cidadeUf[(barra + 1)..].Trim().ToUpperInvariant();
         return nome.Length == 0 || uf.Length != 2 ? null : $"{nome}/{uf}";
+    }
+}
+
+/// <summary>
+/// Abrangência da coleta compartilhada: a oportunidade é gravada se estiver dentro da abrangência
+/// de <b>alguma</b> empresa real. Empresa sem abrangência salva não restringe nada (é o mesmo que
+/// a tela mostra para ela); sem nenhuma empresa, nada é restringido. O modelo (CompanyId nulo) e
+/// as empresas de demonstração não contam.
+/// </summary>
+public sealed class AbrangenciaColeta(IReadOnlyList<CollectionScopeFilter> filtros)
+{
+    public bool Permite(NormalizedOpportunity o) => filtros.Count == 0 || filtros.Any(f => f.Permite(o));
+
+    public static async Task<AbrangenciaColeta> CarregarAsync(ComprasMonitor.Persistence.ComprasMonitorDbContext db, CancellationToken ct)
+    {
+        // Varredura de leitura: caminho autorizado de IgnoreQueryFilters.
+        var empresas = await db.Companies.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.DemoOfCompanyId == null).Select(c => c.Id).ToListAsync(ct);
+        var scopes = await db.CollectionScopes.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.CompanyId != null).ToListAsync(ct);
+        var porEmpresa = scopes.ToDictionary(s => s.CompanyId!.Value);
+        return new(empresas.Select(id => new CollectionScopeFilter(porEmpresa.GetValueOrDefault(id))).ToList());
     }
 }

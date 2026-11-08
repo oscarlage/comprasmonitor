@@ -25,10 +25,16 @@ public enum KeywordMatchType
 /// código de conector. <see cref="ConnectorId"/> nulo = perfil global (aplicado a todos os
 /// conectores); uma linha com o mesmo texto normalizado e ConnectorId específico sobrescreve o
 /// peso/escopo da global só para aquele conector (ver KeywordService.GetEffectiveKeywordsAsync).
+/// Pertence a uma empresa (<see cref="CompanyId"/>): cada tenant define o que quer coletar.
+/// Linhas com CompanyId nulo são o modelo copiado para cada empresa nova (EmpresaInicial) e não
+/// entram na coleta.
 /// </summary>
 public sealed class ConnectorKeyword
 {
     public Guid Id { get; set; }
+
+    /// <summary>Nulo = linha do modelo inicial (não usada na coleta).</summary>
+    public Guid? CompanyId { get; set; }
 
     /// <summary>Nulo = global. Caso contrário, um dos valores de ConnectorIds.</summary>
     public string? ConnectorId { get; set; }
