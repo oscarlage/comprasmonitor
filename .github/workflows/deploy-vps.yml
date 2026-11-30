@@ -1,0 +1,113 @@
+# Deploy do ComprasMonitor no VPS (https://monitor.3ipcloud.com.br).
+# Segue docs/DEPLOY.md: release nova em /opt/comprasmonitor-releases, pg_dump antes,
+# troca de container, /health/db e rollback automático se a validação falhar.
+#
+# Roda só manualmente (Actions → "Deploy VPS" → Run workflow), coerente com a regra
+# do projeto de deploy só com autorização explícita.
+#
+# Segredos: VPS_HOST, VPS_USER, VPS_SSH_KEY (e VPS_PORT, se não for 22)
+name: Deploy VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      migrate:
+        description: "Aplicar migrations (script idempotente gerado pelo dotnet ef)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build e testes
+        run: |
+          dotnet build -c Release
+          dotnet test tests/ComprasMonitor.UnitTests -c Release --no-build
+
+      - name: Gerar script de migration (idempotente)
+        if: github.event.inputs.migrate == 'true'
+        run: |
+          dotnet tool restore
+          dotnet ef migrations script --idempotent \
+            --project src/ComprasMonitor.Persistence --startup-project src/ComprasMonitor.Persistence \
+            -o migration.sql
+
+      - name: Preparar SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Release, backup e troca de container
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -p ${VPS_PORT:-22} $VPS_USER@$VPS_HOST"
+          T="gh-$(git rev-parse --short HEAD)-$(TZ=America/Sao_Paulo date +%Y%m%d-%H%M%S)"
+          R="/opt/comprasmonitor-releases/$T"
+          echo "Release: $T"
+
+          # 1. Código commitado + imagem
+          $SSH "mkdir -p $R"
+          git archive HEAD | $SSH "tar -x -C $R && cd $R && docker build -q -t comprasmonitor-web:$T ."
+          [ -f migration.sql ] && scp -i ~/.ssh/deploy_key -P "${VPS_PORT:-22}" migration.sql "$VPS_USER@$VPS_HOST:$R/"
+
+          $SSH "T='$T' R='$R' bash -s" <<'REMOTE'
+          set -euo pipefail
+          P=$(readlink /opt/comprasmonitor-src)
+
+          # 2. Backup do banco e do estado atual
+          docker exec comprasmonitor-postgres pg_dump -U comprasmonitor -d comprasmonitor -Fc > "$R/database-before-$T.dump"
+          docker inspect comprasmonitor-web > "$R/previous-container.json"
+          cp "$P/web.env" "$R/web.env" && chmod 600 "$R/web.env"
+
+          # 3. Migrations (depois do backup, antes da troca)
+          if [ -f "$R/migration.sql" ]; then
+            docker exec -i comprasmonitor-postgres psql -U comprasmonitor -d comprasmonitor -v ON_ERROR_STOP=1 < "$R/migration.sql"
+          fi
+
+          # 4. Troca do container
+          docker rename comprasmonitor-web "comprasmonitor-web-before-$T"
+          docker stop "comprasmonitor-web-before-$T"
+          docker run -d --name comprasmonitor-web --network comprasmonitor-net --restart unless-stopped \
+            -p 127.0.0.1:5200:8080 -v comprasmonitor_web_keys:/root/.aspnet/DataProtection-Keys \
+            --env-file "$R/web.env" "comprasmonitor-web:$T"
+
+          # 5. Validação (até 90 s) — rollback automático se não responder 200
+          ok=0
+          for i in $(seq 1 18); do
+            sleep 5
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5200/health/db || true)
+            [ "$code" = "200" ] && { ok=1; break; }
+          done
+          if [ "$ok" != "1" ]; then
+            echo "Health check falhou — voltando o container anterior"
+            docker logs --tail 80 comprasmonitor-web 2>&1 | grep -v libgssapi || true
+            docker rm -f comprasmonitor-web
+            docker rename "comprasmonitor-web-before-$T" comprasmonitor-web
+            docker start comprasmonitor-web
+            [ -f "$R/migration.sql" ] && echo "ATENÇÃO: houve migration; se preciso, pg_restore de $R/database-before-$T.dump"
+            exit 1
+          fi
+
+          ln -sfn "$R" /opt/comprasmonitor-src
+          echo "Release $T em produção. Rollback: comprasmonitor-web-before-$T (parado) e $P"
+          REMOTE
