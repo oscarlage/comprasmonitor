@@ -2,13 +2,22 @@
 # Segue docs/DEPLOY.md: release nova em /opt/comprasmonitor-releases, pg_dump antes,
 # troca de container, /health/db e rollback automático se a validação falhar.
 #
-# Roda só manualmente (Actions → "Deploy VPS" → Run workflow), coerente com a regra
-# do projeto de deploy só com autorização explícita.
+# Roda a cada merge na master (o merge do PR é a autorização explícita de deploy) e também
+# manualmente (Actions → "Deploy VPS" → Run workflow). Em push, as migrations sempre rodam:
+# o script é idempotente e só aplica o que ainda falta.
 #
 # Segredos: VPS_HOST, VPS_USER, VPS_SSH_KEY (e VPS_PORT, se não for 22)
 name: Deploy VPS
 
 on:
+  push:
+    branches: [master]
+    # Mudanças só em documentação ou nos workflows auxiliares não geram deploy
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.github/workflows/importar-do-vps.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
     inputs:
       migrate:
@@ -36,7 +45,7 @@ jobs:
           dotnet test tests/ComprasMonitor.UnitTests -c Release --no-build
 
       - name: Gerar script de migration (idempotente)
-        if: github.event.inputs.migrate == 'true'
+        if: github.event_name == 'push' || github.event.inputs.migrate == 'true'
         run: |
           dotnet tool restore
           dotnet ef migrations script --idempotent \
