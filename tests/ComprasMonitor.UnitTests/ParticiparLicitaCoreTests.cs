@@ -46,7 +46,7 @@ public class ParticiparLicitaCoreTests
         }
     }
 
-    private sealed class Cenario : IDisposable
+    internal sealed class Cenario : IDisposable
     {
         public required TestDbContextFactory F { get; init; }
         public required StubHttpHandler Http { get; init; }
@@ -59,13 +59,15 @@ public class ParticiparLicitaCoreTests
         public void Dispose() => F.Dispose();
     }
 
+    internal static ExtracaoOptions ExtracaoDeTeste(bool configurado = true) => Extracao(configurado);
+
     private static ExtracaoOptions Extracao(bool configurado = true) => new(
         Ativa: false, Concorrencia: 1, TamanhoMaximoBytes: 1, DescompactadoMaximoBytes: 1, MaxArquivosPorEdital: 1, MaxPaginasPdf: 1,
         TimeoutDownload: TimeSpan.FromSeconds(1), TimeoutLeitura: TimeSpan.FromSeconds(1), MaxTentativas: 3, LoteEnfileiramento: 1,
         PastaTemporaria: "tmp", LicitaCoreUrl: configurado ? "https://licitacore.test" : null, LicitaCoreToken: configurado ? "tok" : null,
         LicitaCoreSegredo: configurado ? "seg" : null);
 
-    private static Cenario Montar(
+    internal static Cenario Montar(
         Func<HttpRequestMessage, HttpResponseMessage>? resposta = null, bool ativo = true, bool comLicitaCore = true,
         bool demo = false, string externalId = PncpComCnpj, Guid? companyId = null, string? buyer = "MUNICIPIO DE COLORADO")
     {

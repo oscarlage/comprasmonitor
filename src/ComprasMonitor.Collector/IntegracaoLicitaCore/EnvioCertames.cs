@@ -174,6 +174,12 @@ public sealed class EnvioCertames(AcompanhamentoOptions options, ILogger logger)
             if (n.Situacao is SituacaoNovidade.Descartada or SituacaoNovidade.Entregue)
                 continue;
             var a = n.Acompanhamento!;
+            // O acompanhamento foi encerrado (410, prazo) por uma novidade anterior deste mesmo laço: o resto não é enviado.
+            if (a.Estado == EstadoAcompanhamento.Encerrado && n.Tipo != TipoDesfeita)
+            {
+                n.Situacao = SituacaoNovidade.Descartada;
+                continue;
+            }
             n.Tentativas++;
             try
             {
@@ -193,6 +199,7 @@ public sealed class EnvioCertames(AcompanhamentoOptions options, ILogger logger)
             }
             await db.SaveChangesAsync(ct);
         }
+        await db.SaveChangesAsync(ct);
         return enviadas;
     }
 
