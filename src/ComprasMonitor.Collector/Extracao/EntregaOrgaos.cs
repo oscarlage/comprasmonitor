@@ -117,8 +117,11 @@ public static class PayloadOrgao
 /// Pendente; <see cref="EnviarAsync"/> envia com retentativa exponencial. Um contexto por empresa
 /// (a entrega é dado da empresa cliente); falha de um destino não para os outros.
 /// </summary>
-public sealed class EntregaOrgaos(ILogger logger, int maxTentativas = 6)
+public sealed class EntregaOrgaos(ILogger logger, int maxTentativas = EntregaOrgaos.MaxTentativasPadrao)
 {
+    /// <summary>Tentativas automáticas antes de a falha exigir ação manual; a tela de envios usa o mesmo número.</summary>
+    public const int MaxTentativasPadrao = 6;
+
     public async Task<int> PlanejarAsync(ComprasMonitorDbContext db, DestinoEntrega d, int limite, DateTimeOffset agora, CancellationToken ct)
     {
         var orgaos = await db.OrgaosColetados

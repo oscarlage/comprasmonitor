@@ -14,6 +14,9 @@ public class DetalheModel(ComprasMonitorDbContext db) : PageModel
     public List<ContatoOrgao> Contatos { get; set; } = [];
     public List<EntregaOrgao> Entregas { get; set; } = [];
 
+    /// <summary>Entrega usada para dizer se cada contato já foi enviado: LicitaCore primeiro, como em <c>DestinosEntrega</c>.</summary>
+    public EntregaOrgao? EntregaPrincipal => Entregas.OrderByDescending(e => e.Sistema == ComprasMonitor.Collector.Extracao.DestinosEntrega.LicitaCore).FirstOrDefault();
+
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
         var orgao = await db.OrgaosColetados.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, ct);
