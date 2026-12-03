@@ -74,7 +74,7 @@
         }
         @if (l.ProximaTentativaEm is { } proxima && l.Situacao is SituacaoEnvioCriacao.Pendente or SituacaoEnvioCriacao.Falha)
         {
-            <div class="small text-muted">Tentativa @l.Tentativas · próxima em @ComprasMonitor.Domain.BrasiliaTime.Format(proxima)</div>
+            <div class="small text-muted">Tentativa @l.Tentativas · próxima em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(proxima)</div>
         }
     </article>
 }
