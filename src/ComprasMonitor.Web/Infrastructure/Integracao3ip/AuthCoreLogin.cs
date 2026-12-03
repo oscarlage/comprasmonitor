@@ -102,13 +102,21 @@ public static class AuthCoreLogin
             return await new Integracao3ipService(db, sp.GetRequiredService<IDataProtectionProvider>(), null).LerAsync<ConfigAuthcore>("authcore", ct);
         }
 
-        app.MapGet("/auth/authcore", async (HttpContext http, IServiceProvider sp, CancellationToken ct) =>
+        app.MapGet("/auth/authcore", async (HttpContext http, IServiceProvider sp, bool? janela, CancellationToken ct) =>
         {
+            var emJanela = janela == true;
+            if (!emJanela && EmMoldura(http.Request))
+            {
+                // Dentro do LicitaCore: quem já tem sessão aqui entra direto; quem não tem faz o login do
+                // AuthCore numa janela própria (ver PaginaMoldura).
+                if (http.User.Identity?.IsAuthenticated == true) return Results.Redirect("/");
+                return Results.Content(PaginaMoldura(), "text/html; charset=utf-8");
+            }
             var cfg = await Cfg(sp, ct);
             if (cfg is null) return Results.Redirect("/Account/Login?authcore=indisponivel");
             var state = NovoEstado();
             var protector = sp.GetRequiredService<IDataProtectionProvider>().CreateProtector(CookieEstado);
-            http.Response.Cookies.Append(CookieEstado, protector.Protect(state), new CookieOptions
+            http.Response.Cookies.Append(CookieEstado, protector.Protect(emJanela ? state + SufixoJanela : state), new CookieOptions
             {
                 HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromMinutes(10), Path = "/signin-authcore",
             });
@@ -125,6 +133,8 @@ public static class AuthCoreLogin
             string? esperado = null;
             try { esperado = cookie is null ? null : protector.Unprotect(cookie); }
             catch (CryptographicException) { }
+            var emJanela = esperado?.EndsWith(SufixoJanela, StringComparison.Ordinal) == true;
+            if (emJanela) esperado = esperado![..^SufixoJanela.Length];
             if (code is null || state is null || esperado is null
                 || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(state), System.Text.Encoding.ASCII.GetBytes(esperado)))
                 return Results.Redirect("/Account/Login?authcore=sessao");
@@ -146,7 +156,8 @@ public static class AuthCoreLogin
                     return Results.Redirect("/Account/Login?authcore=" + (recusa == Recusa.SemUsuario ? "sem-usuario" : "recusado"));
                 }
                 await SessaoUsuario.EntrarAsync(http, usuario);
-                return Results.Redirect(usuario.ExpiresAt is null ? "/Processos" : "/Dashboard");
+                var destino = usuario.ExpiresAt is null ? "/Processos" : "/Dashboard";
+                return emJanela ? Results.Content(PaginaJanelaConcluida(destino), "text/html; charset=utf-8") : Results.Redirect(destino);
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or SecurityTokenException or TaskCanceledException)
             {
@@ -157,4 +168,59 @@ public static class AuthCoreLogin
     }
 
     public const string HttpClientName = "authcore";
+
+    /// <summary>Marca, dentro do estado protegido, que o login foi aberto numa janela a partir da moldura.</summary>
+    private const string SufixoJanela = "|janela";
+
+    /// <summary>Navegação para dentro de um iframe (Sec-Fetch-Dest, enviado pelos navegadores atuais).</summary>
+    public static bool EmMoldura(HttpRequest request) =>
+        string.Equals(request.Headers["Sec-Fetch-Dest"].ToString(), "iframe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Página mostrada dentro da moldura do LicitaCore em vez de levar o AuthCore para o iframe. Por que:
+    /// o login do AuthCore dentro do iframe não concluía (incidente de 03/12/2026: a senha "não era
+    /// aceita") — as etapas de usuário master/segundo fator e de aceite de termos recusam ser
+    /// emolduradas (frame-ancestors 'none') e a sessão do AuthCore depende de cookie que o iframe pode
+    /// não enviar. Na janela própria o AuthCore roda como página principal; ao terminar, a janela avisa
+    /// esta página (postMessage, mesma origem) e se fecha, e a moldura recarrega já com a sessão.
+    /// </summary>
+    public static string PaginaMoldura() => """
+        <!DOCTYPE html>
+        <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Entrar - Compras Monitor</title>
+        <style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:90vh;margin:0;color:#0f172a}
+        main{max-width:26rem;text-align:center;padding:1.5rem}button{background:#0f766e;color:#fff;border:0;border-radius:.6rem;padding:.75rem 1.25rem;font-size:1rem;cursor:pointer}
+        p{color:#475569}</style></head>
+        <body><main>
+        <h1 style="font-size:1.25rem">Entrar no Compras Monitor</h1>
+        <p>O login do 3IPCloud abre numa janela separada. Depois de entrar, ela se fecha e o Compras Monitor aparece aqui.</p>
+        <button id="entrar" type="button">Entrar com 3IPCloud</button>
+        <p id="aviso" style="font-size:.85rem"></p>
+        </main>
+        <script>
+        (function () {
+          var janela = null;
+          function pronto() { location.replace('/auth/authcore'); }
+          window.addEventListener('message', function (e) {
+            if (e.origin === location.origin && e.data && e.data.tipo === 'cm-login-ok') pronto();
+          });
+          document.getElementById('entrar').addEventListener('click', function () {
+            janela = window.open('/auth/authcore?janela=true', 'cm_login_3ipcloud', 'width=520,height=720');
+            if (!janela) { document.getElementById('aviso').textContent = 'O navegador bloqueou a janela de login. Permita pop-ups deste site ou use "Abrir em nova aba".'; return; }
+            var t = setInterval(function () { if (janela.closed) { clearInterval(t); pronto(); } }, 800);
+          });
+        })();
+        </script></body></html>
+        """;
+
+    /// <summary>Fim do login na janela: avisa a moldura e se fecha; aberta sozinha, segue para o destino.</summary>
+    public static string PaginaJanelaConcluida(string destino) => $$"""
+        <!DOCTYPE html>
+        <html lang="pt-BR"><head><meta charset="utf-8"><title>Login concluído</title></head>
+        <body><p>Login concluído. Pode fechar esta janela.</p>
+        <script>
+        if (window.opener && !window.opener.closed) { window.opener.postMessage({ tipo: 'cm-login-ok' }, location.origin); window.close(); }
+        else { location.replace('{{System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(destino)}}'); }
+        </script></body></html>
+        """;
 }
