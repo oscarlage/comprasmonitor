@@ -96,7 +96,7 @@ public class ParticiparLicitaCoreTests
     }
 
     private static HttpResponseMessage Erro(HttpStatusCode status, string codigo) =>
-        new(status) { Content = new StringContent($$"""{"error":{"code":"{{codigo}}","message":"x"}}""", Encoding.UTF8, "application/json") };
+        new(status) { Content = new StringContent($$$"""{"error":{"code":"{{{codigo}}}","message":"x"}}""", Encoding.UTF8, "application/json") };
 
     [Fact]
     public async Task Participar_EnviaPostAssinado_ComEmpresaProcessoEResponsavel()
