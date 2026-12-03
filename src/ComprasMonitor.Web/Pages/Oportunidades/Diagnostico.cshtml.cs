@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Collector.IntegracaoLicitaCore;
+using ComprasMonitor.Domain;
 using ComprasMonitor.Persistence;
 using ComprasMonitor.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
