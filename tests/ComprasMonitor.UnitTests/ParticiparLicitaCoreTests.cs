@@ -53,6 +53,8 @@ public class ParticiparLicitaCoreTests
         public required OportunidadeParticipar Participar { get; init; }
         public required Guid UserId { get; init; }
         public required Guid OppId { get; init; }
+        /// <summary>Corpos enviados, copiados na hora: o HttpContent é descartado depois do envio.</summary>
+        public required List<string> Corpos { get; init; }
         public Guid CompanyId => F.CompanyId;
         public void Dispose() => F.Dispose();
     }
@@ -86,13 +88,19 @@ public class ParticiparLicitaCoreTests
         f.Db.Opportunities.Add(opp);
         f.Db.SaveChanges();
 
-        var http = new StubHttpHandler(resposta ?? (_ => StubHttpHandler.Json(
-            """{"status":"created","oportunidade":{"id":900,"public_id":"01JAAAAAAAAAAAAAAAAAAAAAAA","url":"https://licitacore.test/o/900"}}""")));
+        var corpos = new List<string>();
+        var padrao = new Func<HttpRequestMessage, HttpResponseMessage>(_ => StubHttpHandler.Json(
+            """{"status":"created","oportunidade":{"id":900,"public_id":"01JAAAAAAAAAAAAAAAAAAAAAAA","url":"https://licitacore.test/o/900"}}"""));
+        var http = new StubHttpHandler(req =>
+        {
+            corpos.Add(req.Content!.ReadAsStringAsync().Result);
+            return (resposta ?? padrao)(req);
+        });
         var participar = new OportunidadeParticipar(
             f.Db, new FixedCurrentCompanyAccessor(companyIdFinal), new AdicionadorFalso(f.Db),
             ativo ? AcompanhamentoOptions.Desligado with { Ativo = true } : AcompanhamentoOptions.Desligado,
             Extracao(), new Fabrica(http), NullLogger<OportunidadeParticipar>.Instance);
-        return new Cenario { F = f, Http = http, Participar = participar, UserId = user.Id, OppId = opp.Id };
+        return new Cenario { F = f, Http = http, Participar = participar, UserId = user.Id, OppId = opp.Id, Corpos = corpos };
     }
 
     private static HttpResponseMessage Erro(HttpStatusCode status, string codigo) =>
@@ -109,7 +117,7 @@ public class ParticiparLicitaCoreTests
         Assert.Equal("Bearer", req.Headers.Authorization!.Scheme);
         Assert.True(req.Headers.Contains("X-Signature"));
         Assert.True(req.Headers.Contains("Idempotency-Key"));
-        var corpo = JsonNode.Parse(await req.Content!.ReadAsStringAsync())!;
+        var corpo = JsonNode.Parse(Assert.Single(c.Corpos))!;
         Assert.Equal(c.CompanyId, corpo["origem"]!["empresa_id"]!.GetValue<Guid>());
         Assert.Equal(r.ProcessId, corpo["origem"]!["processo_id"]!.GetValue<Guid>());
         Assert.Equal("ana@seger.test", corpo["responsavel"]!["email"]!.GetValue<string>());
@@ -148,7 +156,7 @@ public class ParticiparLicitaCoreTests
 
         var ok = await c.Participar.InformarCnpjAsync(c.UserId, false, r.AcompanhamentoId.Value, "76.970.326/0001-03", default);
         Assert.Equal(SituacaoParticipar.Entregue, ok.Situacao);
-        var corpo = JsonNode.Parse(await Assert.Single(c.Http.Requests).Content!.ReadAsStringAsync())!;
+        var corpo = JsonNode.Parse(Assert.Single(c.Corpos))!;
         Assert.Contains("76970326000103", corpo.ToJsonString());
         Assert.Equal("76970326000103", (await c.F.Db.CnpjsOrgaosInformados.SingleAsync()).Cnpj);
     }
