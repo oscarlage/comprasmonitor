@@ -53,7 +53,7 @@
         <div class="table-responsive">
             <table class="table table-sm align-middle m-0">
                 <thead>
-                    <tr><th>Valor</th><th>Cargo / papel</th><th class="text-end">Confiança</th><th class="text-end">Editais</th><th>Origem mais recente</th></tr>
+                    <tr><th>Valor</th><th>Cargo / papel</th><th class="text-end">Confiança</th><th class="text-end">Editais</th><th>Envio</th><th>Origem mais recente</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var c in grupo)
@@ -64,6 +64,24 @@
                             <td>@c.Papel</td>
                             <td class="text-end">@c.ConfiancaMaxima</td>
                             <td class="text-end">@c.QtdEditais</td>
+                            <td class="small">
+                                @if (!ComprasMonitor.Collector.Extracao.SituacaoEnvio.ContatoUtil(c.Tipo))
+                                {
+                                    <span class="text-muted" title="Só e-mail, telefone e responsável são enviados">não se envia</span>
+                                }
+                                else if (ComprasMonitor.Collector.Extracao.SituacaoEnvio.ContatoEnviado(c, Model.EntregaPrincipal))
+                                {
+                                    <span class="badge bg-success">Enviado</span>
+                                }
+                                else if (Model.EntregaPrincipal is null)
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-dark" title="Visto depois do último envio ou envio ainda não concluído; vai na próxima rodada">Ainda não enviado</span>
+                                }
+                            </td>
                             <td class="small">
                                 @if (ultima is not null)
                                 {

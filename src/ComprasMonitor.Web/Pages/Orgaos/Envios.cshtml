@@ -1,0 +1,152 @@
+@page
+@using ComprasMonitor.Collector.Extracao
+@model ComprasMonitor.Web.Pages.Orgaos.EnviosModel
+@{
+    ViewData["Title"] = "Envio dos órgãos ao LicitaCore";
+    var r = Model.Resumo;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Envio dos órgãos ao LicitaCore</h1>
+        <p class="page-subtitle">
+            O que foi coletado dos editais e quando, se já foi enviado ao seu sistema integrado e quando, e por que não foi.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-secondary" asp-page="/Orgaos/Index">Órgãos coletados</a>
+        <a class="btn btn-secondary" asp-page-handler="Csv" asp-all-route-data="@Model.Rota(1, Model.Situacao)">Exportar CSV</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    @{
+        var cartoes = new (string Rotulo, int Qtd, EstadoEnvio? Filtro, string Classe)[]
+        {
+            ("Coletados", r.Coletados, null, ""),
+            ("Entregues", r.Entregues, EstadoEnvio.Entregue, "text-success"),
+            ("Na fila", r.NaFila, EstadoEnvio.NaFila, ""),
+            ("Com falha", r.Falhas, EstadoEnvio.Falha, "text-danger"),
+            ("Em revisão", r.Revisao, EstadoEnvio.Revisao, "text-warning"),
+        };
+    }
+    @foreach (var c in cartoes)
+    {
+        <div class="col-6 col-md">
+            <a class="cm-card d-block text-decoration-none h-100 @(Model.Situacao == c.Filtro ? "border border-primary" : "")"
+               asp-all-route-data="@Model.Rota(1, c.Filtro)">
+                <div class="cm-meta">@c.Rotulo</div>
+                <div class="fs-4 fw-semibold @c.Classe">@c.Qtd</div>
+            </a>
+        </div>
+    }
+    @if (!Model.VisaoCliente)
+    {
+        <div class="col-6 col-md">
+            <a class="cm-card d-block text-decoration-none h-100 @(Model.Situacao == EstadoEnvio.NaoEnviado ? "border border-primary" : "")"
+               asp-all-route-data="@Model.Rota(1, EstadoEnvio.NaoEnviado)">
+                <div class="cm-meta">Não enviados</div>
+                <div class="fs-4 fw-semibold">@r.NaoEnviados</div>
+            </a>
+        </div>
+    }
+</div>
+
+<p class="small text-muted">
+    @r.SemContato órgão(s) coletado(s) sem e-mail, telefone ou responsável não são enviados (não há o que enviar).
+    @if (r.AguardandoAvaliacao > 0)
+    {
+        <text>@r.AguardandoAvaliacao órgão(s) com contato ainda não foram avaliados para envio e entram na próxima rodada.</text>
+    }
+    @if (!Model.VisaoCliente)
+    {
+        <br /><text>Esta empresa não tem LicitaCore nem ARP Mailer vinculado na assinatura: os envios aparecem ao entrar com a empresa cliente.</text>
+    }
+</p>
+
+<form method="get" class="cm-card mb-4 row g-3 align-items-end">
+    <div class="col-md-4">
+        <label for="busca" class="form-label">Buscar</label>
+        <input type="search" id="busca" name="busca" class="form-control" value="@Model.Busca" placeholder="Nome ou CNPJ do órgão" />
+    </div>
+    <div class="col-md-2">
+        <label for="situacao" class="form-label">Situação do envio</label>
+        <select id="situacao" name="situacao" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var s in Enum.GetValues<EstadoEnvio>())
+            {
+                if (s == EstadoEnvio.NaoEnviado && Model.VisaoCliente) { continue; }
+                <option value="@s" selected="@(s == Model.Situacao)">@SituacaoEnvio.Rotulo(s)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="de" class="form-label">Coletado de</label>
+        <input type="date" id="de" name="de" class="form-control" value="@Model.De?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-2">
+        <label for="ate" class="form-label">até</label>
+        <input type="date" id="ate" name="ate" class="form-control" value="@Model.Ate?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+</form>
+
+<div class="cm-card">
+    @if (Model.Linhas.Count == 0)
+    {
+        <p class="m-0 text-muted">Nenhum órgão com esses filtros.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Órgão</th><th>CNPJ</th><th>Coleta</th><th class="text-end">Contatos</th>
+                        <th>Destino</th><th>Situação</th><th>Enviado em</th><th>Motivo / detalhe</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Model.Linhas)
+                    {
+                        <tr data-orgao="@l.Id">
+                            <td>
+                                <a asp-page="/Orgaos/Detalhe" asp-route-id="@l.Id">@l.Nome</a>
+                                <div class="small text-muted">@(l.Municipio is null ? l.Uf : $"{l.Municipio}/{l.Uf}")</div>
+                            </td>
+                            <td class="text-nowrap">@Cnpj.Formatar(l.Cnpj)</td>
+                            <td class="small text-nowrap">
+                                1ª: @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(l.PrimeiraColetaEm)<br />
+                                última: @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(l.UltimaColetaEm)
+                            </td>
+                            <td class="text-end">@l.ContatosUteis</td>
+                            <td class="small">
+                                @(l.Destino ?? "—")
+                                @if (l.ContaRemota is { } conta) { <div class="text-muted">conta #@conta</div> }
+                            </td>
+                            <td><span class="badge @SituacaoEnvio.Badge(l.Estado)">@SituacaoEnvio.Rotulo(l.Estado)</span></td>
+                            <td class="small text-nowrap">@(l.EntregueEm is { } em ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(em) : "—")</td>
+                            <td class="small">
+                                @l.Motivo
+                                @if (l.Tentativas > 0 && l.Estado != EstadoEnvio.Entregue) { <div class="text-muted">@l.Tentativas tentativa(s)</div> }
+                                @if (l.ProximaTentativaEm is { } prox) { <div class="text-muted">próxima tentativa: @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(prox)</div> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">@Model.Total órgão(s) · página @Model.Pagina de @Model.TotalPaginas</span>
+                <div class="d-flex gap-2">
+                    @if (Model.Pagina > 1) { <a class="btn btn-secondary btn-sm" asp-all-route-data="@Model.Rota(Model.Pagina - 1, Model.Situacao)">Anterior</a> }
+                    @if (Model.Pagina < Model.TotalPaginas) { <a class="btn btn-secondary btn-sm" asp-all-route-data="@Model.Rota(Model.Pagina + 1, Model.Situacao)">Próxima</a> }
+                </div>
+            </nav>
+        }
+    }
+</div>
