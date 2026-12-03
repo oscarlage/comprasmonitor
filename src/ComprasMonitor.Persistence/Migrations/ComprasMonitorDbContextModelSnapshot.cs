@@ -3023,6 +3023,7 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.HasOne("ComprasMonitor.Domain.Entities.AcompanhamentoLicitaCore", "Acompanhamento")
                         .WithMany("Novidades")
                         .HasForeignKey("AcompanhamentoId")
+                        .HasConstraintName("FK_NovidadesLC_AcompanhamentosLC")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

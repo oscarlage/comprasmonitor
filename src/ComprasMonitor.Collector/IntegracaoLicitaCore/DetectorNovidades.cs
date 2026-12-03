@@ -98,7 +98,8 @@ public sealed class DetectorNovidades(AcompanhamentoOptions options, ILogger log
                 : i.Mensagem;
             Registrar(esclarecimento ? "esclarecimento" : "aviso", $"informativo:{i.Id}",
                 PayloadCertame.Sha256Hex(i.Mensagem + "\n" + i.Resposta), Importada(i.CollectedAt),
-                new DateTimeOffset(DateTime.SpecifyKind(i.DataHoraInclusao, DateTimeKind.Utc)),
+                // Horário de parede de Brasília gravado como UTC (convenção do quadro informativo): converte de volta.
+                DatasCertame.DeBrasilia(i.DataHoraInclusao),
                 esclarecimento ? "Esclarecimento publicado" : "Aviso publicado", Resumir(i.Mensagem, 300), texto, null, dados);
         }
 
@@ -142,7 +143,9 @@ public sealed class DetectorNovidades(AcompanhamentoOptions options, ILogger log
             enviadas.TryGetValue(campo, out var anterior);
             if (anterior == novoIso)
                 continue;
-            Registrar("mudanca_data", $"data:{campo}:{novoIso}", novoIso, false, agora,
+            // Um evento por campo, com revisão a cada mudança: A→B→A reenvia (o hash é o último valor enviado) e a
+            // linha do tempo do LicitaCore não perde a volta ao valor antigo.
+            Registrar("mudanca_data", $"data:{campo}", novoIso, false, agora,
                 $"Data alterada: {RotuloCampo[campo]}",
                 anterior is null ? $"{RotuloCampo[campo]}: {DatasCertame.Brasil(novo)}" : $"{RotuloCampo[campo]}: {Brasil(anterior)} → {DatasCertame.Brasil(novo)}",
                 null, null,
@@ -183,7 +186,7 @@ public sealed class DetectorNovidades(AcompanhamentoOptions options, ILogger log
             foreach (var item in encerramento.Itens)
                 itens.Add(new JsonObject
                 {
-                    ["numero"] = item.Numero,
+                    ["numero"] = PayloadCertame.Cortar(item.Numero, 30),
                     ["fornecedor"] = PayloadCertame.Cortar(item.Fornecedor, 500),
                     ["valor_unitario"] = PayloadCertame.Dinheiro(item.ValorUnitario),
                     ["valor_total"] = PayloadCertame.Dinheiro(item.ValorTotal),

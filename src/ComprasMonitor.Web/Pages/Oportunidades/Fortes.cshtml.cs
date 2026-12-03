@@ -19,7 +19,7 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// foi adicionado aos processos ou decidido; a aba Decididas mostra o histórico e permite desfazer.
 /// </summary>
 public class FortesModel(
-    ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar,
+    ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, IOportunidadeAdicionar adicionar,
     AnaliseService analise, CoworkOptions cowork,
     ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes,
     OportunidadeParticipar participar, AcompanhamentoOptions acompOpcoes) : PageModel

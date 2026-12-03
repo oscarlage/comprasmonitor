@@ -107,7 +107,7 @@ namespace ComprasMonitor.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_NovidadesLicitaCore", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_NovidadesLicitaCore_AcompanhamentosLicitaCore_AcompanhamentoId",
+                        name: "FK_NovidadesLC_AcompanhamentosLC",
                         column: x => x.AcompanhamentoId,
                         principalTable: "AcompanhamentosLicitaCore",
                         principalColumn: "Id",

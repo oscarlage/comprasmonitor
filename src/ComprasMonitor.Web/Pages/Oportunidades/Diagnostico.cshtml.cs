@@ -39,7 +39,7 @@ public class DiagnosticoModel(
             Bloqueio = "A integração com o LicitaCore não está configurada neste ambiente.";
             return Page();
         }
-        var identidade = usuario.AuthcoreIdentityId is { Length: 26 } id ? id : null;
+        var identidade = OportunidadeParticipar.IdentidadeValida(usuario.AuthcoreIdentityId) ? usuario.AuthcoreIdentityId : null;
         Resultado = await DiagnosticoCertames.ExecutarAsync(
             clientes.Criacao, currentCompany.CompanyId, destino.LocalTenantId, usuario.Email, identidade, usuario.Name, Cnpj, DateTimeOffset.UtcNow, ct);
         Executado = true;

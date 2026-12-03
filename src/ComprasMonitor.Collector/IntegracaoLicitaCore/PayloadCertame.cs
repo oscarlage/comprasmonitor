@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace ComprasMonitor.Collector.IntegracaoLicitaCore;
 
@@ -26,7 +27,7 @@ public sealed record DadosCertame(
 /// string com ponto (nunca float). Os limites seguem a validação do LicitaCore: o que passa deles é cortado aqui
 /// para o certame não voltar com 422 por causa de um texto longo.
 /// </summary>
-public static class PayloadCertame
+public static partial class PayloadCertame
 {
     public const int MaxItens = 500;
 
@@ -126,14 +127,23 @@ public static class PayloadCertame
     }
 
     /// <summary>URL absoluta http(s) dentro do limite; qualquer outra coisa vira nulo (o LicitaCore só aceita http/https).</summary>
-    public static string? UrlHttp(string? url, int max) =>
-        !string.IsNullOrWhiteSpace(url) && url.Length <= max
-        && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? url.Trim()
-            : null;
+    public static string? UrlHttp(string? url, int max)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return null;
+        // AbsoluteUri sai escapado (espaço, acento); o limite vale para o texto já escapado e só passa o que o
+        // Str::isUrl do Laravel aceita (o LicitaCore recusa o corpo inteiro por uma URL inválida).
+        var escapada = uri.AbsoluteUri;
+        return escapada.Length <= max && CaracteresDeUrl().IsMatch(escapada) ? escapada : null;
+    }
 
+    [GeneratedRegex(@"^[A-Za-z0-9$\-_.+!*'(),{}|\\^~\[\]`<>#%"";/?:@&=]+$")]
+    private static partial Regex CaracteresDeUrl();
+
+    /// <summary>Só o endereço puro: "Nome &lt;email&gt;" é recusado (o LicitaCore valida como e-mail simples).</summary>
     private static string? EmailValido(string? email) =>
-        !string.IsNullOrWhiteSpace(email) && email.Length <= 255 && MailAddress.TryCreate(email.Trim(), out _) ? email.Trim() : null;
+        !string.IsNullOrWhiteSpace(email) && email.Trim().Length <= 255 && MailAddress.TryCreate(email.Trim(), out var m)
+        && string.Equals(m.Address, email.Trim(), StringComparison.Ordinal) ? m.Address : null;
 
     /// <summary>Datas enviadas por campo (ISO UTC), para o detector comparar depois.</summary>
     public static string DatasEnviadasJson(IReadOnlyDictionary<string, DateTimeOffset?> datas)

@@ -197,6 +197,14 @@ public sealed class EnvioCertames(AcompanhamentoOptions options, ILogger logger)
             {
                 await FalhaNovidadeAsync(db, n, a, ex, agora, ct);
             }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Erro inesperado numa novidade não pode parar as demais: fica como falha visível, sem texto no log.
+                logger.LogError(ex, "Novidade {NovidadeId} do acompanhamento {AcompanhamentoId} falhou fora do tratamento", n.Id, a.Id);
+                n.Situacao = SituacaoNovidade.Falha;
+                n.Erro = "Erro inesperado ao enviar.";
+                n.ProximaTentativaEm = null;
+            }
             await db.SaveChangesAsync(ct);
         }
         await db.SaveChangesAsync(ct);

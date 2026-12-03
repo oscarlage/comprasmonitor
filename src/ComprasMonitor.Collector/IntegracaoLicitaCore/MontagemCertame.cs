@@ -28,6 +28,9 @@ public static class MontagemCertame
         return new ContextoProcesso(processo, fontes, oportunidade);
     }
 
+    /// <summary>Primeiro texto não vazio: título e órgão são obrigatórios no LicitaCore, e "" não pode vencer um valor válido.</summary>
+    private static string? Preenchido(params string?[] valores) => valores.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
     public static async Task<DadosCertame?> CarregarAsync(ComprasMonitorDbContext db, AcompanhamentoLicitaCore a, CancellationToken ct)
     {
         var contexto = await CarregarContextoAsync(db, a.ProcessId, a.OpportunityId, ct);
@@ -88,8 +91,8 @@ public static class MontagemCertame
             portal, conector, externalId, url,
             a.LocalTenantId,
             a.ResponsavelOrigem, a.ResponsavelEmail, a.ResponsavelIdentidade, a.ResponsavelNome,
-            a.OrgaoCnpj, opp?.BuyerEntity ?? p.OrgaoNome ?? "Órgão não identificado", opp?.Uf ?? p.PncpUf, opp?.City, a.OrgaoCnpjFonte,
-            p.Title ?? opp?.Title ?? $"Certame {externalId}", p.Object ?? opp?.Object ?? opp?.Description,
+            a.OrgaoCnpj, Preenchido(opp?.BuyerEntity, p.OrgaoNome) ?? "Órgão não identificado", opp?.Uf ?? p.PncpUf, opp?.City, a.OrgaoCnpjFonte,
+            Preenchido(p.Title, opp?.Title) ?? $"Certame {externalId}", p.Object ?? opp?.Object ?? opp?.Description,
             p.Numero > 0 && p.Ano > 0 ? $"{p.Numero}/{p.Ano}" : p.PncpNumeroCompra ?? opp?.ProcessNumber,
             opp?.ProcessNumber, p.PncpModalidadeNome ?? opp?.Modality, valor,
             datas, itens, capacidades, p.LastSyncAt ?? a.CriadoEm);

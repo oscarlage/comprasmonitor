@@ -32,6 +32,22 @@ public static class DatasCertame
     public static string DiaBrasilia(DateTimeOffset instante) =>
         TimeZoneInfo.ConvertTime(instante, Brasilia).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>Horário de parede de Brasília (qualquer Kind, tratado como Unspecified) para UTC.</summary>
+    public static DateTimeOffset DeBrasilia(DateTime parede)
+    {
+        var naoEspecificado = DateTime.SpecifyKind(parede, DateTimeKind.Unspecified);
+        try
+        {
+            var utc = TimeZoneInfo.ConvertTimeToUtc(naoEspecificado, Brasilia);
+            return new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
+        }
+        catch (ArgumentException)
+        {
+            // Hora inexistente na virada de horário de verão: usa o deslocamento padrão (-03:00).
+            return new DateTimeOffset(DateTime.SpecifyKind(naoEspecificado.AddHours(3), DateTimeKind.Utc));
+        }
+    }
+
     public static DateTimeOffset? Ler(string? texto)
     {
         if (string.IsNullOrWhiteSpace(texto))

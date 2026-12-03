@@ -12,7 +12,10 @@
     </div>
     <div class="d-flex gap-2">
         <a class="btn btn-secondary" asp-page="/Oportunidades/Fortes">Oportunidades</a>
-        <a class="btn btn-secondary" asp-page="/Oportunidades/Diagnostico">Teste de integração</a>
+        @if (User.IsInRole("Admin"))
+        {
+            <a class="btn btn-secondary" asp-page="/Oportunidades/Diagnostico">Teste de integração</a>
+        }
     </div>
 </div>
 

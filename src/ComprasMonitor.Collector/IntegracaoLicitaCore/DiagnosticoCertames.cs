@@ -57,7 +57,7 @@ public static class DiagnosticoCertames
                 ResponsavelNome: Texto(json?["responsavel"]?["nome"]), ResponsavelOrigem: Texto(json?["responsavel"]?["origem"]),
                 SellerUserId: Longo(json?["responsavel"]?["seller_user_id"]), AssignedTo: Longo(json?["responsavel"]?["assigned_to"]),
                 ContaId: Longo(json?["conta"]?["id"]), ContaCriada: Booleano(json?["conta"]?["criada"]),
-                ExisteOportunidade: json?["existente"] is not null,
+                ExisteOportunidade: json?["existente"] is JsonObject || (json?["existente"] is JsonValue ex && ex.TryGetValue<bool>(out var existe) && existe),
                 Duplicatas: duplicatas, Avisos: avisos, CnpjUsado: cnpjUsado, TenantUsado: localTenantId);
         }
         catch (LicitaCoreException ex)

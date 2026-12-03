@@ -35,7 +35,7 @@ public class ParticiparPaginasTests
         public string? Link(string? routeName, object? values) => "/pagina";
     }
 
-    private static void Preparar(PageModel page, Guid userId)
+    internal static void Preparar(PageModel page, Guid userId)
     {
         var http = new DefaultHttpContext
         {
@@ -47,11 +47,11 @@ public class ParticiparPaginasTests
         page.TempData = new TempDataDictionary(http, new TempDataVazio());
     }
 
-    private static FortesModel Fortes(ParticiparLicitaCoreTests.Cenario c, bool ativo = true)
+    internal static FortesModel Fortes(ParticiparLicitaCoreTests.Cenario c, bool ativo = true)
     {
         var opcoes = ativo ? AcompanhamentoOptions.Desligado with { Ativo = true } : AcompanhamentoOptions.Desligado;
         var page = new FortesModel(
-            c.F.Db, new FixedCurrentCompanyAccessor(c.CompanyId), null!, null!, new CoworkOptions(false, null, null, null, null, TimeSpan.Zero),
+            c.F.Db, new FixedCurrentCompanyAccessor(c.CompanyId), new ParticiparLicitaCoreTests.AdicionadorFalso(c.F.Db), null!, new CoworkOptions(false, null, null, null, null, TimeSpan.Zero),
             ParticiparLicitaCoreTests.ExtracaoDeTeste(), c.Participar, opcoes);
         Preparar(page, c.UserId);
         return page;

@@ -20,13 +20,13 @@ public class ParticiparLicitaCoreTests
     private const string PncpComCnpj = "76970326000103-1-000123/2026";
     private const string IdentidadeUlid = "01JABCDEFGHJKMNPQRSTVWXYZ0";
 
-    private sealed class Fabrica(HttpMessageHandler handler) : IHttpClientFactory
+    internal sealed class Fabrica(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 
     /// <summary>Faz o que o OportunidadeAdicionar faz, mínimo: cria processo + fonte uma única vez por oportunidade.</summary>
-    private sealed class AdicionadorFalso(ComprasMonitorDbContext db) : IOportunidadeAdicionar
+    internal sealed class AdicionadorFalso(ComprasMonitorDbContext db) : IOportunidadeAdicionar
     {
         public async Task<OportunidadeAdicionar.Resultado?> AdicionarAsync(Guid opportunityId, CancellationToken ct, bool consultarPncp = true)
         {

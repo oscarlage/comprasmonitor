@@ -50,6 +50,9 @@ public sealed class OportunidadeParticipar(
 
     private static readonly Regex Ulid = new("^[0-9A-HJKMNP-TV-Z]{26}$", RegexOptions.Compiled);
 
+    /// <summary>Identidade AuthCore no formato ULID; qualquer outra coisa não vai no payload (o LicitaCore recusaria o corpo).</summary>
+    public static bool IdentidadeValida(string? id) => id is not null && Ulid.IsMatch(id);
+
     /// <summary>Servidor decide quem pode participar; a tela só esconde botões.</summary>
     public async Task<Permissao> VerificarAsync(Guid userId, bool trial, CancellationToken ct)
     {
@@ -130,7 +133,7 @@ public sealed class OportunidadeParticipar(
 
         var orgaoNome = contexto.Oportunidade?.BuyerEntity ?? contexto.Processo.OrgaoNome ?? "";
         var orgaoChave = ResolucaoCnpjOrgao.ChaveOrgao(PortalDe(contexto), contexto.Oportunidade?.Uf ?? contexto.Processo.PncpUf, orgaoNome);
-        var identidade = usuario.AuthcoreIdentityId is { } id && Ulid.IsMatch(id) ? id : null;
+        var identidade = usuario.AuthcoreIdentityId is { } id && IdentidadeValida(id) ? id : null;
 
         var acomp = await db.AcompanhamentosLicitaCore.FirstOrDefaultAsync(a => a.ProcessId == processId, ct);
         if (acomp is null)

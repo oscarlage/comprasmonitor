@@ -451,7 +451,8 @@ public sealed class ComprasMonitorDbContext(
             b.HasIndex(x => new { x.AcompanhamentoId, x.Tipo, x.ChaveOrigem }).IsUnique();
             b.HasIndex(x => new { x.CompanyId, x.Situacao, x.ProximaTentativaEm });
             b.HasIndex(x => new { x.AcompanhamentoId, x.Situacao });
-            b.HasOne(x => x.Acompanhamento).WithMany(x => x.Novidades).HasForeignKey(x => x.AcompanhamentoId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Acompanhamento).WithMany(x => x.Novidades).HasForeignKey(x => x.AcompanhamentoId)
+                .HasConstraintName("FK_NovidadesLC_AcompanhamentosLC").OnDelete(DeleteBehavior.Cascade);
             b.Property(x => x.Tipo).HasMaxLength(40);
             b.Property(x => x.ChaveOrigem).HasMaxLength(200);
             b.Property(x => x.EventoId).HasMaxLength(64);

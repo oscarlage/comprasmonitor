@@ -286,12 +286,16 @@ else
                             <a href="@urlPortal" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver no portal</a>
                         }
                     }
+                    @* Depois que a Oportunidade foi criada no LicitaCore não há como desfazer aqui (o servidor também recusa). *@
+                    @if (!(Model.Acompanhamentos.TryGetValue(opp.Id, out var acompDesfazer) && acompDesfazer.EnvioCriacao == SituacaoEnvioCriacao.Entregue))
+                    {
                     <form method="post" asp-page-handler="Desfazer" class="m-0">
                         <input type="hidden" name="decisionId" value="@d.Id" />
                         @if (d.Decision == OpportunityDecisionType.EmAnalise) { <input type="hidden" name="EmAnalise" value="true" /> }
                         @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
                         <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> @(d.Decision == OpportunityDecisionType.EmAnalise ? "Voltar para a fila" : "Desfazer")</button>
                     </form>
+                    }
                 </div>
             </div>
             @if (opp.BuyerEntity is not null)

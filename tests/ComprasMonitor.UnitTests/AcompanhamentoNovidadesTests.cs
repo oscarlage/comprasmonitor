@@ -13,10 +13,10 @@ namespace ComprasMonitor.UnitTests;
 /// <summary>Detecção e entrega de novidades, encerramento e teto de dias do acompanhamento (F2), sem rede.</summary>
 public class AcompanhamentoNovidadesTests
 {
-    private static readonly DateTimeOffset Agora = new(2026, 12, 3, 15, 0, 0, TimeSpan.Zero);
-    private static readonly AcompanhamentoOptions Opcoes = AcompanhamentoOptions.Desligado with { Ativo = true };
+    internal static readonly DateTimeOffset Agora = new(2026, 12, 3, 15, 0, 0, TimeSpan.Zero);
+    internal static readonly AcompanhamentoOptions Opcoes = AcompanhamentoOptions.Desligado with { Ativo = true };
 
-    private sealed class Cenario : IDisposable
+    internal sealed class Cenario : IDisposable
     {
         public required TestDbContextFactory F { get; init; }
         public required Guid ProcessId { get; init; }
@@ -26,7 +26,7 @@ public class AcompanhamentoNovidadesTests
     }
 
     /// <summary>Acompanhamento já entregue, criado ontem; a oportunidade tem sessão daqui a 10 dias.</summary>
-    private static Cenario Montar(DateTimeOffset? sessao = null)
+    internal static Cenario Montar(DateTimeOffset? sessao = null)
     {
         var companyId = Guid.NewGuid();
         var f = new TestDbContextFactory(companyId);
@@ -52,28 +52,28 @@ public class AcompanhamentoNovidadesTests
         return new Cenario { F = f, ProcessId = processo.Id, OppId = opp.Id, AcompId = acomp.Id };
     }
 
-    private static async Task<int> DetectarAsync(Cenario c, DateTimeOffset? agora = null)
+    internal static async Task<int> DetectarAsync(Cenario c, DateTimeOffset? agora = null, Microsoft.Extensions.Logging.ILogger? logger = null)
     {
         var a = await c.F.Db.AcompanhamentosLicitaCore.FirstAsync(x => x.Id == c.AcompId);
-        return await new DetectorNovidades(Opcoes, NullLogger.Instance).DetectarAsync(c.F.Db, a, agora ?? Agora, default);
+        return await new DetectorNovidades(Opcoes, logger ?? NullLogger.Instance).DetectarAsync(c.F.Db, a, agora ?? Agora, default);
     }
 
-    private static Task<List<NovidadeLicitaCore>> Novidades(Cenario c, string? tipo = null) =>
+    internal static Task<List<NovidadeLicitaCore>> Novidades(Cenario c, string? tipo = null) =>
         c.F.Db.NovidadesLicitaCore.AsNoTracking().Where(n => tipo == null || n.Tipo == tipo).OrderBy(n => n.CriadaEm).ToListAsync();
 
-    private static Informativo Esclarecimento(Guid processId, string? resposta = null) => new()
+    internal static Informativo Esclarecimento(Guid processId, string? resposta = null) => new()
     {
         Id = Guid.NewGuid(), ProcessId = processId, Tipo = ConnectorProcessSyncService.TipoEsclarecimento, Mensagem = "Qual o prazo de entrega?",
         Resposta = resposta, ContentHash = Guid.NewGuid().ToString("N"), DataHoraInclusao = Agora.UtcDateTime, CollectedAt = Agora,
     };
 
-    private static ClientesLicitaCore Clientes(Func<HttpRequestMessage, string, HttpResponseMessage> responder) =>
+    internal static ClientesLicitaCore Clientes(Func<HttpRequestMessage, string, HttpResponseMessage> responder) =>
         ClientesLicitaCore.Criar(new HttpClient(new StubHttpHandler(req => responder(req, req.Content!.ReadAsStringAsync().Result))),
             "https://licitacore.test", "tok", "seg");
 
-    private static HttpResponseMessage Ok() => StubHttpHandler.Json("""{"status":"ok","evento":{"id":1}}""");
+    internal static HttpResponseMessage Ok() => StubHttpHandler.Json("""{"status":"ok","evento":{"id":1}}""");
 
-    private static HttpResponseMessage Erro(HttpStatusCode status, string codigo) =>
+    internal static HttpResponseMessage Erro(HttpStatusCode status, string codigo) =>
         new(status) { Content = new StringContent($$$"""{"error":{"code":"{{{codigo}}}","message":"x"}}""", Encoding.UTF8, "application/json") };
 
     // ---- detector ----
@@ -149,25 +149,66 @@ public class AcompanhamentoNovidadesTests
         Assert.True(Assert.Single(await Novidades(c, "documento")).Importada);
     }
 
+    private static async Task MudarSessaoAsync(Cenario c, DateTimeOffset valor)
+    {
+        c.F.Db.Opportunities.Where(o => o.Id == c.OppId).ExecuteUpdate(u => u.SetProperty(o => o.SessionAt, (DateTimeOffset?)valor));
+        c.F.Db.ChangeTracker.Clear();
+        await Task.CompletedTask;
+    }
+
+    private static async Task<List<(int Revisao, string? Anterior, string Novo)>> SessoesAsync(Cenario c) =>
+        (await Novidades(c, "mudanca_data")).Where(n => n.ChaveOrigem == "data:sessao")
+            .Select(n => (n.Revisao, (JsonNode.Parse(n.PayloadJson)!["novidade"]!["dados"]!["anterior"])?.GetValue<string>(),
+                JsonNode.Parse(n.PayloadJson)!["novidade"]!["dados"]!["novo"]!.GetValue<string>())).ToList();
+
     [Fact]
-    public async Task Detector_MudancaDeData_GeraNovidadeComAnteriorENovo()
+    public async Task Detector_DataQueVoltaAoValorAnterior_ReenviaACadaMudanca()
     {
         using var c = Montar();
+        var a = Agora.AddDays(10);
+        var b = Agora.AddDays(12);
         await DetectarAsync(c);
-        var inicial = await Novidades(c, "mudanca_data");
-        Assert.Contains(inicial, n => n.ChaveOrigem.StartsWith("data:sessao:"));
+        Assert.Single(await SessoesAsync(c));
 
-        var nova = Agora.AddDays(12);
-        c.F.Db.Opportunities.Where(o => o.Id == c.OppId).ExecuteUpdate(u => u.SetProperty(o => o.SessionAt, (DateTimeOffset?)nova));
-        c.F.Db.ChangeTracker.Clear();
+        // A -> B -> A: cada mudança é um envio, e o último "novo" é o valor atual.
+        await MudarSessaoAsync(c, b);
+        Assert.Equal(1, await DetectarAsync(c, Agora.AddHours(1)));
+        await MudarSessaoAsync(c, a);
         Assert.Equal(1, await DetectarAsync(c, Agora.AddHours(2)));
+        var sessoes = await SessoesAsync(c);
+        Assert.Equal(3, sessoes.Single().Revisao);
+        Assert.Equal(DatasCertame.Iso(a), sessoes.Single().Novo);
+        Assert.Equal(DatasCertame.Iso(b), sessoes.Single().Anterior);
 
-        var sessoes = (await Novidades(c, "mudanca_data")).Where(n => n.ChaveOrigem.StartsWith("data:sessao:")).ToList();
-        Assert.Equal(2, sessoes.Count);
-        var dados = JsonNode.Parse(sessoes[^1].PayloadJson)!["novidade"]!["dados"]!;
-        Assert.Equal("sessao", dados["campo"]!.GetValue<string>());
-        Assert.NotNull(dados["anterior"]);
-        Assert.NotEqual(dados["anterior"]!.GetValue<string>(), dados["novo"]!.GetValue<string>());
+        // A -> B -> C -> B
+        await MudarSessaoAsync(c, b);
+        await DetectarAsync(c, Agora.AddHours(3));
+        await MudarSessaoAsync(c, Agora.AddDays(15));
+        await DetectarAsync(c, Agora.AddHours(4));
+        await MudarSessaoAsync(c, b);
+        Assert.Equal(1, await DetectarAsync(c, Agora.AddHours(5)));
+        var ultima = (await SessoesAsync(c)).Single();
+        Assert.Equal(DatasCertame.Iso(b), ultima.Novo);
+        Assert.Equal(DatasCertame.Iso(Agora.AddDays(15)), ultima.Anterior);
+        Assert.Equal(6, ultima.Revisao);
+
+        // Sem mudança: nada novo.
+        Assert.Equal(0, await DetectarAsync(c, Agora.AddHours(6)));
+    }
+
+    [Fact]
+    public async Task Detector_EsclarecimentoDeHorarioDeParede_VaiEmUtcCorreto()
+    {
+        using var c = Montar();
+        var info = Esclarecimento(c.ProcessId);
+        info.DataHoraInclusao = new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc); // 10:00 em Brasília, marcado como UTC
+        c.F.Db.Informativos.Add(info);
+        await c.F.Db.SaveChangesAsync();
+        await DetectarAsync(c);
+
+        var n = Assert.Single(await Novidades(c, "esclarecimento"));
+        Assert.Equal("2026-12-03T13:00:00Z", JsonNode.Parse(n.PayloadJson)!["novidade"]!["ocorrida_em"]!.GetValue<string>());
+        Assert.Equal(new DateTimeOffset(2026, 12, 3, 13, 0, 0, TimeSpan.Zero), DatasCertame.DeBrasilia(info.DataHoraInclusao));
     }
 
     [Fact]

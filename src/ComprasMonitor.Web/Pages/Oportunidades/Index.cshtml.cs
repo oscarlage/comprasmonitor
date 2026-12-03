@@ -17,7 +17,7 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 /// </summary>
 public class IndexModel(
     ComprasMonitorDbContext db,
-    OportunidadeAdicionar adicionar,
+    IOportunidadeAdicionar adicionar,
     ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes,
     OportunidadeParticipar participar,
     ComprasMonitor.Collector.IntegracaoLicitaCore.AcompanhamentoOptions acompOpcoes) : PageModel
