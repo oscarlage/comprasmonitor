@@ -1,4 +1,5 @@
 using ComprasMonitor.Collector.Alerting;
+using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -360,6 +361,25 @@ public class AlertEngineTests
 
         await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
 
+        Assert.Empty(await f.Db.Alerts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task OportunidadeEmAnalise_SaiDaFilaDePendentes_ENaoGeraAlerta()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var (oportunidade, _) = await SeedOportunidadeAsync(f);
+        Assert.Contains(oportunidade.Id, await f.Db.Opportunities.Pendentes(f.Db, DateTimeOffset.UtcNow).Select(o => o.Id).ToListAsync());
+
+        f.Db.OpportunityDecisions.Add(new OpportunityDecision
+        {
+            Id = Guid.NewGuid(), CompanyId = f.CompanyId, OpportunityId = oportunidade.Id,
+            Decision = OpportunityDecisionType.EmAnalise, DecidedAt = DateTimeOffset.UtcNow,
+        });
+        await f.Db.SaveChangesAsync();
+
+        Assert.Empty(await f.Db.Opportunities.Pendentes(f.Db, DateTimeOffset.UtcNow).ToListAsync());
+        await AlertEngine.EvaluateOportunidadesRelevantesAsync(f.Db, f.CompanyId, [oportunidade]);
         Assert.Empty(await f.Db.Alerts.ToListAsync());
     }
 }

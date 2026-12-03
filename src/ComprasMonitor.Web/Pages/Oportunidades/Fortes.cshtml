@@ -29,10 +29,12 @@
 
 <form method="get" class="d-flex gap-3 flex-wrap mb-3">
     <div class="btn-group" role="group" aria-label="Situação">
-        <a href="@Model.Link(decididas: false)" class="btn @(Model.Decididas ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
+        <a href="@Model.Link(decididas: false)" class="btn @(Model.Decididas || Model.EmAnalise ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
+        <a href="@Model.Link(decididas: false, emAnalise: true)" class="btn @(Model.EmAnalise && !Model.Decididas ? "btn-primary" : "btn-outline-primary")">Em análise (@Model.TotalEmAnalise)</a>
         <a href="@Model.Link(decididas: true)" class="btn @(Model.Decididas ? "btn-primary" : "btn-outline-primary")">Decididas</a>
     </div>
     @if (Model.Decididas) { <input type="hidden" name="Decididas" value="true" /> }
+    else if (Model.EmAnalise) { <input type="hidden" name="EmAnalise" value="true" /> }
     <partial name="_OrigemFiltro" model="Model.Origem" />
     <div class="d-flex" style="min-width: 12rem"><partial name="_EsferaFiltro" model="Model.Esfera" /></div>
     <div class="d-flex gap-2" style="min-width: 22rem"><partial name="_LocalFiltro" model="Model.Local" /></div>
@@ -43,12 +45,12 @@
         <input type="date" id="certameAte" name="CertameAte" class="form-control" value="@Model.CertameAte?.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
         @if (Model.CertameDe is not null || Model.CertameAte is not null)
         {
-            <a href="@Model.Link(Model.Decididas, comDatas: false)" class="btn btn-ghost btn-sm" title="Limpar datas"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+            <a href="@Model.Link(Model.Decididas, comDatas: false, emAnalise: Model.EmAnalise)" class="btn btn-ghost btn-sm" title="Limpar datas"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
         }
     </div>
 </form>
 
-@if (!Model.Decididas)
+@if (!Model.Decididas && !Model.EmAnalise)
 {
     @if (Model.Pendentes.Count == 0)
     {
@@ -77,6 +79,8 @@
             <span class="cm-meta" id="contadorSelecionadas">0 selecionada(s)</span>
             <button type="submit" name="acao" value="participar" class="btn btn-primary btn-sm" disabled data-lote
                     onclick="return confirm('Adicionar as oportunidades selecionadas aos processos?')"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar das selecionadas</button>
+            <button type="submit" name="acao" value="analisar" class="btn btn-outline-primary btn-sm" disabled data-lote
+                    title="Vai buscar apoio do fabricante antes de decidir"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Analisar as selecionadas</button>
             <button type="submit" name="acao" value="nao" class="btn btn-outline-secondary btn-sm" disabled data-lote
                     onclick="return confirm('Marcar as oportunidades selecionadas como não participar?')"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar das selecionadas</button>
             <button type="submit" name="acao" value="extrair" class="btn btn-outline-primary btn-sm" disabled data-lote
@@ -138,6 +142,12 @@
                     @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar</button>
                 </form>
+                <form method="post" asp-page-handler="Analisar" class="m-0">
+                    <input type="hidden" name="opportunityId" value="@opp.Id" />
+                    <input type="hidden" name="proximo" value="@proximo" />
+                    @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
+                    <button type="submit" class="btn btn-outline-primary btn-sm" title="Vai buscar apoio do fabricante antes de decidir"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Analisar</button>
+                </form>
                 <form method="post" asp-page-handler="NaoParticipar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
                     <input type="hidden" name="proximo" value="@proximo" />
@@ -194,8 +204,8 @@ else
     {
         <div class="cm-card">
             <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
-                Icon: "clock-history",
-                Title: "Nenhuma decisão registrada ainda"))" />
+                Icon: Model.EmAnalise ? "hourglass-split" : "clock-history",
+                Title: Model.EmAnalise ? "Nenhuma oportunidade em análise" : "Nenhuma decisão registrada ainda"))" />
         </div>
     }
     @foreach (var d in Model.Historico)
@@ -207,6 +217,10 @@ else
                     @if (d.Decision == OpportunityDecisionType.Participar)
                     {
                         <span class="cm-status status-success">Participar</span>
+                    }
+                    else if (d.Decision == OpportunityDecisionType.EmAnalise)
+                    {
+                        <span class="cm-status status-warning">Em análise</span>
                     }
                     else
                     {
@@ -221,10 +235,29 @@ else
                     {
                         <a asp-page="/Processos/Details" asp-route-id="@processId" class="btn btn-sm btn-secondary">Ver processo</a>
                     }
+                    @if (d.Decision == OpportunityDecisionType.EmAnalise)
+                    {
+                        <form method="post" asp-page-handler="Participar" class="m-0">
+                            <input type="hidden" name="opportunityId" value="@opp.Id" />
+                            @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar</button>
+                        </form>
+                        <form method="post" asp-page-handler="NaoParticipar" class="m-0">
+                            <input type="hidden" name="opportunityId" value="@opp.Id" />
+                            <input type="hidden" name="EmAnalise" value="true" />
+                            @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
+                            <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> Não participar</button>
+                        </form>
+                        @if ((opp.DetailUrl ?? opp.SourceUrl) is { } urlPortal)
+                        {
+                            <a href="@urlPortal" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver no portal</a>
+                        }
+                    }
                     <form method="post" asp-page-handler="Desfazer" class="m-0">
                         <input type="hidden" name="decisionId" value="@d.Id" />
+                        @if (d.Decision == OpportunityDecisionType.EmAnalise) { <input type="hidden" name="EmAnalise" value="true" /> }
                         @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
-                        <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Desfazer</button>
+                        <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> @(d.Decision == OpportunityDecisionType.EmAnalise ? "Voltar para a fila" : "Desfazer")</button>
                     </form>
                 </div>
             </div>
@@ -233,7 +266,17 @@ else
                 <div class="small text-muted mt-1">@opp.BuyerEntity@(opp.BuyerUnit is not null ? $" · {opp.BuyerUnit}" : "")</div>
             }
             <p class="mt-2 mb-1">@opp.Object</p>
-            <div class="small text-muted">Decidido por @(d.DecidedByUser?.Name ?? "—") em @BrasiliaTime.Format(d.DecidedAt)</div>
+            @if (d.Decision == OpportunityDecisionType.EmAnalise)
+            {
+                <div class="small text-muted">
+                    Certame: <strong>@(ComprasMonitor.Collector.Opportunities.OpportunityFilters.CertameAt(opp) is { } certameAnalise ? BrasiliaTime.Format(certameAnalise) : "não informado")</strong>
+                    · em análise desde @BrasiliaTime.Format(d.DecidedAt) por @(d.DecidedByUser?.Name ?? "—")
+                </div>
+            }
+            else
+            {
+                <div class="small text-muted">Decidido por @(d.DecidedByUser?.Name ?? "—") em @BrasiliaTime.Format(d.DecidedAt)</div>
+            }
         </article>
     }
 }

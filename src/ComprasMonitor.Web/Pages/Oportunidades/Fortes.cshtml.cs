@@ -25,6 +25,8 @@ public class FortesModel(
     public const int Limite = 200;
 
     [BindProperty(SupportsGet = true)] public bool Decididas { get; set; }
+    /// <summary>Aba "Em análise": oportunidades à espera do apoio do fabricante para decidir.</summary>
+    [BindProperty(SupportsGet = true)] public bool EmAnalise { get; set; }
     [BindProperty(SupportsGet = true)] public OpportunityOrigin Origem { get; set; }
     [BindProperty(SupportsGet = true)] public List<OpportunitySphere> Esfera { get; set; } = [];
     [BindProperty(SupportsGet = true)] public List<string> Uf { get; set; } = [];
@@ -47,10 +49,11 @@ public class FortesModel(
     }
 
     /// <summary>URL desta página com os filtros atuais.</summary>
-    public string Link(bool decididas, bool comDatas = true, string? fragmento = null)
+    public string Link(bool decididas, bool comDatas = true, string? fragmento = null, bool emAnalise = false)
     {
         var campos = FiltroCampos(comDatas);
         if (decididas) campos = campos.Prepend(new("Decididas", "true"));
+        else if (emAnalise) campos = campos.Prepend(new("EmAnalise", "true"));
         return Url.Page("/Oportunidades/Fortes") + QueryString.Create(campos) + (fragmento is null ? "" : $"#{fragmento}");
     }
 
@@ -61,6 +64,7 @@ public class FortesModel(
             .Select(g => (OpportunityFilters.SphereLabel(g.Key), g.ToList()));
     public List<Opportunity> Pendentes { get; set; } = [];
     public int TotalPendentes { get; set; }
+    public int TotalEmAnalise { get; set; }
     public List<OpportunityDecision> Historico { get; set; } = [];
     /// <summary>Oportunidades do histórico que viraram processo: id da oportunidade → processo.</summary>
     public Dictionary<Guid, Guid> Processos { get; set; } = [];
@@ -72,11 +76,14 @@ public class FortesModel(
             await semLocal.Where(o => o.Uf != null).Select(o => o.Uf!).Distinct().OrderBy(x => x).ToListAsync(ct),
             await semLocal.ByUf(Uf).Where(o => o.City != null).Select(o => o.City!).Distinct().OrderBy(x => x).ToListAsync(ct));
         TotalPendentes = await PendentesQuery().CountAsync(ct);
-        if (Decididas)
+        TotalEmAnalise = await db.OpportunityDecisions.CountAsync(d => d.Decision == OpportunityDecisionType.EmAnalise, ct);
+        if (Decididas || EmAnalise)
         {
             DateTimeOffset? de = CertameDe is { } d0 ? BrasiliaTime.ToUtc(d0.ToDateTime(TimeOnly.MinValue)) : null;
             DateTimeOffset? ateExclusivo = CertameAte is { } d1 ? BrasiliaTime.ToUtc(d1.AddDays(1).ToDateTime(TimeOnly.MinValue)) : null;
-            Historico = await db.OpportunityDecisions.AsNoTracking()
+            var decisoes = db.OpportunityDecisions.AsNoTracking()
+                .Where(d => Decididas ? d.Decision != OpportunityDecisionType.EmAnalise : d.Decision == OpportunityDecisionType.EmAnalise);
+            Historico = await decisoes
                 .Include(d => d.Opportunity).Include(d => d.DecidedByUser)
                 .Where(d => Esfera.Count == 0 || (d.Opportunity!.Sphere != null && Esfera.Contains(d.Opportunity.Sphere.Value)))
                 .Where(d => Uf.Count == 0 || (d.Opportunity!.Uf != null && Uf.Contains(d.Opportunity.Uf)))
@@ -86,6 +93,12 @@ public class FortesModel(
                 .Where(d => Origem == OpportunityOrigin.Todas
                     || (Origem == OpportunityOrigin.Pncp) == (d.Opportunity!.Portal == Domain.Connectors.PortalIds.Pncp))
                 .OrderByDescending(d => d.DecidedAt).Take(Limite).ToListAsync(ct);
+            if (EmAnalise && !Decididas)
+            {
+                // Mais urgente primeiro: o prazo do certame é o que força a decisão.
+                Historico = Historico.OrderBy(d => d.Opportunity!.SessionAt ?? d.Opportunity.ProposalEndAt ?? DateTimeOffset.MaxValue).ToList();
+                return;
+            }
             var externos = Historico.Select(d => d.Opportunity!.ExternalId).Distinct().ToList();
             var fontes = await db.ProcessSources.AsNoTracking().Where(ps => externos.Contains(ps.ExternalProcessId))
                 .Select(ps => new { ps.Portal, ps.ExternalProcessId, ps.ProcessId }).ToListAsync(ct);
@@ -114,7 +127,17 @@ public class FortesModel(
     /// <summary>Volta para a lista já posicionada num cartão (âncora #opp-{id}), para não perder
     /// o lugar depois de decidir.</summary>
     private RedirectResult VoltarParaLista(Guid? ancora) =>
-        Redirect(Link(decididas: false, fragmento: ancora is { } id ? $"opp-{id}" : null));
+        Redirect(Link(decididas: false, fragmento: ancora is { } id ? $"opp-{id}" : null, emAnalise: EmAnalise));
+
+    /// <summary>"Analisar": a empresa vai buscar apoio do fabricante antes de decidir. Sai da fila
+    /// (e dos alertas) e espera na aba Em análise.</summary>
+    public async Task<IActionResult> OnPostAnalisarAsync(Guid opportunityId, Guid? proximo, CancellationToken ct)
+    {
+        if (!await db.Opportunities.AnyAsync(o => o.Id == opportunityId, ct)) return NotFound();
+        await DecidirAsync(opportunityId, OpportunityDecisionType.EmAnalise, ct);
+        TempData["Ok"] = "Oportunidade em análise — decida depois na aba Em análise.";
+        return VoltarParaLista(proximo);
+    }
 
     public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
     {
@@ -155,6 +178,15 @@ public class FortesModel(
             TempData["Ok"] = extracaoOpcoes.Ativa
                 ? $"{selecionados.Count} extração(ões) no topo da fila — o resultado aparece em alguns minutos."
                 : $"{selecionados.Count} extração(ões) registrada(s), mas o extrator está desativado neste ambiente.";
+            return VoltarParaLista(null);
+        }
+
+        if (acao == "analisar")
+        {
+            var existentes = await db.Opportunities.Where(o => ids.Contains(o.Id)).Select(o => o.Id).ToListAsync(ct);
+            foreach (var id in existentes)
+                await DecidirAsync(id, OpportunityDecisionType.EmAnalise, ct);
+            TempData["Ok"] = $"{existentes.Count} oportunidade(s) em análise — decida depois na aba Em análise.";
             return VoltarParaLista(null);
         }
 
@@ -202,7 +234,7 @@ public class FortesModel(
         db.OpportunityDecisions.Remove(decisao);
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";
-        return Redirect(Link(decididas: true));
+        return Redirect(Link(decididas: !EmAnalise, emAnalise: EmAnalise));
     }
 
     /// <summary>Participar também envia o processo para a análise técnica no Cowork (em segundo

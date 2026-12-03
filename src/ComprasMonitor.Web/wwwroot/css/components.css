@@ -51,6 +51,7 @@
 .status-encerrado { background: var(--cm-neutral-light); color: var(--cm-neutral); }
 .status-success { background: var(--cm-success-light); color: var(--cm-success); }
 .status-danger { background: var(--cm-danger-light); color: var(--cm-danger); }
+.status-warning { background: var(--cm-warning-light); color: var(--cm-warning); }
 
 /* ---- Alerta crítico (menção à empresa) ---- */
 .cm-ativar-alertas-btn {

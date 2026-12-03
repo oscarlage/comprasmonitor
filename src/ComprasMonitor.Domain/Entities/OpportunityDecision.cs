@@ -3,7 +3,10 @@ namespace ComprasMonitor.Domain.Entities;
 public enum OpportunityDecisionType
 {
     Participar,
-    NaoParticipar
+    NaoParticipar,
+    /// <summary>Ainda sem decisão: a empresa está buscando apoio do fabricante. Sai da fila de
+    /// pendentes (e dos alertas) e fica na aba "Em análise" até virar Participar ou Não participar.</summary>
+    EmAnalise
 }
 
 /// <summary>
