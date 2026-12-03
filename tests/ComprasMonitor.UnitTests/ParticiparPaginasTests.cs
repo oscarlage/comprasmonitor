@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using ComprasMonitor.Collector;
+using ComprasMonitor.Web.Infrastructure;
 
 namespace ComprasMonitor.UnitTests;
 

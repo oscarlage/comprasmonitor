@@ -174,8 +174,8 @@ public class AcompanhamentoNovidadesTests
     public async Task Detector_ConvocacaoEntra_ChatComumNao()
     {
         using var c = Montar();
-        c.F.Db.Alerts.Add(new Alert { Id = Guid.NewGuid(), CompanyId = c.F.CompanyId, ProcessId = c.ProcessId, Evento = "convocacao_dirigida", Titulo = "Convocação", Corpo = "Envie a proposta", CreatedAt = Agora });
-        c.F.Db.Alerts.Add(new Alert { Id = Guid.NewGuid(), CompanyId = c.F.CompanyId, ProcessId = c.ProcessId, Evento = "mensagem_chat", Titulo = "Chat", Corpo = "bom dia", CreatedAt = Agora });
+        c.F.Db.Alerts.Add(new Alert { Id = Guid.NewGuid(), CompanyId = c.F.CompanyId, ProcessId = c.ProcessId, OrigemTipo = "message", OrigemId = Guid.NewGuid(), DedupKey = "conv:1", Evento = "convocacao_dirigida", Titulo = "Convocação", Corpo = "Envie a proposta", CreatedAt = Agora });
+        c.F.Db.Alerts.Add(new Alert { Id = Guid.NewGuid(), CompanyId = c.F.CompanyId, ProcessId = c.ProcessId, OrigemTipo = "message", OrigemId = Guid.NewGuid(), DedupKey = "chat:1", Evento = "mensagem_chat", Titulo = "Chat", Corpo = "bom dia", CreatedAt = Agora });
         await c.F.Db.SaveChangesAsync();
         await DetectarAsync(c);
         Assert.Single(await Novidades(c, "convocacao"));
