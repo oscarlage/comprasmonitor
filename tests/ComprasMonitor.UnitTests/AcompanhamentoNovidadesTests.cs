@@ -219,6 +219,7 @@ public class AcompanhamentoNovidadesTests
     {
         using var c = Montar();
         c.F.Db.AcompanhamentosLicitaCore.Where(a => a.Id == c.AcompId).ExecuteUpdate(u => u.SetProperty(a => a.CertameEncerradoEm, (DateTimeOffset?)Agora.AddDays(-91)));
+        c.F.Db.ChangeTracker.Clear();
         await DetectarAsync(c);
         Assert.Single(await Novidades(c, "acompanhamento_encerrado"));
 
@@ -234,6 +235,7 @@ public class AcompanhamentoNovidadesTests
     {
         using var c = Montar();
         c.F.Db.AcompanhamentosLicitaCore.Where(a => a.Id == c.AcompId).ExecuteUpdate(u => u.SetProperty(a => a.CertameEncerradoEm, (DateTimeOffset?)Agora.AddDays(-89)));
+        c.F.Db.ChangeTracker.Clear();
         await DetectarAsync(c);
         Assert.Empty(await Novidades(c, "acompanhamento_encerrado"));
     }
