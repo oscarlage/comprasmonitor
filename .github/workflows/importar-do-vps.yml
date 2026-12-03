@@ -1,0 +1,150 @@
+# Importa para este repositório o código-fonte de um sistema que roda em Docker no VPS.
+# Uso único, para recuperar sistemas que só existiam no PC de desenvolvimento.
+#
+# Actions → "Importar código do VPS" → Run workflow
+#   container: nome (ou parte do nome) do container, ex.: ouvivet
+#   pasta:     opcional; se vazio, usa a pasta do docker compose do container
+#
+# O código vai para a branch "importacao-vps" (nunca direto na main).
+# Ficam de fora: .env e variantes, node_modules, vendor, .git, bancos, dumps,
+# backups, logs e arquivos acima de 50 MB.
+#
+# Segredos: VPS_HOST, VPS_USER, VPS_SSH_KEY (e VPS_PORT, se não for 22)
+name: Importar código do VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      container:
+        description: "Nome (ou parte) do container no VPS"
+        required: true
+      pasta:
+        description: "Pasta do código no VPS (opcional; \"container\" copia de dentro do container em execução)"
+        required: false
+        default: ""
+      base:
+        description: "Branch de base para comparar (o código importado substitui o dela)"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.base || 'main' }}
+
+      - name: Preparar SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Localizar o código no VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          FILTRO: ${{ github.event.inputs.container }}
+          PASTA: ${{ github.event.inputs.pasta }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" \
+            "FILTRO='$FILTRO' PASTA='$PASTA' bash -s" > origem.txt <<'REMOTE'
+          set -euo pipefail
+          echo "Containers que contêm '$FILTRO':" >&2
+          docker ps -a --filter "name=$FILTRO" --format '  {{.Names}}  {{.Image}}  {{.Status}}' >&2
+          for c in $(docker ps -a --filter "name=$FILTRO" --format '{{.Names}}'); do
+            wd=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$c" 2>/dev/null || true)
+            echo "  $c → compose: ${wd:-—}" >&2
+            docker inspect -f '{{range .Mounts}}    mount {{.Source}} → {{.Destination}}{{"\n"}}{{end}}' "$c" >&2 || true
+          done
+          if [ -n "$PASTA" ] && [ "$PASTA" != "container" ]; then
+            echo "pasta $PASTA"; exit 0
+          fi
+          primeiro=$(docker ps --filter "name=$FILTRO" --format '{{.Names}}' | head -1)
+          test -n "$primeiro" || { echo "Nenhum container em execução com '$FILTRO'" >&2; exit 1; }
+          if [ "$PASTA" = "container" ]; then
+            echo "Imagem em execução: $(docker inspect -f '{{.Config.Image}}' "$primeiro")" >&2
+            echo "container $primeiro $(docker inspect -f '{{.Config.WorkingDir}}' "$primeiro")"; exit 0
+          fi
+          wd=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$primeiro")
+          if [ -n "$wd" ] && [ -d "$wd" ]; then
+            # Sobe até a raiz do projeto quando o compose fica numa subpasta (infra/, docker/, deploy/)
+            raiz=$(cd "$wd" && git rev-parse --show-toplevel 2>/dev/null || true)
+            case "$(basename "$wd")" in infra|docker|deploy|.docker) raiz=${raiz:-$(dirname "$wd")};; esac
+            echo "pasta ${raiz:-$wd}"
+          else
+            echo "container $primeiro $(docker inspect -f '{{.Config.WorkingDir}}' "$primeiro")"
+          fi
+          REMOTE
+          cat origem.txt
+
+      - name: Copiar o código (sem segredos nem dados)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          read -r tipo a b < origem.txt
+          SSH="ssh -i $HOME/.ssh/deploy_key -p ${VPS_PORT:-22} $VPS_USER@$VPS_HOST"
+          mkdir -p importado
+          if [ "$tipo" = "pasta" ]; then
+            echo "Copiando a pasta $a"
+            ORIGEM="$a"; PREP=""
+          else
+            echo "Sem pasta no host: copiando $b de dentro do container $a"
+            ORIGEM="/tmp/imp"; PREP="rm -rf /tmp/imp && docker cp '$a:$b' /tmp/imp"
+          fi
+          $SSH "ORIGEM='$ORIGEM' PREP=\"$PREP\" bash -s" <<'REMOTE' | tar -xzf - -C importado
+          set -e
+          [ -n "$PREP" ] && eval "$PREP" >&2
+          cd "$ORIGEM"
+          find . -type f -size +50M > /tmp/imp-grandes.txt
+          tar -X /tmp/imp-grandes.txt \
+            --exclude='.git' --exclude='.env' --exclude='.env.*' --exclude='*.env' \
+            --exclude='node_modules' --exclude='vendor' --exclude='*.sqlite' --exclude='*.sqlite3' \
+            --exclude='*.db' --exclude='*.db-*' --exclude='*.dump' --exclude='data' --exclude='*.eml' --exclude='outbox' --exclude='__pycache__' --exclude='*.pyc' --exclude='*.sql.gz' --exclude='*.log' \
+            --exclude='backups' --exclude='backup' --exclude='.data' --exclude='storage/logs' \
+            --exclude='storage/framework' --exclude='pgdata' --exclude='postgres-data' \
+            --exclude='*.pem' --exclude='*.key' --exclude='id_rsa*' --exclude='id_ed25519*' \
+            --exclude='previous-container.json' --exclude='*container*.json' --exclude='bin' --exclude='obj' --exclude='*.env.*' \
+            -czf - .
+          rm -f /tmp/imp-grandes.txt; rm -rf /tmp/imp
+          REMOTE
+          echo "Arquivos importados: $(find importado -type f | wc -l)"
+          du -sh importado
+
+      - name: Verificar segredos óbvios
+        run: |
+          if grep -rIlE 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY|ghp_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{30,}|AKIA[0-9A-Z]{16}' importado; then
+            echo "::warning::Arquivos acima parecem conter chaves/tokens; foram removidos da importação"
+            grep -rIlE 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY|ghp_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{30,}|AKIA[0-9A-Z]{16}' importado | xargs rm -f
+          fi
+
+      - name: Commit na branch importacao-vps
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b importacao-vps
+          # O GITHUB_TOKEN não pode gravar workflows: os do servidor ficam guardados à parte
+          # e são reinstalados depois por um commit normal.
+          if [ -d importado/.github/workflows ]; then
+            mkdir -p importado/.github/workflows-importados
+            mv importado/.github/workflows/* importado/.github/workflows-importados/ 2>/dev/null || true
+            rmdir importado/.github/workflows
+          fi
+          rsync -a --delete --exclude='.git/' --exclude='/.github/workflows/' --exclude='importado/' --exclude='origem.txt' importado/ ./ && rm -rf importado origem.txt
+          [ -f .gitignore ] || printf '.env\n.env.*\nnode_modules/\nvendor/\n*.log\n*.sqlite\n' > .gitignore
+          git add -A
+          git commit -m "Importa código de produção do VPS (container ${{ github.event.inputs.container }}, base ${{ github.event.inputs.base }})"
+          git push -f origin importacao-vps
+          echo "Pronto: branch importacao-vps"
