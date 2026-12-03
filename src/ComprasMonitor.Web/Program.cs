@@ -96,6 +96,9 @@ builder.Services.AddHttpClient(ComprasMonitor.Web.Infrastructure.Integracao3ip.S
 builder.Services.AddHostedService<ComprasMonitor.Web.Infrastructure.Integracao3ip.SupportCoreBackgroundService>();
 builder.Services.AddHttpClient(ComprasMonitor.Web.Infrastructure.Integracao3ip.AuthCoreLogin.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(15));
 
+// O X-Frame-Options: SAMEORIGIN do antiforgery bloquearia o LicitaCore; quem controla é o CSP de EmbedLicitaCore.
+builder.Services.AddAntiforgery(o => o.SuppressXFrameOptionsHeader = true);
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -128,6 +131,9 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
 }
+
+// Abre dentro do LicitaCore (frame-ancestors); ver EmbedLicitaCore.
+ComprasMonitor.Web.Infrastructure.EmbedLicitaCore.Usar(app);
 
 app.UseRouting();
 
