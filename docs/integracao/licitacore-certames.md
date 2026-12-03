@@ -52,3 +52,21 @@ Migration `20261203140000_AcompanhamentoLicitaCore`: `AcompanhamentosLicitaCore`
 - Detecção de encerramento só para Compras.gov (itens com resultado); PNCP e FIEB não detectam (K1).
 - Sem fixtures reais novas: os testes usam respostas montadas conforme o contrato.
 - Teste K2 contra o LicitaCore real ainda não executado (depende de ambiente com credenciais).
+
+## Desvios aceitos em relação à spec
+
+- **Pendentes por acompanhamento Cancelado (S13).** Na fila "Oportunidades potenciais" uma oportunidade com `ProcessSource` normalmente
+  sai da fila. Com a integração ligada, se o acompanhamento dela está `Cancelado` (participação desfeita antes de chegar ao LicitaCore),
+  ela volta à fila, mesmo com o processo interno ainda existindo. Sem acompanhamento nada muda (`OportunidadesFortes.Pendentes`).
+- **Participar individual redireciona para Envios.** Com a variável ligada, o Participar (e o Adicionar de Conectores/PNCP) leva a
+  `/Oportunidades/Envios`, onde estão a situação do envio, o CNPJ pendente e o link do LicitaCore, em vez de abrir o processo.
+- **Mudança de data é um evento por campo, com revisão.** `data:{campo}` ganha uma revisão a cada mudança de valor (A, B, A gera três
+  revisões); o `anterior` vai no payload.
+- **Horário do informativo.** `Informativo.DataHoraInclusao` é horário de parede de Brasília gravado como UTC (convenção do
+  `ConnectorProcessSyncService`); o detector converte para UTC real antes de enviar `ocorrida_em`.
+- **URLs** saem em forma absoluta escapada (`Uri.AbsoluteUri`), com o limite conferido depois do escape; fora do conjunto aceito pelo
+  `Str::isUrl` do Laravel vira nulo.
+- **Constraint curta.** A FK de `NovidadesLicitaCore` se chama `FK_NovidadesLC_AcompanhamentosLC` (o nome padrão do EF passava de 63
+  caracteres do Postgres).
+- **Teste da chave desligada no PNCP.** O Adicionar da busca no PNCP não tem teste com a chave desligada (depende do cliente real do
+  PNCP); o trecho antigo ficou intacto, só ganhou o desvio quando a variável está ligada.
