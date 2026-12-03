@@ -1,0 +1,22 @@
+# Verificação de cada PR: build (warnings são erros) e testes unitários, como pede o AGENTS.md.
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+
+jobs:
+  build-e-testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Testes
+        run: dotnet test tests/ComprasMonitor.UnitTests -c Release --no-build
