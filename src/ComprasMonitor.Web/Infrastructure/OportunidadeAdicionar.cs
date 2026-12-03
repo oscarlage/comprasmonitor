@@ -8,6 +8,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComprasMonitor.Web.Infrastructure;
 
+/// <summary>Contrato do "adicionar aos processos": existe para o Participar (<see cref="OportunidadeParticipar"/>) ser testável sem rede.</summary>
+public interface IOportunidadeAdicionar
+{
+    Task<OportunidadeAdicionar.Resultado?> AdicionarAsync(Guid opportunityId, CancellationToken ct, bool consultarPncp = true);
+}
+
 /// <summary>
 /// "Adicionar aos processos" de uma oportunidade de conector — usado pela lista de oportunidades
 /// e pela decisão "Participar" em /Oportunidades/Fortes. Oportunidade do PNCP vira processo PNCP
@@ -16,7 +22,7 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// </summary>
 public sealed class OportunidadeAdicionar(
     ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, ConnectorProcessSyncService conectorSync,
-    PncpImportService pncpImport, ILogger<OportunidadeAdicionar> logger)
+    PncpImportService pncpImport, ILogger<OportunidadeAdicionar> logger) : IOportunidadeAdicionar
 {
     /// <summary>`Aviso`: o processo foi criado, mas com dados parciais (ex.: PNCP fora do ar).</summary>
     public sealed record Resultado(Guid? ProcessId, string? Erro, string? Aviso = null);

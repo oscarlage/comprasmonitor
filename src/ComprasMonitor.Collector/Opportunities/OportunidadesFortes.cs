@@ -14,6 +14,9 @@ public static class OportunidadesFortes
         query
             .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
             .ByPeriod(OpportunityPeriod.Futuros, now)
-            .Where(o => !db.ProcessSources.Any(ps => ps.Portal == o.Portal && ps.ExternalProcessId == o.ExternalId))
+            // Participação desfeita antes de chegar ao LicitaCore (acompanhamento Cancelado) devolve a oportunidade à fila,
+            // mesmo com o processo interno ainda existindo; sem o envio ao LicitaCore ligado, não há acompanhamento e nada muda.
+            .Where(o => !db.ProcessSources.Any(ps => ps.Portal == o.Portal && ps.ExternalProcessId == o.ExternalId
+                && !db.AcompanhamentosLicitaCore.Any(a => a.ProcessId == ps.ProcessId && a.EnvioCriacao == SituacaoEnvioCriacao.Cancelado)))
             .Where(o => !db.OpportunityDecisions.Any(d => d.OpportunityId == o.Id));
 }

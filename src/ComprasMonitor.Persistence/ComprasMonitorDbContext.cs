@@ -71,6 +71,10 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<ContatoOrgao> ContatosOrgaos => Set<ContatoOrgao>();
     public DbSet<OrigemContatoOrgao> OrigensContatosOrgaos => Set<OrigemContatoOrgao>();
     public DbSet<EntregaOrgao> EntregasOrgaos => Set<EntregaOrgao>();
+    // Participar -> Oportunidade no LicitaCore: vínculo/fila de criação, fila de novidades e CNPJ informado (por empresa).
+    public DbSet<AcompanhamentoLicitaCore> AcompanhamentosLicitaCore => Set<AcompanhamentoLicitaCore>();
+    public DbSet<NovidadeLicitaCore> NovidadesLicitaCore => Set<NovidadeLicitaCore>();
+    public DbSet<CnpjOrgaoInformado> CnpjsOrgaosInformados => Set<CnpjOrgaoInformado>();
     // Protocolo 3ip-integracao/1: credenciais da instalação (globais) e espelho do BillingCore por empresa.
     public DbSet<IntegracaoConfig> IntegracoesConfig => Set<IntegracaoConfig>();
     public DbSet<IntegracaoNonce> IntegracoesNonces => Set<IntegracaoNonce>();
@@ -412,6 +416,58 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.HashEnviado).HasMaxLength(64);
             b.Property(x => x.Erro).HasMaxLength(2000);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<AcompanhamentoLicitaCore>(b =>
+        {
+            b.HasIndex(x => x.ProcessId).IsUnique();
+            b.HasIndex(x => new { x.CompanyId, x.EnvioCriacao, x.ProximaTentativaEm }).HasDatabaseName("IX_AcompLC_Company_Envio_Proxima");
+            b.HasIndex(x => new { x.CompanyId, x.Estado });
+            b.HasIndex(x => new { x.CompanyId, x.OpportunityId });
+            b.HasIndex(x => new { x.CompanyId, x.EnvioCriacao, x.OrgaoChave });
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.LocalTenantId).HasMaxLength(40);
+            b.Property(x => x.Origem).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.ResponsavelEmail).HasMaxLength(255);
+            b.Property(x => x.ResponsavelIdentidade).HasMaxLength(26);
+            b.Property(x => x.ResponsavelNome).HasMaxLength(255);
+            b.Property(x => x.ResponsavelOrigem).HasMaxLength(20);
+            b.Property(x => x.OrgaoChave).HasMaxLength(300);
+            b.Property(x => x.OrgaoCnpj).HasMaxLength(14);
+            b.Property(x => x.OrgaoCnpjFonte).HasMaxLength(20);
+            b.Property(x => x.EnvioCriacao).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Erro).HasMaxLength(2000);
+            b.Property(x => x.RemotoPublicId).HasMaxLength(26);
+            b.Property(x => x.RemotoUrl).HasMaxLength(1000);
+            b.Property(x => x.Avisos).HasMaxLength(1000);
+            b.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.MotivoEncerramento).HasMaxLength(40);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<NovidadeLicitaCore>(b =>
+        {
+            b.HasIndex(x => new { x.AcompanhamentoId, x.Tipo, x.ChaveOrigem }).IsUnique();
+            b.HasIndex(x => new { x.CompanyId, x.Situacao, x.ProximaTentativaEm });
+            b.HasIndex(x => new { x.AcompanhamentoId, x.Situacao });
+            b.HasOne(x => x.Acompanhamento).WithMany(x => x.Novidades).HasForeignKey(x => x.AcompanhamentoId)
+                .HasConstraintName("FK_NovidadesLC_AcompanhamentosLC").OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Tipo).HasMaxLength(40);
+            b.Property(x => x.ChaveOrigem).HasMaxLength(200);
+            b.Property(x => x.EventoId).HasMaxLength(64);
+            b.Property(x => x.HashConteudo).HasMaxLength(64);
+            b.Property(x => x.Situacao).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Erro).HasMaxLength(2000);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<CnpjOrgaoInformado>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.OrgaoChave }).IsUnique();
+            b.Property(x => x.OrgaoChave).HasMaxLength(300);
+            b.Property(x => x.OrgaoNome).HasMaxLength(300);
+            b.Property(x => x.Cnpj).HasMaxLength(14);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 

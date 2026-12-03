@@ -1,0 +1,63 @@
+@page
+@model ComprasMonitor.Web.Pages.Oportunidades.DiagnosticoModel
+@{
+    ViewData["Title"] = "Teste de integração com o LicitaCore";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Teste de integração com o LicitaCore</h1>
+        <p class="page-subtitle">
+            Envia um certame fictício em modo simulação (nada é gravado aqui nem no LicitaCore) e mostra o responsável que o LicitaCore
+            resolveria para o seu usuário, possíveis duplicatas e erros. Funciona mesmo com o envio desligado.
+        </p>
+    </div>
+    <a class="btn btn-secondary" asp-page="/Oportunidades/Envios">Envios</a>
+</div>
+
+@if (Model.Bloqueio is not null)
+{
+    <div class="alert alert-warning">@Model.Bloqueio</div>
+}
+else
+{
+    <form method="post" class="cm-card d-flex gap-2 align-items-end flex-wrap mb-3">
+        <div>
+            <label class="form-label" for="cnpj">CNPJ de teste do órgão (opcional)</label>
+            <input id="cnpj" asp-for="Cnpj" class="form-control" maxlength="18" placeholder="00.000.000/0001-91" />
+        </div>
+        <button type="submit" class="btn btn-primary">Executar teste</button>
+    </form>
+}
+
+@if (Model.Resultado is { } r)
+{
+    <div class="cm-card">
+        <h2 class="cm-h3">@(r.Sucesso ? "Simulação aceita" : "Simulação recusada")</h2>
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Tenant usado</dt><dd class="col-sm-9">@r.TenantUsado</dd>
+            <dt class="col-sm-3">CNPJ usado</dt><dd class="col-sm-9">@r.CnpjUsado</dd>
+            @if (r.StatusHttp is not null) { <dt class="col-sm-3">Status HTTP</dt><dd class="col-sm-9">@r.StatusHttp</dd> }
+            @if (r.Codigo is not null) { <dt class="col-sm-3">Código</dt><dd class="col-sm-9">@r.Codigo</dd> }
+            @if (r.Erro is not null) { <dt class="col-sm-3">Erro</dt><dd class="col-sm-9 text-danger">@r.Erro</dd> }
+            @if (r.Sucesso)
+            {
+                <dt class="col-sm-3">Responsável</dt>
+                <dd class="col-sm-9">@(r.ResponsavelNome ?? "não resolvido") @(r.ResponsavelOrigem is null ? "" : $"({r.ResponsavelOrigem})")</dd>
+                <dt class="col-sm-3">Conta no LicitaCore</dt>
+                <dd class="col-sm-9">@(r.ContaId?.ToString() ?? "—") @(r.ContaCriada == true ? "(seria criada)" : "")</dd>
+                <dt class="col-sm-3">Já existe oportunidade</dt><dd class="col-sm-9">@(r.ExisteOportunidade ? "sim" : "não")</dd>
+            }
+        </dl>
+        @if (r.Duplicatas.Count > 0)
+        {
+            <h3 class="cm-h3 mt-3">Possíveis duplicatas</h3>
+            <ul>@foreach (var d in r.Duplicatas) { <li>@d.Titulo @(d.OportunidadePublicId is null ? "" : $"· {d.OportunidadePublicId}") @(d.Motivo is null ? "" : $"· {d.Motivo}")</li> }</ul>
+        }
+        @if (r.Avisos.Count > 0)
+        {
+            <h3 class="cm-h3 mt-3">Avisos</h3>
+            <ul>@foreach (var a in r.Avisos) { <li>@a</li> }</ul>
+        }
+    </div>
+}

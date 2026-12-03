@@ -27,6 +27,21 @@
 
 <partial name="_AbrangenciaAviso" />
 
+@if (Model.Integra)
+{
+    @if (Model.AvisoParticipar is not null)
+    {
+        <div class="alert alert-warning" role="alert">@Model.AvisoParticipar</div>
+    }
+    @if (Model.AguardandoCnpj > 0)
+    {
+        <div class="alert alert-info" role="alert">
+            @Model.AguardandoCnpj participação(ões) aguardam o CNPJ do órgão para seguir ao LicitaCore.
+            <a asp-page="/Oportunidades/Envios" asp-route-situacao="RequerCnpj">Informar agora</a>
+        </div>
+    }
+}
+
 <form method="get" class="d-flex gap-3 flex-wrap mb-3">
     <div class="btn-group" role="group" aria-label="Situação">
         <a href="@Model.Link(decididas: false)" class="btn @(Model.Decididas || Model.EmAnalise ? "btn-outline-primary" : "btn-primary")">A decidir (@Model.TotalPendentes)</a>
@@ -140,6 +155,11 @@
                 <form method="post" asp-page-handler="Participar" class="m-0">
                     <input type="hidden" name="opportunityId" value="@opp.Id" />
                     @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
+                    @if (Model.Integra && !Model.CnpjResolvido.Contains(opp.Id))
+                    {
+                        <input type="text" name="cnpjOrgao" class="form-control form-control-sm d-inline-block w-auto" maxlength="18" placeholder="CNPJ do órgão"
+                               aria-label="CNPJ do órgão" title="Não encontramos o CNPJ deste órgão. Informe para enviar ao LicitaCore; em branco, a participação espera o CNPJ." />
+                    }
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Participar</button>
                 </form>
                 <form method="post" asp-page-handler="Analisar" class="m-0">
@@ -229,6 +249,19 @@ else
                     <span class="badge bg-secondary text-uppercase ms-2">@opp.Portal</span>
                     <strong class="ms-2">@(opp.Title ?? opp.ProcessNumber ?? opp.ExternalId)</strong>
                     <span class="text-muted ms-2">@opp.RelevanceScore%</span>
+                    @if (Model.Acompanhamentos.TryGetValue(opp.Id, out var acomp))
+                    {
+                        var situacaoEnvio = acomp.EnvioCriacao switch
+                        {
+                            SituacaoEnvioCriacao.Entregue => ("No LicitaCore", "status-success"),
+                            SituacaoEnvioCriacao.RequerCnpj => ("Requer CNPJ do órgão", "status-warning"),
+                            SituacaoEnvioCriacao.Pendente => ("Aguardando envio", "status-warning"),
+                            SituacaoEnvioCriacao.Falha => ("Falha no envio", "status-encerrado"),
+                            SituacaoEnvioCriacao.Revisao => ("Em revisão no LicitaCore", "status-warning"),
+                            _ => ("Participação desfeita", "status-encerrado"),
+                        };
+                        <a asp-page="/Oportunidades/Envios" class="cm-status @situacaoEnvio.Item2 ms-2 text-decoration-none">@situacaoEnvio.Item1</a>
+                    }
                 </div>
                 <div class="d-flex gap-2 align-items-center">
                     @if (Model.Processos.TryGetValue(opp.Id, out var processId))
@@ -253,12 +286,16 @@ else
                             <a href="@urlPortal" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver no portal</a>
                         }
                     }
+                    @* Depois que a Oportunidade foi criada no LicitaCore não há como desfazer aqui (o servidor também recusa). *@
+                    @if (!(Model.Acompanhamentos.TryGetValue(opp.Id, out var acompDesfazer) && acompDesfazer.EnvioCriacao == SituacaoEnvioCriacao.Entregue))
+                    {
                     <form method="post" asp-page-handler="Desfazer" class="m-0">
                         <input type="hidden" name="decisionId" value="@d.Id" />
                         @if (d.Decision == OpportunityDecisionType.EmAnalise) { <input type="hidden" name="EmAnalise" value="true" /> }
                         @foreach (var (nome, valor) in Model.FiltroCampos()) { <input type="hidden" name="@nome" value="@valor" /> }
                         <button type="submit" class="btn btn-sm btn-ghost" title="Volta a oportunidade para a fila (um processo já criado continua)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> @(d.Decision == OpportunityDecisionType.EmAnalise ? "Voltar para a fila" : "Desfazer")</button>
                     </form>
+                    }
                 </div>
             </div>
             @if (opp.BuyerEntity is not null)

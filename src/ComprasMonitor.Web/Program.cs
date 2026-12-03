@@ -64,6 +64,7 @@ builder.Services.AddScoped(sp => new ConnectorProcessSyncService(sp.GetRequiredS
     .CreateClient(ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.HttpClientName)));
 builder.Services.AddHostedService<ConnectorProcessSyncBackgroundService>();
 builder.Services.AddScoped<OportunidadeAdicionar>();
+builder.Services.AddScoped<IOportunidadeAdicionar>(sp => sp.GetRequiredService<OportunidadeAdicionar>());
 
 // Integração Cowork (análise técnica via Google Drive) — ver docs/integracao/cowork.md.
 var coworkOptions = ComprasMonitor.Collector.Integracao.Cowork.CoworkOptions.From(builder.Configuration);
@@ -85,6 +86,12 @@ builder.Services.AddHttpClient(ComprasMonitor.Collector.Extracao.DownloadSeguro.
 }).ConfigurePrimaryHttpMessageHandler(ComprasMonitor.Collector.Extracao.DownloadSeguro.CriarHandler);
 builder.Services.AddHttpClient(ComprasMonitor.Collector.Extracao.LicitaCoreClient.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddHostedService<ExtracaoBackgroundService>();
+
+// Participar cria a Oportunidade no LicitaCore e acompanha o certame — ver docs/integracao/licitacore-certames.md.
+// Desligado por padrão (LICITACORE_PROCESSOS_ATIVO): sem a variável, o Participar segue como antes.
+builder.Services.AddSingleton(ComprasMonitor.Collector.IntegracaoLicitaCore.AcompanhamentoOptions.From(builder.Configuration));
+builder.Services.AddScoped<OportunidadeParticipar>();
+builder.Services.AddHostedService<AcompanhamentoLicitaCoreBackgroundService>();
 
 // Notificações do app Android (PWA/TWA) por Web Push — ver PushEntregaBackgroundService.
 builder.Services.AddHttpClient(PushEntregaBackgroundService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(20));

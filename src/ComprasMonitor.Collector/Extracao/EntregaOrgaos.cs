@@ -34,6 +34,9 @@ public static class DestinosEntrega
         return assinaturas.Select(Escolher).OfType<DestinoEntrega>().ToList();
     }
 
+    /// <summary>Assinatura que ainda dá direito à entrega (ativa ou em atraso, dentro da carência).</summary>
+    public static bool Ativa(AssinaturaEmpresa a) => StatusAtivos.Contains(a.Status);
+
     public static DestinoEntrega? Escolher(AssinaturaEmpresa a)
     {
         List<JsonNode?> vinculados;
