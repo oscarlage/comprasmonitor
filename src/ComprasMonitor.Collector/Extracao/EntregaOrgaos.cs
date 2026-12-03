@@ -60,6 +60,27 @@ public static class PayloadOrgao
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
+    // Limites do contrato v2 no LicitaCore (ComprasMonitorOrgaoController). Antes eram ignorados aqui e o
+    // órgão inteiro voltava com HTTP 422 (ex.: Comando da Marinha, 200 contatos), esgotando as tentativas.
+    // Só cortam quando passam do limite e preservam a ordem por chave: órgão dentro dos limites gera o
+    // mesmo JSON (e o mesmo hash) de antes, sem reenvio.
+    public const int MaxTelefones = 50, MaxSites = 20, MaxContatos = 500, MaxUnidades = 30;
+    private static readonly System.Text.RegularExpressions.Regex TelefoneValido = new(@"^55\d{10,11}$");
+    private static readonly System.Text.RegularExpressions.Regex SiteValido = new(@"^[a-z0-9.\-]+$");
+    private static readonly System.Text.RegularExpressions.Regex EmailValido = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+
+    /// <summary>Os <paramref name="max"/> mais confiáveis (depois mais citados), devolvidos na ordem original por chave.</summary>
+    private static List<ContatoOrgao> Melhores(IEnumerable<ContatoOrgao> ordenados, int max)
+    {
+        var lista = ordenados.ToList();
+        if (lista.Count <= max) return lista;
+        var escolhidos = lista.OrderByDescending(c => c.ConfiancaMaxima).ThenByDescending(c => c.QtdEditais)
+            .ThenBy(c => c.Chave, StringComparer.Ordinal).Take(max).ToHashSet();
+        return lista.Where(escolhidos.Contains).ToList();
+    }
+
+    private static string? Cortar(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
+
     public static (string Json, string Hash) Montar(OrgaoColetado o, DestinoEntrega destino)
     {
         object? Origem(ContatoOrgao c) => c.Origens.OrderByDescending(x => x.ColetadoEm).ThenBy(x => x.Id).Select(x => new
@@ -77,27 +98,38 @@ public static class PayloadOrgao
             Destino = new { destino.Sistema, TenantId = destino.LocalTenantId },
             Orgao = new
             {
-                o.Cnpj, o.Nome,
+                o.Cnpj, Nome = Cortar(o.Nome, 500),
                 Esfera = PayloadLicitaCore.Codigo(o.Esfera),
                 NaturezaJuridica = PayloadLicitaCore.Codigo(o.Natureza),
                 Regime = PayloadLicitaCore.Codigo(o.Regime),
-                o.Uf, o.Municipio,
-                Sites = De(TipoContatoOrgao.Site).Select(c => c.Valor).ToList(),
-                Telefones = De(TipoContatoOrgao.Telefone).Select(c => new { Numero = c.Chave, Origem = Origem(c) }).ToList(),
+                Uf = o.Uf is { Length: 2 } ? o.Uf : null, Municipio = Cortar(o.Municipio, 120),
+                Sites = Melhores(De(TipoContatoOrgao.Site).Where(c => c.Valor.Length <= 200 && SiteValido.IsMatch(c.Valor)), MaxSites)
+                    .Select(c => c.Valor).ToList(),
+                Telefones = Melhores(De(TipoContatoOrgao.Telefone).Where(c => TelefoneValido.IsMatch(c.Chave)), MaxTelefones)
+                    .Select(c => new { Numero = c.Chave, Origem = Origem(c) }).ToList(),
                 // Um só: o de maior confiança, desempate pelo mais citado entre os editais.
                 Endereco = o.Contatos.Where(c => c.Tipo == TipoContatoOrgao.Endereco)
                     .OrderByDescending(c => c.ConfiancaMaxima).ThenByDescending(c => c.QtdEditais).ThenBy(c => c.Chave, StringComparer.Ordinal)
-                    .Select(c => new { Logradouro = c.Valor, Cep = Cep(c.Valor), Origem = Origem(c) }).FirstOrDefault(),
+                    .Select(c => new { Logradouro = Cortar(c.Valor, 255)!, Cep = Cep(c.Valor), Origem = Origem(c) }).FirstOrDefault(),
             },
-            Unidades = De(TipoContatoOrgao.Unidade).Select(c => new { Nome = c.Valor, Origem = Origem(c) }).Take(30).ToList(),
-            Contatos = De(TipoContatoOrgao.Email)
-                .Select(c => (object)new { Nome = (string?)null, Email = c.Chave, Cargo = (string?)null, Origem = Origem(c) })
-                .Concat(De(TipoContatoOrgao.Responsavel)
-                    .Select(c => (object)new { Nome = c.Valor, Email = (string?)null, Cargo = c.Papel, Origem = Origem(c) }))
+            Unidades = De(TipoContatoOrgao.Unidade).Select(c => new { Nome = Cortar(c.Valor, 255)!, Origem = Origem(c) }).Take(MaxUnidades).ToList(),
+            Contatos = Contatos(De(TipoContatoOrgao.Email).Where(c => c.Chave.Length <= 255 && EmailValido.IsMatch(c.Chave)).ToList(),
+                    De(TipoContatoOrgao.Responsavel).ToList())
+                .Select(c => c.Tipo == TipoContatoOrgao.Email
+                    ? (object)new { Nome = (string?)null, Email = c.Chave, Cargo = (string?)null, Origem = Origem(c) }
+                    : new { Nome = Cortar(c.Valor, 255), Email = (string?)null, Cargo = Cortar(c.Papel, 150), Origem = Origem(c) })
                 .ToList(),
         };
         var json = JsonSerializer.Serialize(payload, Json);
         return (json, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json))));
+    }
+
+    /// <summary>E-mails primeiro, depois responsáveis, no máximo <see cref="MaxContatos"/> no total; os e-mails têm prioridade.</summary>
+    private static IEnumerable<ContatoOrgao> Contatos(List<ContatoOrgao> emails, List<ContatoOrgao> responsaveis)
+    {
+        if (emails.Count + responsaveis.Count <= MaxContatos) return emails.Concat(responsaveis);
+        var e = Melhores(emails, MaxContatos);
+        return e.Concat(Melhores(responsaveis, MaxContatos - e.Count));
     }
 
     /// <summary>CEP citado no endereço (8 dígitos), ou nulo.</summary>

@@ -162,7 +162,7 @@ public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string tok
             if (!response.IsSuccessStatusCode)
             {
                 var codigo = json?["error"]?["code"]?.GetValue<string>() ?? $"HTTP {status}";
-                var mensagem = json?["error"]?["message"]?.GetValue<string>();
+                var mensagem = json?["error"]?["message"]?.GetValue<string>() ?? ErrosDeValidacao(json);
                 throw new LicitaCoreException($"{codigo}{(mensagem is null ? "" : ": " + mensagem)}", transitoria: false, response.StatusCode);
             }
             return new RespostaLicitaCore(
@@ -170,6 +170,20 @@ public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string tok
                 json?["account"]?["id"]?.GetValue<long>(),
                 corpo.Length > 4000 ? corpo[..4000] : corpo);
         }
+    }
+
+    /// <summary>
+    /// Resposta 422 de validação do Laravel (<c>{"message": ..., "errors": {"campo": ["regra"]}}</c>): sem isto
+    /// só sobrava "HTTP 422" e não dava para saber qual campo o LicitaCore recusou. Até 5 campos.
+    /// </summary>
+    internal static string? ErrosDeValidacao(JsonNode? json)
+    {
+        if (json?["errors"] is not JsonObject erros || erros.Count == 0)
+            return json?["message"] is JsonValue m && m.TryGetValue<string>(out var texto) ? texto : null;
+        var partes = erros.Take(5).Select(e =>
+            e.Key + ": " + (e.Value is JsonArray a && a.Count > 0 && a[0] is JsonValue v && v.TryGetValue<string>(out var r) ? r : "inválido"));
+        var resto = erros.Count > 5 ? $" (e mais {erros.Count - 5} campo(s))" : "";
+        return "dados recusados — " + string.Join("; ", partes) + resto;
     }
 }
 
