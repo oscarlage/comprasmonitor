@@ -1,3 +1,4 @@
+using ComprasMonitor.Collector;
 using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Collector.IntegracaoLicitaCore;
 using ComprasMonitor.Domain.Entities;

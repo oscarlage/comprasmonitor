@@ -1,0 +1,89 @@
+@page
+@using ComprasMonitor.Domain.Entities
+@model ComprasMonitor.Web.Pages.Oportunidades.EnviosModel
+@{
+    ViewData["Title"] = "Envios ao LicitaCore";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Envios ao LicitaCore</h1>
+        <p class="page-subtitle">Participações que viram oportunidade no LicitaCore: o que já foi criado, o que espera o CNPJ do órgão e o que falhou.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-secondary" asp-page="/Oportunidades/Fortes">Oportunidades</a>
+        <a class="btn btn-secondary" asp-page="/Oportunidades/Diagnostico">Teste de integração</a>
+    </div>
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Erro"] as string ?? TempData["Ok"] as string ?? TempData["Info"] as string, TempData.Peek("Erro") is not null))" />
+
+@if (!Model.Integra)
+{
+    <div class="alert alert-info">O envio ao LicitaCore está desligado neste ambiente (LICITACORE_PROCESSOS_ATIVO). O teste de integração continua disponível.</div>
+}
+
+<div class="d-flex gap-2 flex-wrap mb-3">
+    <a class="btn @(Model.Situacao is null ? "btn-primary" : "btn-outline-primary")" asp-page="/Oportunidades/Envios">Todos</a>
+    @foreach (var s in Enum.GetValues<SituacaoEnvioCriacao>())
+    {
+        <a class="btn @(Model.Situacao == s ? "btn-primary" : "btn-outline-primary")" asp-page="/Oportunidades/Envios" asp-route-situacao="@s">
+            @ComprasMonitor.Web.Pages.Oportunidades.EnviosModel.Rotulo(s) (@(Model.Contagens.GetValueOrDefault(s)))
+        </a>
+    }
+</div>
+
+@if (Model.Linhas.Count == 0)
+{
+    <div class="cm-card"><partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(Icon: "send", Title: "Nenhum envio nesta situação"))" /></div>
+}
+@foreach (var l in Model.Linhas)
+{
+    <article class="cm-card mb-2">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+            <div>
+                <span class="cm-status @(l.Situacao == SituacaoEnvioCriacao.Entregue ? "status-success" : l.Situacao is SituacaoEnvioCriacao.Falha or SituacaoEnvioCriacao.Cancelado ? "status-encerrado" : "status-warning")">@ComprasMonitor.Web.Pages.Oportunidades.EnviosModel.Rotulo(l.Situacao)</span>
+                <a class="ms-2 fw-semibold" asp-page="/Processos/Details" asp-route-id="@l.ProcessId">@l.Titulo</a>
+                @if (l.Orgao is not null) { <div class="small text-muted">@l.Orgao</div> }
+            </div>
+            <div class="d-flex gap-2 align-items-start flex-wrap">
+                @if (l.Situacao == SituacaoEnvioCriacao.RequerCnpj || l.Situacao is SituacaoEnvioCriacao.Falha or SituacaoEnvioCriacao.Revisao or SituacaoEnvioCriacao.Pendente)
+                {
+                    <form method="post" asp-page-handler="InformarCnpj" class="d-flex gap-1 m-0">
+                        <input type="hidden" name="id" value="@l.Id" />
+                        <input type="text" name="cnpj" class="form-control form-control-sm" maxlength="18" placeholder="CNPJ do órgão" aria-label="CNPJ do órgão" value="@l.OrgaoCnpj" />
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">Informar CNPJ e enviar</button>
+                    </form>
+                }
+                @if (l.Situacao is SituacaoEnvioCriacao.Falha or SituacaoEnvioCriacao.Revisao && l.OrgaoCnpj is not null)
+                {
+                    <form method="post" asp-page-handler="TentarDeNovo" class="m-0">
+                        <input type="hidden" name="id" value="@l.Id" />
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Tentar de novo</button>
+                    </form>
+                }
+                @if (l.RemotoUrl is not null)
+                {
+                    <a class="btn btn-ghost btn-sm" href="@l.RemotoUrl" target="_blank" rel="noopener noreferrer">Abrir no LicitaCore</a>
+                }
+            </div>
+        </div>
+        @if (l.Erro is not null)
+        {
+            <div class="small text-danger mt-1">@l.Erro</div>
+        }
+        @if (l.ProximaTentativaEm is { } proxima && l.Situacao is SituacaoEnvioCriacao.Pendente or SituacaoEnvioCriacao.Falha)
+        {
+            <div class="small text-muted">Tentativa @l.Tentativas · próxima em @ComprasMonitor.Domain.BrasiliaTime.Format(proxima)</div>
+        }
+    </article>
+}
+
+@if (Model.TotalPaginas > 1)
+{
+    <nav class="d-flex gap-2 mt-3">
+        @if (Model.Pagina > 1) { <a class="btn btn-outline-primary btn-sm" asp-page="/Oportunidades/Envios" asp-route-situacao="@Model.Situacao" asp-route-p="@(Model.Pagina - 1)">Anterior</a> }
+        <span class="cm-meta align-self-center">Página @Model.Pagina de @Model.TotalPaginas</span>
+        @if (Model.Pagina < Model.TotalPaginas) { <a class="btn btn-outline-primary btn-sm" asp-page="/Oportunidades/Envios" asp-route-situacao="@Model.Situacao" asp-route-p="@(Model.Pagina + 1)">Próxima</a> }
+    </nav>
+}
