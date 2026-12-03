@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ComprasMonitor.Collector.Integracao.Cowork;
+using ComprasMonitor.Collector.IntegracaoLicitaCore;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Domain.Entities;
@@ -20,8 +21,33 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 public class FortesModel(
     ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, OportunidadeAdicionar adicionar,
     AnaliseService analise, CoworkOptions cowork,
-    ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes) : PageModel
+    ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes,
+    OportunidadeParticipar participar, AcompanhamentoOptions acompOpcoes) : PageModel
 {
+    /// <summary>Tempo total que o Participar em lote gasta tentando enviar na hora; o resto fica para o serviço de fundo.</summary>
+    private static readonly TimeSpan OrcamentoLote = TimeSpan.FromSeconds(15);
+
+    /// <summary>Participar cria a Oportunidade no LicitaCore (LICITACORE_PROCESSOS_ATIVO). Desligado, a tela é a de sempre.</summary>
+    public bool Integra => acompOpcoes.Ativo;
+    /// <summary>Motivo pelo qual esta empresa/usuário não pode participar (empresa sem LicitaCore, demo...). Nulo = pode.</summary>
+    public string? AvisoParticipar { get; set; }
+    public int AguardandoCnpj { get; set; }
+    /// <summary>Oportunidades pendentes cujo CNPJ do órgão já foi resolvido: as demais mostram o campo "CNPJ do órgão".</summary>
+    public HashSet<Guid> CnpjResolvido { get; set; } = [];
+    /// <summary>Histórico: oportunidade → acompanhamento no LicitaCore (só com a integração ligada).</summary>
+    public Dictionary<Guid, AcompanhamentoLicitaCore> Acompanhamentos { get; set; } = [];
+
+    private Guid? UsuarioId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+    private bool Trial => User.HasClaim(c => c.Type == AppClaimTypes.TrialExpiresAt);
+
+    private async Task CarregarIntegracaoAsync(CancellationToken ct)
+    {
+        AguardandoCnpj = await db.AcompanhamentosLicitaCore.CountAsync(
+            a => a.Estado == EstadoAcompanhamento.Ativo && a.EnvioCriacao == SituacaoEnvioCriacao.RequerCnpj, ct);
+        if (!Trial && UsuarioId is { } uid)
+            AvisoParticipar = (await participar.VerificarAsync(uid, false, ct)).Erro;
+    }
+
     public const int Limite = 200;
 
     [BindProperty(SupportsGet = true)] public bool Decididas { get; set; }
@@ -71,6 +97,8 @@ public class FortesModel(
 
     public async Task OnGetAsync(CancellationToken ct)
     {
+        if (Integra)
+            await CarregarIntegracaoAsync(ct);
         var semLocal = PendentesQuery(aplicarLocal: false);
         Local = new LocalFiltroModel(Uf, Cidade,
             await semLocal.Where(o => o.Uf != null).Select(o => o.Uf!).Distinct().OrderBy(x => x).ToListAsync(ct),
@@ -106,12 +134,26 @@ public class FortesModel(
                 .Select(d => (d.OpportunityId, Fonte: fontes.FirstOrDefault(f => f.Portal == d.Opportunity!.Portal && f.ExternalProcessId == d.Opportunity.ExternalId)))
                 .Where(x => x.Fonte is not null)
                 .ToDictionary(x => x.OpportunityId, x => x.Fonte!.ProcessId);
+            if (Integra && Processos.Count > 0)
+            {
+                var processoIds = Processos.Values.Distinct().ToList();
+                var acomps = await db.AcompanhamentosLicitaCore.AsNoTracking().Where(a => processoIds.Contains(a.ProcessId)).ToListAsync(ct);
+                Acompanhamentos = Processos
+                    .Select(x => (x.Key, Acomp: acomps.FirstOrDefault(a => a.ProcessId == x.Value)))
+                    .Where(x => x.Acomp is not null)
+                    .ToDictionary(x => x.Key, x => x.Acomp!);
+            }
             return;
         }
 
         Pendentes = await PendentesQuery().Include(o => o.KeywordHits).Include(o => o.Items).AsSplitQuery()
             .OrderByDescending(o => o.RelevanceScore).ThenBy(o => o.SessionAt ?? o.ProposalEndAt)
             .Take(Limite).ToListAsync(ct);
+        if (Integra && Pendentes.Count > 0)
+        {
+            var resolvidos = await ResolucaoCnpjOrgao.ResolverAsync(db, Pendentes.Select(ResolucaoCnpjOrgao.EntradaDeOportunidade).ToList(), ct);
+            CnpjResolvido = [.. resolvidos.Keys];
+        }
     }
 
     private IQueryable<Opportunity> PendentesQuery(bool aplicarLocal = true) =>
@@ -139,8 +181,10 @@ public class FortesModel(
         return VoltarParaLista(proximo);
     }
 
-    public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, CancellationToken ct)
+    public async Task<IActionResult> OnPostParticiparAsync(Guid opportunityId, string? cnpjOrgao, CancellationToken ct)
     {
+        if (Integra)
+            return await ParticiparIntegradoAsync(opportunityId, cnpjOrgao, ct);
         var resultado = await adicionar.AdicionarAsync(opportunityId, ct);
         if (resultado is null) return NotFound();
         if (resultado.Erro is not null)
@@ -153,6 +197,35 @@ public class FortesModel(
         if (resultado.Aviso is not null)
             TempData["OficialStatus"] = resultado.Aviso;
         return RedirectToPage("/Processos/Details", new { id = resultado.ProcessId });
+    }
+
+    /// <summary>
+    /// Participar com a integração ligada: registra a decisão e o acompanhamento e tenta criar a Oportunidade no
+    /// LicitaCore na hora (tempo curto). O que não for enviado fica na fila, visível em /Oportunidades/Envios.
+    /// </summary>
+    private async Task<IActionResult> ParticiparIntegradoAsync(Guid opportunityId, string? cnpjOrgao, CancellationToken ct)
+    {
+        var uid = UsuarioId;
+        if (uid is null) return Forbid();
+        var r = await participar.ParticiparOportunidadeAsync(uid.Value, Trial, opportunityId, cnpjOrgao, true, true, ct);
+        switch (r.Situacao)
+        {
+            case SituacaoParticipar.NaoEncontrada:
+                return NotFound();
+            case SituacaoParticipar.Bloqueado or SituacaoParticipar.CnpjInvalido or SituacaoParticipar.Falha when r.ProcessId is null:
+                TempData["Erro"] = r.Erro;
+                return VoltarParaLista(opportunityId);
+        }
+        await EnfileirarAnaliseAsync(r.ProcessId!.Value, ct);
+        TempData[r.Situacao is SituacaoParticipar.Falha or SituacaoParticipar.Revisao ? "Erro" : "Ok"] = r.Situacao switch
+        {
+            SituacaoParticipar.Entregue => "Oportunidade criada no LicitaCore.",
+            SituacaoParticipar.RequerCnpj => "Participação registrada. Informe o CNPJ do órgão para enviar ao LicitaCore.",
+            SituacaoParticipar.Aguardando => "Participação registrada. O envio ao LicitaCore será tentado de novo automaticamente.",
+            SituacaoParticipar.Revisao => "Participação registrada, mas o LicitaCore pediu revisão: " + r.Erro,
+            _ => "Participação registrada, mas o envio ao LicitaCore falhou: " + r.Erro,
+        } + (r.Aviso is null ? "" : " " + r.Aviso);
+        return RedirectToPage("/Oportunidades/Envios");
     }
 
     /// <summary>
@@ -199,6 +272,9 @@ public class FortesModel(
             return VoltarParaLista(null);
         }
 
+        if (Integra)
+            return await ParticiparLoteIntegradoAsync(ids, ct);
+
         int criados = 0, parciais = 0, falhas = 0;
         foreach (var id in ids)
         {
@@ -216,6 +292,38 @@ public class FortesModel(
         return VoltarParaLista(null);
     }
 
+    private async Task<IActionResult> ParticiparLoteIntegradoAsync(List<Guid> ids, CancellationToken ct)
+    {
+        var uid = UsuarioId;
+        if (uid is null) return Forbid();
+        var inicio = DateTimeOffset.UtcNow;
+        int enviadas = 0, aguardando = 0, requerCnpj = 0, falhas = 0;
+        string? bloqueio = null;
+        foreach (var id in ids)
+        {
+            // Passado o orçamento, só registra: o serviço de fundo envia o resto.
+            var r = await participar.ParticiparOportunidadeAsync(uid.Value, Trial, id, null, false, DateTimeOffset.UtcNow - inicio < OrcamentoLote, ct);
+            if (r.Situacao == SituacaoParticipar.Bloqueado) { bloqueio = r.Erro; break; }
+            if (r.ProcessId is { } processoId)
+                await EnfileirarAnaliseAsync(processoId, ct);
+            switch (r.Situacao)
+            {
+                case SituacaoParticipar.Entregue: enviadas++; break;
+                case SituacaoParticipar.Aguardando: aguardando++; break;
+                case SituacaoParticipar.RequerCnpj: requerCnpj++; break;
+                default: falhas++; break;
+            }
+        }
+        if (bloqueio is not null)
+        {
+            TempData["Erro"] = bloqueio;
+            return VoltarParaLista(null);
+        }
+        TempData[falhas > 0 && enviadas + aguardando + requerCnpj == 0 ? "Erro" : "Ok"] =
+            $"{enviadas} enviada(s) ao LicitaCore, {aguardando} aguardando envio, {requerCnpj} requerem o CNPJ do órgão, {falhas} com falha. Acompanhe em Envios.";
+        return RedirectToPage("/Oportunidades/Envios");
+    }
+
     /// <param name="proximo">Cartão seguinte na lista — onde a página volta, já que este some.</param>
     public async Task<IActionResult> OnPostNaoParticiparAsync(Guid opportunityId, Guid? proximo, CancellationToken ct)
     {
@@ -229,8 +337,25 @@ public class FortesModel(
     /// e por isso ela não reaparece nos pendentes.</summary>
     public async Task<IActionResult> OnPostDesfazerAsync(Guid decisionId, CancellationToken ct)
     {
-        var decisao = await db.OpportunityDecisions.FirstOrDefaultAsync(d => d.Id == decisionId, ct);
+        var decisao = await db.OpportunityDecisions.Include(d => d.Opportunity).FirstOrDefaultAsync(d => d.Id == decisionId, ct);
         if (decisao is null) return NotFound();
+        if (Integra && decisao.Decision == OpportunityDecisionType.Participar && decisao.Opportunity is { } oportunidade)
+        {
+            // Depois que a Oportunidade foi criada no LicitaCore o desfazer é bloqueado: lá já existe trabalho.
+            var processoId = await db.ProcessSources.Where(ps => ps.Portal == oportunidade.Portal && ps.ExternalProcessId == oportunidade.ExternalId)
+                .Select(ps => (Guid?)ps.ProcessId).FirstOrDefaultAsync(ct);
+            if (processoId is { } pid)
+            {
+                var desfazer = await participar.DesfazerAsync(pid, ct);
+                if (desfazer is ResultadoDesfazer.Bloqueado or ResultadoDesfazer.EmAndamento)
+                {
+                    TempData["Erro"] = desfazer == ResultadoDesfazer.Bloqueado
+                        ? "A oportunidade já foi criada no LicitaCore: não é possível desfazer a participação aqui."
+                        : "O envio ao LicitaCore está em andamento. Tente desfazer em alguns instantes.";
+                    return Redirect(Link(decididas: true));
+                }
+            }
+        }
         db.OpportunityDecisions.Remove(decisao);
         await db.SaveChangesAsync(ct);
         TempData["Ok"] = "Decisão desfeita.";

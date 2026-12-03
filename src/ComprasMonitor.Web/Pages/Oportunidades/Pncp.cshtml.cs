@@ -11,7 +11,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ComprasMonitor.Web.Pages.Oportunidades;
 
 public class PncpModel(PncpClient client, PncpImportService importer, ComprasMonitorDbContext db,
-    KeywordService keywordService, ILogger<PncpModel> logger) : PageModel
+    KeywordService keywordService, ILogger<PncpModel> logger,
+    ComprasMonitor.Web.Infrastructure.OportunidadeParticipar participar,
+    ComprasMonitor.Collector.IntegracaoLicitaCore.AcompanhamentoOptions acompOpcoes) : PageModel
 {
     [BindProperty(SupportsGet = true)] public PncpSearch Filtro { get; set; } = new();
     [BindProperty(SupportsGet = true)] public bool Buscar { get; set; }
@@ -90,6 +92,19 @@ public class PncpModel(PncpClient client, PncpImportService importer, ComprasMon
         try
         {
             var id = await importer.ImportAsync(pncpId, ct);
+            if (acompOpcoes.Ativo)
+            {
+                // Com a integração ligada, adicionar é participar (o CNPJ do órgão vem do próprio número de controle do PNCP).
+                if (!Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid)) return Forbid();
+                var r = await participar.ParticiparProcessoAsync(
+                    uid, User.HasClaim(c => c.Type == ComprasMonitor.Web.Infrastructure.AppClaimTypes.TrialExpiresAt), id, null, ct);
+                if (r.Situacao == ComprasMonitor.Web.Infrastructure.SituacaoParticipar.Bloqueado)
+                {
+                    TempData["Erro"] = r.Erro;
+                    return RedirectToPage("/Processos/Details", new { id });
+                }
+                return RedirectToPage("/Oportunidades/Envios");
+            }
             return RedirectToPage("/Processos/Details", new { id });
         }
         catch (ValidationException ex) { ModelState.AddModelError(string.Empty, ex.Message); }

@@ -96,12 +96,15 @@ public static class PayloadLicitaCore
     };
 }
 
-public sealed record RespostaLicitaCore(string Status, long? AccountId, string Corpo);
+/// <param name="Json">Corpo JSON de sucesso já interpretado (nulo se não for JSON); usado pelos endpoints de certames.</param>
+public sealed record RespostaLicitaCore(string Status, long? AccountId, string Corpo, JsonNode? Json = null);
 
-public sealed class LicitaCoreException(string message, bool transitoria, HttpStatusCode? status = null) : Exception(message)
+public sealed class LicitaCoreException(string message, bool transitoria, HttpStatusCode? status = null, string? codigo = null) : Exception(message)
 {
     public bool Transitoria { get; } = transitoria;
     public HttpStatusCode? Status { get; } = status;
+    /// <summary>Código de negócio devolvido pelo LicitaCore em <c>error.code</c> (ex.: CNPJ_CONFLICT, OPPORTUNITY_CLOSED); nulo se não houver.</summary>
+    public string? Codigo { get; } = codigo;
 }
 
 /// <summary>
@@ -118,6 +121,9 @@ public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string tok
     public const string HttpClientName = "licitacore";
     public const string Rota = "/api/v1/integrations/comprasmonitor/orgaos";
     public const string RotaArpMailer = "/v1/integracao/comprasmonitor/orgaos";
+    /// <summary>Criação da Oportunidade a partir do Participar (contrato em docs/integracao/licitacore-certames.md).</summary>
+    public const string RotaCertames = "/api/v1/integrations/comprasmonitor/certames";
+    public const string RotaNovidades = "/api/v1/integrations/comprasmonitor/certames/novidades";
 
     public async Task<RespostaLicitaCore> EnviarAsync(string payload, string chave, DateTimeOffset agora, CancellationToken ct)
     {
@@ -161,14 +167,16 @@ public sealed class LicitaCoreClient(HttpClient http, string baseUrl, string tok
             try { json = JsonNode.Parse(corpo); } catch (JsonException) { }
             if (!response.IsSuccessStatusCode)
             {
-                var codigo = json?["error"]?["code"]?.GetValue<string>() ?? $"HTTP {status}";
+                var codigoErro = json?["error"]?["code"] is JsonValue c && c.TryGetValue<string>(out var textoCodigo) ? textoCodigo : null;
+                var codigo = codigoErro ?? $"HTTP {status}";
                 var mensagem = json?["error"]?["message"]?.GetValue<string>() ?? ErrosDeValidacao(json);
-                throw new LicitaCoreException($"{codigo}{(mensagem is null ? "" : ": " + mensagem)}", transitoria: false, response.StatusCode);
+                throw new LicitaCoreException($"{codigo}{(mensagem is null ? "" : ": " + mensagem)}", transitoria: false, response.StatusCode, codigoErro);
             }
             return new RespostaLicitaCore(
                 json?["status"]?.GetValue<string>() ?? "ok",
                 json?["account"]?["id"]?.GetValue<long>(),
-                corpo.Length > 4000 ? corpo[..4000] : corpo);
+                corpo.Length > 4000 ? corpo[..4000] : corpo,
+                json);
         }
     }
 

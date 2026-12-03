@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ComprasMonitor.Collector.Opportunities;
 using ComprasMonitor.Domain;
 using ComprasMonitor.Web.Infrastructure;
@@ -17,7 +18,9 @@ namespace ComprasMonitor.Web.Pages.Oportunidades;
 public class IndexModel(
     ComprasMonitorDbContext db,
     OportunidadeAdicionar adicionar,
-    ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes) : PageModel
+    ComprasMonitor.Collector.Extracao.ExtracaoOptions extracaoOpcoes,
+    OportunidadeParticipar participar,
+    ComprasMonitor.Collector.IntegracaoLicitaCore.AcompanhamentoOptions acompOpcoes) : PageModel
 {
     public List<Opportunity> Oportunidades { get; set; } = [];
     /// <summary>Resumo da extração de dados por oportunidade exibida (só contadores — o detalhe
@@ -194,6 +197,27 @@ public class IndexModel(
     /// já existente, se a empresa já a tinha adicionado).</summary>
     public async Task<IActionResult> OnPostAdicionarAsync(Guid opportunityId, CancellationToken ct)
     {
+        if (acompOpcoes.Ativo)
+        {
+            // Com a integração ligada, adicionar é participar: cria também a Oportunidade no LicitaCore.
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid)) return Forbid();
+            var r = await participar.ParticiparOportunidadeAsync(
+                uid, User.HasClaim(c => c.Type == AppClaimTypes.TrialExpiresAt), opportunityId, null, true, true, ct);
+            if (r.Situacao == SituacaoParticipar.NaoEncontrada) return NotFound();
+            if (r.ProcessId is null)
+            {
+                TempData["Erro"] = r.Erro;
+                return RedirectToPage();
+            }
+            TempData[r.Situacao is SituacaoParticipar.Falha or SituacaoParticipar.Revisao ? "Erro" : "Info"] = r.Situacao switch
+            {
+                SituacaoParticipar.Entregue => "Oportunidade adicionada e criada no LicitaCore.",
+                SituacaoParticipar.RequerCnpj => "Oportunidade adicionada. Informe o CNPJ do órgão para enviar ao LicitaCore.",
+                SituacaoParticipar.Aguardando => "Oportunidade adicionada. O envio ao LicitaCore será tentado de novo automaticamente.",
+                _ => "Oportunidade adicionada, mas o envio ao LicitaCore pede atenção: " + r.Erro,
+            };
+            return RedirectToPage("/Oportunidades/Envios");
+        }
         var resultado = await adicionar.AdicionarAsync(opportunityId, ct);
         if (resultado is null) return NotFound();
         if (resultado.Erro is not null)
