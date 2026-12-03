@@ -52,6 +52,19 @@
     }
 </div>
 
+@if (Model.Aviso is not null)
+{
+    <div class="alert alert-info">@Model.Aviso</div>
+}
+
+@if (r.Falhas > 0)
+{
+    <form method="post" asp-page-handler="TentarDeNovo" class="mb-3">
+        <button type="submit" class="btn btn-outline-danger btn-sm">Tentar de novo os @r.Falhas envio(s) com falha</button>
+        <span class="small text-muted ms-2">Use depois de corrigida a causa do erro; voltam para a fila com as tentativas zeradas.</span>
+    </form>
+}
+
 <p class="small text-muted">
     @r.SemContato órgão(s) coletado(s) sem e-mail, telefone ou responsável não são enviados (não há o que enviar).
     @if (r.AguardandoAvaliacao > 0)

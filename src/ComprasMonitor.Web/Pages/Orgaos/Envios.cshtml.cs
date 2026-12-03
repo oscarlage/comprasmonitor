@@ -50,6 +50,25 @@ public class EnviosModel(ComprasMonitorDbContext db) : PageModel
         Linhas = await MontarAsync(q.Skip((Pagina - 1) * TamanhoPagina).Take(TamanhoPagina), ct);
     }
 
+    [TempData] public string? Aviso { get; set; }
+
+    /// <summary>
+    /// Devolve à fila os envios com falha da empresa logada (tentativas zeradas). Por que existe: falha
+    /// não transitória (ex.: 422) esgota as tentativas na hora e só voltava a ser enviada se o órgão fosse
+    /// coletado de novo; depois de corrigida a causa, a operação precisa reenviar sem esperar.
+    /// </summary>
+    public async Task<IActionResult> OnPostTentarDeNovoAsync(CancellationToken ct)
+    {
+        var qtd = await db.EntregasOrgaos.Where(e => e.Situacao == SituacaoEntrega.Falha)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(e => e.Situacao, SituacaoEntrega.Pendente)
+                .SetProperty(e => e.Tentativas, 0)
+                .SetProperty(e => e.ProximaTentativaEm, (DateTimeOffset?)null), ct);
+        Aviso = qtd == 0 ? "Nenhum envio com falha para tentar de novo."
+            : $"{qtd} envio(s) com falha voltaram para a fila e serão enviados na próxima rodada.";
+        return RedirectToPage(new { situacao = EstadoEnvio.NaFila.ToString() });
+    }
+
     /// <summary>Exporta a lista filtrada inteira em CSV (separador ";" para abrir direto no Excel em pt-BR).</summary>
     public async Task<IActionResult> OnGetCsvAsync(CancellationToken ct)
     {

@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Web.Pages.Orgaos;
@@ -171,5 +172,117 @@ public class EnviosOrgaosTests
         Assert.Contains("Sem e-mail, telefone ou responsável", page.Linhas.Single(l => l.Id == c.SemContato.Id).Motivo);
         Assert.Contains("não tem LicitaCore nem ARP Mailer", page.Linhas.Single(l => l.Id == c.Aguardando.Id).Motivo);
         Assert.Equal((4, 4, 1), (page.Resumo.Coletados, page.Resumo.NaoEnviados, page.Resumo.SemContato));
+    }
+}
+
+/// <summary>Correção dos 422: limites do contrato do LicitaCore, motivo real do erro e reenvio manual.</summary>
+public class EnvioLimitesLicitaCoreTests
+{
+    private static readonly DateTimeOffset Agora = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+
+    private static ContatoOrgao C(OrgaoColetado o, TipoContatoOrgao t, string chave, int confianca = 80, string? papel = null) => new()
+    {
+        Id = Guid.NewGuid(), OrgaoId = o.Id, Tipo = t, Chave = chave, Valor = chave, Papel = papel, ConfiancaMaxima = confianca,
+        QtdEditais = 1, PrimeiraVezEm = Agora, UltimaVezEm = Agora,
+    };
+
+    private static OrgaoColetado Orgao() => new()
+    {
+        Id = Guid.NewGuid(), Cnpj = "00394502000144", Nome = "COMANDO DA MARINHA", Uf = "RJ", Municipio = "Rio de Janeiro",
+        Esfera = EsferaAdministrativa.Federal, Natureza = NaturezaJuridica.AdministracaoDireta, QtdEditais = 3,
+        PrimeiraColetaEm = Agora, UltimaColetaEm = Agora,
+    };
+
+    [Fact]
+    public void Payload_RespeitaOsLimitesDoLicitaCore()
+    {
+        var o = Orgao();
+        for (var i = 0; i < 60; i++) o.Contatos.Add(C(o, TipoContatoOrgao.Telefone, $"55219{i:D8}", confianca: i));
+        o.Contatos.Add(C(o, TipoContatoOrgao.Telefone, "08007271010"));         // fora do formato 55+DDD+número
+        for (var i = 0; i < 25; i++) o.Contatos.Add(C(o, TipoContatoOrgao.Site, $"site{i:D2}.mar.mil.br"));
+        o.Contatos.Add(C(o, TipoContatoOrgao.Site, "WWW.Marinha.MIL.br/compras"));  // fora do padrão aceito
+        for (var i = 0; i < 520; i++) o.Contatos.Add(C(o, TipoContatoOrgao.Email, $"setor{i:D3}@marinha.mil.br"));
+        o.Contatos.Add(C(o, TipoContatoOrgao.Email, "sem arroba"));
+        o.Contatos.Add(C(o, TipoContatoOrgao.Responsavel, "Fulano de Tal", papel: new string('x', 300)));
+
+        var (json, _) = PayloadOrgao.Montar(o, new DestinoEntrega(Guid.NewGuid(), DestinosEntrega.LicitaCore, "12"));
+        var p = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+
+        var telefones = p["orgao"]!["telefones"]!.AsArray();
+        Assert.Equal(PayloadOrgao.MaxTelefones, telefones.Count);
+        Assert.DoesNotContain(telefones, t => t!["numero"]!.GetValue<string>() == "08007271010");
+        // Os mais confiáveis ficam (confiança 10..59), na ordem por chave.
+        Assert.Equal("5521900000010", telefones[0]!["numero"]!.GetValue<string>());
+        var sites = p["orgao"]!["sites"]!.AsArray();
+        Assert.Equal(PayloadOrgao.MaxSites, sites.Count);
+        Assert.All(sites, s => Assert.Matches("^[a-z0-9.\\-]+$", s!.GetValue<string>()));
+        var contatos = p["contatos"]!.AsArray();
+        Assert.Equal(PayloadOrgao.MaxContatos, contatos.Count);
+        Assert.DoesNotContain(contatos, c => c!["email"]?.GetValue<string>() == "sem arroba");
+    }
+
+    [Fact]
+    public void Payload_DentroDosLimites_TruncaSoTextoLongo_EMantemOResto()
+    {
+        var o = Orgao();
+        o.Contatos.Add(C(o, TipoContatoOrgao.Email, "licitacao@marinha.mil.br"));
+        o.Contatos.Add(C(o, TipoContatoOrgao.Responsavel, "Fulano de Tal", papel: new string('x', 300)));
+        var (json, _) = PayloadOrgao.Montar(o, new DestinoEntrega(Guid.NewGuid(), DestinosEntrega.LicitaCore, "12"));
+        var contatos = System.Text.Json.Nodes.JsonNode.Parse(json)!["contatos"]!.AsArray();
+        Assert.Equal(2, contatos.Count);
+        Assert.Equal("licitacao@marinha.mil.br", contatos[0]!["email"]!.GetValue<string>());
+        Assert.Equal(150, contatos[1]!["cargo"]!.GetValue<string>().Length);
+    }
+
+    [Fact]
+    public async Task Cliente_Guarda_OsCamposRecusadosNa422DeValidacao()
+    {
+        var client = new LicitaCoreClient(new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            Content = new StringContent("""{"message":"The orgao.telefones field must not have more than 50 items.","errors":{"orgao.telefones":["The orgao.telefones field must not have more than 50 items."],"contatos.3.email":["The contatos.3.email field must be a valid email address."]}}""")
+        })), "https://licitacore.test", "token", "segredo");
+
+        var ex = await Assert.ThrowsAsync<LicitaCoreException>(() => client.EnviarAsync("{}", "chave", Agora, default));
+        Assert.False(ex.Transitoria);
+        Assert.Contains("HTTP 422: dados recusados", ex.Message);
+        Assert.Contains("orgao.telefones: The orgao.telefones field must not have more than 50 items.", ex.Message);
+        Assert.Contains("contatos.3.email:", ex.Message);
+    }
+
+    [Fact]
+    public async Task TentarDeNovo_DevolveAFilaSoAsFalhasDaEmpresa()
+    {
+        var a = Guid.NewGuid();
+        using var f = new TestDbContextFactory(a);
+        f.Db.Companies.Add(new Company { Id = a, Name = "Seger", Document = "12345678000195" });
+        var orgao = Orgao();
+        f.Db.OrgaosColetados.Add(orgao);
+        f.Db.EntregasOrgaos.Add(new EntregaOrgao
+        {
+            Id = Guid.NewGuid(), CompanyId = a, Sistema = DestinosEntrega.LicitaCore, LocalTenantId = "12", OrgaoId = orgao.Id,
+            Situacao = SituacaoEntrega.Falha, Tentativas = EntregaOrgaos.MaxTentativasPadrao, Erro = "HTTP 422", AvaliadaEm = Agora,
+        });
+        await f.Db.SaveChangesAsync();
+        var b = Guid.NewGuid();
+        await using (var outra = f.NovoContexto(b))
+        {
+            outra.Companies.Add(new Company { Id = b, Name = "Outra", Document = "98765432000110" });
+            outra.EntregasOrgaos.Add(new EntregaOrgao
+            {
+                Id = Guid.NewGuid(), CompanyId = b, Sistema = DestinosEntrega.LicitaCore, LocalTenantId = "99", OrgaoId = orgao.Id,
+                Situacao = SituacaoEntrega.Falha, Tentativas = EntregaOrgaos.MaxTentativasPadrao, AvaliadaEm = Agora,
+            });
+            await outra.SaveChangesAsync();
+        }
+
+        var page = new EnviosModel(f.Db);
+        await page.OnPostTentarDeNovoAsync(default);
+        Assert.Contains("1 envio(s)", page.Aviso);
+
+        f.Db.ChangeTracker.Clear();
+        var minha = await f.Db.EntregasOrgaos.SingleAsync();
+        Assert.Equal((SituacaoEntrega.Pendente, 0), (minha.Situacao, minha.Tentativas));
+        await using var daOutra = f.NovoContexto(b);
+        Assert.Equal(SituacaoEntrega.Falha, (await daOutra.EntregasOrgaos.SingleAsync()).Situacao);
     }
 }
