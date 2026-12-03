@@ -75,4 +75,33 @@ public class AuthCoreLoginTests
         var (_, desconhecido) = await AuthCoreLogin.ResolverAsync(f.Db, c => f.NovoContexto(c), new("02X", "ninguem@x.test", null, null), Agora, default);
         Assert.Equal(AuthCoreLogin.Recusa.SemUsuario, desconhecido);
     }
+
+    [Theory]
+    [InlineData("iframe", true)]
+    [InlineData("IFRAME", true)]
+    [InlineData("document", false)]
+    [InlineData(null, false)]
+    public void EmMoldura_UsaOSecFetchDest(string? dest, bool esperado)
+    {
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        if (dest is not null) http.Request.Headers["Sec-Fetch-Dest"] = dest;
+        Assert.Equal(esperado, AuthCoreLogin.EmMoldura(http.Request));
+    }
+
+    [Fact]
+    public void PaginaMoldura_AbreOLoginNumaJanelaDoProprioSite()
+    {
+        var html = AuthCoreLogin.PaginaMoldura();
+        Assert.Contains("window.open('/auth/authcore?janela=true'", html);
+        Assert.Contains("e.origin === location.origin", html);
+        Assert.DoesNotContain("http", html.Replace("http-equiv", ""), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void PaginaJanelaConcluida_AvisaSoAMesmaOrigem_EEscapaODestino()
+    {
+        var html = AuthCoreLogin.PaginaJanelaConcluida("/Dashboard'</script>");
+        Assert.Contains("postMessage({ tipo: 'cm-login-ok' }, location.origin)", html);
+        Assert.DoesNotContain("/Dashboard'</script>", html);
+    }
 }
