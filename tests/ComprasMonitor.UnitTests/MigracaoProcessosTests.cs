@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ComprasMonitor.Collector;
+using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Collector.IntegracaoLicitaCore;
 using ComprasMonitor.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
