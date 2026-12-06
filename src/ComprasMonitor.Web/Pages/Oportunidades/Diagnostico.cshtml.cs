@@ -48,19 +48,6 @@ public class DiagnosticoModel(
 
     private Guid? UsuarioId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
-    private async Task<(string? Erro, DestinoEntrega? Destino)> PrepararAsync(CancellationToken ct)
-    {
-        if (User.HasClaim(c => c.Type == AppClaimTypes.TrialExpiresAt))
-            return ("Acesso de demonstração: somente leitura.", null);
-        var empresa = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == currentCompany.CompanyId, ct);
-        if (empresa is null || empresa.DemoOfCompanyId is not null)
-            return ("Empresas de demonstração não usam o LicitaCore.", null);
-        var assinatura = await db.AssinaturasEmpresas.AsNoTracking().FirstOrDefaultAsync(ct);
-        var destino = assinatura is not null && DestinosEntrega.Ativa(assinatura) ? DestinosEntrega.Escolher(assinatura) : null;
-        if (destino is null || destino.Sistema != DestinosEntrega.LicitaCore)
-            return (OportunidadeParticipar.MensagemSemLicitaCore, null);
-        if (!extracao.LicitaCoreConfigurado)
-            return ("A integração com o LicitaCore não está configurada neste ambiente.", null);
-        return (null, destino);
-    }
+    private Task<(string? Erro, DestinoEntrega? Destino)> PrepararAsync(CancellationToken ct) =>
+        DestinoLicitaCore.PrepararAsync(db, currentCompany.CompanyId, User.HasClaim(c => c.Type == AppClaimTypes.TrialExpiresAt), extracao, ct);
 }

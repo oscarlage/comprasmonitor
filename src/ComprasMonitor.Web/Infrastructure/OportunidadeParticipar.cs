@@ -1,9 +1,7 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Collector.IntegracaoLicitaCore;
 using ComprasMonitor.Domain;
-using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -48,10 +46,8 @@ public sealed class OportunidadeParticipar(
         "Vincule o LicitaCore para participar. O acompanhamento do certame fica na oportunidade do LicitaCore.";
     public const string MensagemRequerCnpj = "Informe o CNPJ do órgão para enviar ao LicitaCore";
 
-    private static readonly Regex Ulid = new("^[0-9A-HJKMNP-TV-Z]{26}$", RegexOptions.Compiled);
-
     /// <summary>Identidade AuthCore no formato ULID; qualquer outra coisa não vai no payload (o LicitaCore recusaria o corpo).</summary>
-    public static bool IdentidadeValida(string? id) => id is not null && Ulid.IsMatch(id);
+    public static bool IdentidadeValida(string? id) => PayloadCertame.IdentidadeAuthCoreValida(id);
 
     /// <summary>Servidor decide quem pode participar; a tela só esconde botões.</summary>
     public async Task<Permissao> VerificarAsync(Guid userId, bool trial, CancellationToken ct)
@@ -131,8 +127,8 @@ public sealed class OportunidadeParticipar(
         if (opportunityId is { } oportunidade)
             await RegistrarDecisaoAsync(oportunidade, usuario.Id, agora, ct);
 
-        var orgaoNome = contexto.Oportunidade?.BuyerEntity ?? contexto.Processo.OrgaoNome ?? "";
-        var orgaoChave = ResolucaoCnpjOrgao.ChaveOrgao(PortalDe(contexto), contexto.Oportunidade?.Uf ?? contexto.Processo.PncpUf, orgaoNome);
+        var orgaoNome = ResolucaoCnpjOrgao.OrgaoNomeDe(contexto);
+        var orgaoChave = ResolucaoCnpjOrgao.ChaveOrgaoDe(contexto);
         var identidade = usuario.AuthcoreIdentityId is { } id && IdentidadeValida(id) ? id : null;
 
         var acomp = await db.AcompanhamentosLicitaCore.FirstOrDefaultAsync(a => a.ProcessId == processId, ct);
@@ -371,12 +367,8 @@ public sealed class OportunidadeParticipar(
         }
     }
 
-    private static string? PortalDe(ContextoProcesso c) =>
-        c.Fontes.FirstOrDefault()?.Portal ?? c.Oportunidade?.Portal
-        ?? (!string.IsNullOrEmpty(c.Processo.PncpId) ? PortalIds.Pncp : PortalIds.ComprasGov);
-
     private static EntradaOrgao EntradaDe(AcompanhamentoLicitaCore a, ContextoProcesso c) =>
-        new(a.Id, c.Fontes.FirstOrDefault()?.Portal, c.Fontes.FirstOrDefault()?.ExternalProcessId, c.Processo.PncpId, c.Oportunidade?.Id ?? a.OpportunityId, a.OrgaoChave);
+        ResolucaoCnpjOrgao.EntradaDe(a.Id, c, a.OpportunityId, a.OrgaoChave);
 
     private static ResultadoParticipar Mapear(AcompanhamentoLicitaCore a, Guid processId, string? aviso) => a.EnvioCriacao switch
     {

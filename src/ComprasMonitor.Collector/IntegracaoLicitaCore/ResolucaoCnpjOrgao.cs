@@ -45,6 +45,20 @@ public static class ResolucaoCnpjOrgao
         }
     }
 
+    /// <summary>Portal do processo: a primeira fonte, a oportunidade do conector ou, sem nenhuma, PNCP/Compras.gov pelo id.</summary>
+    public static string PortalDe(ContextoProcesso c) =>
+        c.Fontes.FirstOrDefault()?.Portal ?? c.Oportunidade?.Portal
+        ?? (!string.IsNullOrEmpty(c.Processo.PncpId) ? PortalIds.Pncp : PortalIds.ComprasGov);
+
+    public static string OrgaoNomeDe(ContextoProcesso c) => c.Oportunidade?.BuyerEntity ?? c.Processo.OrgaoNome ?? "";
+
+    /// <summary>Chave do órgão de um processo: a mesma no Participar e na migração, para o CNPJ informado valer nos dois.</summary>
+    public static string ChaveOrgaoDe(ContextoProcesso c) => ChaveOrgao(PortalDe(c), c.Oportunidade?.Uf ?? c.Processo.PncpUf, OrgaoNomeDe(c));
+
+    public static EntradaOrgao EntradaDe(Guid chave, ContextoProcesso c, Guid? opportunityId, string orgaoChave) =>
+        new(chave, c.Fontes.FirstOrDefault()?.Portal, c.Fontes.FirstOrDefault()?.ExternalProcessId, c.Processo.PncpId,
+            c.Oportunidade?.Id ?? opportunityId, orgaoChave);
+
     public static EntradaOrgao EntradaDeOportunidade(Opportunity o) =>
         new(o.Id, o.Portal, o.ExternalId, o.Portal == PortalIds.Pncp ? o.ExternalId : null, o.Id, ChaveOrgao(o.Portal, o.Uf, o.BuyerEntity));
 
