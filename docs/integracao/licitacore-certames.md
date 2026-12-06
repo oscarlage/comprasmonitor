@@ -55,13 +55,20 @@ mostra responsável resolvido, possíveis duplicatas e erros. Não grava nada aq
   `simulacao=true` e o mesmo payload da execução (`origem.motivo=migracao`) e mostra o responsável que o LicitaCore resolveria, se a
   conta seria criada, se já existe oportunidade para o processo e as possíveis duplicatas (mesmo CNPJ + edital). Sem CNPJ a linha sai
   "Requer CNPJ" e o LicitaCore não é chamado. Processo que já tem acompanhamento (Participar ou migração anterior) sai "Já acompanhado",
-  sem chamada. Não grava nada aqui (só leitura sem rastreamento) nem no LicitaCore, e funciona com `LICITACORE_PROCESSOS_ATIVO`
-  desligada. Uma chamada por processo, com o timeout do Participar, até 120 s no total; o que passar aparece como "Não simulado".
+  sem chamada; se esse acompanhamento estiver encerrado, a linha mostra o motivo (participação desfeita, prazo, oportunidade
+  encerrada ou excluída no LicitaCore). Não grava nada aqui (só leitura sem rastreamento) nem no LicitaCore, e funciona com `LICITACORE_PROCESSOS_ATIVO`
+  desligada. Uma chamada por processo, com o timeout do Participar, até 45 s no total (abaixo do `proxy_read_timeout` padrão de 60 s do
+  nginx); o que passar aparece como "Não simulado" e a tela avisa que o tempo acabou.
 - **Execução** (só com `LICITACORE_PROCESSOS_ATIVO` ligada, caixa de confirmação marcada e `confirm()` do navegador): cria o
   `AcompanhamentoLicitaCore` com `Origem=Migracao` para cada elegível sem acompanhamento e não marcado em "Ignorar" (`Pendente` com
   CNPJ, `Requer CNPJ` sem; sem CNPJ e com oportunidade de conector, pede a extração do edital como o Participar). Os pendentes são
   enviados na hora pelo mesmo `EnvioCertames` do Participar (mesma chave de idempotência), até 30 s; o resto fica com o serviço de
   fundo. Rodar de novo não duplica: o acompanhamento é único por processo e o LicitaCore devolve o vínculo existente.
+  A execução recebe os processos exibidos na simulação conferida e migra só a interseção com os elegíveis daquele momento (quem
+  entrou depois aparece no resumo como "novos desde a simulação" e espera nova simulação). Cada processo tem o próprio try/catch:
+  erro ao gravar só conta como "já acompanhado" se o acompanhamento do processo existir depois da falha (corrida com outra
+  execução ou um Participar); qualquer outro erro vira "falha ao gravar" daquele processo, com log só de ids, e os demais seguem.
+  Falha no pedido de extração não desfaz o acompanhamento já gravado.
 - **Requer CNPJ:** não é enviado até o CNPJ ser informado em `/Oportunidades/Envios` (o mesmo campo do Participar), que libera todos
   os acompanhamentos do mesmo órgão.
 - **Histórico:** esclarecimentos, avisos, documentos e alertas já existentes saem na primeira detecção depois de a criação ser

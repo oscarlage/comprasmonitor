@@ -2,6 +2,7 @@ using ComprasMonitor.Collector;
 using ComprasMonitor.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -20,7 +21,8 @@ public sealed class TestDbContextFactory : IDisposable
     public Guid CompanyId { get; }
     public ComprasMonitorDbContext Db { get; }
 
-    public TestDbContextFactory(Guid companyId, Action<string>? logTo = null)
+    /// <param name="interceptors">Para simular falha de banco em testes de isolamento de falha (ex.: SaveChanges que lança).</param>
+    public TestDbContextFactory(Guid companyId, Action<string>? logTo = null, params IInterceptor[] interceptors)
     {
         CompanyId = companyId;
         _connection = new SqliteConnection("DataSource=:memory:");
@@ -30,6 +32,8 @@ public sealed class TestDbContextFactory : IDisposable
             .ReplaceService<IModelCustomizer, SqliteDateTimeOffsetCustomizer>();
         if (logTo is not null)
             builder = builder.LogTo(logTo, Microsoft.Extensions.Logging.LogLevel.Information).EnableSensitiveDataLogging();
+        if (interceptors.Length > 0)
+            builder = builder.AddInterceptors(interceptors);
         _options = builder.Options;
 
         Db = new ComprasMonitorDbContext(_options, new FixedCurrentCompanyAccessor(companyId));
