@@ -1,0 +1,210 @@
+@page
+@using ComprasMonitor.Collector.IntegracaoLicitaCore
+@model ComprasMonitor.Web.Pages.Oportunidades.MigracaoModel
+@{
+    ViewData["Title"] = "Migração dos processos para o LicitaCore";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Migração dos processos para o LicitaCore</h1>
+        <p class="page-subtitle">
+            Leva ao LicitaCore os processos em andamento desta empresa (monitoramento ligado e não encerrados). Primeiro rode a simulação:
+            ela não grava nada aqui nem no LicitaCore e mostra o que seria criado. Processos encerrados não são enviados.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-secondary" asp-page="/Oportunidades/Envios">Envios</a>
+        <a class="btn btn-secondary" asp-page="/Oportunidades/Diagnostico">Teste de integração</a>
+    </div>
+</div>
+
+<partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(TempData["Erro"] as string ?? TempData["Ok"] as string, TempData.Peek("Erro") is not null))" />
+
+@if (Model.Bloqueio is not null)
+{
+    <div class="alert alert-warning">@Model.Bloqueio</div>
+}
+else
+{
+    if (!Model.Integra)
+    {
+        <div class="alert alert-info">
+            O envio ao LicitaCore está desligado neste ambiente (LICITACORE_PROCESSOS_ATIVO). A simulação funciona; a execução real só fica
+            disponível com a variável ligada.
+        </div>
+    }
+    <form method="post" asp-page-handler="Simular" class="cm-card d-flex gap-2 align-items-center flex-wrap mb-3">
+        <span>Destino: LicitaCore, tenant <strong>@Model.Tenant</strong>.</span>
+        <button type="submit" class="btn btn-primary">Simular migração</button>
+    </form>
+}
+
+@if (Model.Resumo is { } r)
+{
+    <div class="cm-card mb-3">
+        @if (r.Erro is not null)
+        {
+            <div class="alert alert-warning mb-0">@r.Erro</div>
+        }
+        else
+        {
+            <h2 class="cm-h3">Migração executada</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Processos em andamento</dt><dd class="col-sm-8">@r.Elegiveis</dd>
+                <dt class="col-sm-4">Acompanhamentos criados</dt><dd class="col-sm-8">@r.Criados</dd>
+                <dt class="col-sm-4">Já acompanhados (não duplicados)</dt><dd class="col-sm-8">@r.JaAcompanhados</dd>
+                <dt class="col-sm-4">Ignorados</dt><dd class="col-sm-8">@r.Ignorados</dd>
+                <dt class="col-sm-4">Criados no LicitaCore agora</dt><dd class="col-sm-8">@r.Entregues</dd>
+                <dt class="col-sm-4">Aguardando envio</dt><dd class="col-sm-8">@r.AguardandoEnvio</dd>
+                <dt class="col-sm-4">Requer CNPJ</dt><dd class="col-sm-8">@r.RequerCnpj</dd>
+                <dt class="col-sm-4">Falhas</dt><dd class="col-sm-8">@r.Falhas</dd>
+            </dl>
+            <p class="small text-muted mt-2 mb-0">
+                O envio pendente continua pelo serviço de fundo. Os processos "Requer CNPJ" não são enviados até o CNPJ do órgão ser informado em
+                <a asp-page="/Oportunidades/Envios" asp-route-situacao="RequerCnpj">Envios</a>.
+            </p>
+        }
+    </div>
+}
+
+@if (Model.Simulacao is { } s)
+{
+    if (s.Erro is not null)
+    {
+        <div class="alert alert-warning">@s.Erro</div>
+    }
+    else if (s.Linhas.Count == 0)
+    {
+        <div class="cm-card"><partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(Icon: "inbox", Title: "Nenhum processo em andamento para migrar"))" /></div>
+    }
+    else
+    {
+        var novos = s.Linhas.Count(l => l.Situacao != SituacaoLinhaMigracao.JaAcompanhado);
+        <div class="cm-card mb-3">
+            <h2 class="cm-h3">Simulação: nada foi gravado</h2>
+            <p class="mb-0">
+                @s.Linhas.Count processo(s) em andamento: @(s.Linhas.Count(l => l.Situacao == SituacaoLinhaMigracao.Simulado)) seriam criados,
+                @(s.Linhas.Count(l => l.Situacao == SituacaoLinhaMigracao.RequerCnpj)) requerem CNPJ,
+                @(s.Linhas.Count(l => l.Situacao == SituacaoLinhaMigracao.FalhaSimulacao)) recusados na simulação,
+                @(s.Linhas.Count(l => l.Situacao == SituacaoLinhaMigracao.JaAcompanhado)) já acompanhados.
+            </p>
+            @if (s.TempoEsgotado)
+            {
+                <div class="small text-warning mt-1">O tempo da simulação acabou antes do fim: as linhas "Não simulado" não foram consultadas no LicitaCore.</div>
+            }
+        </div>
+
+        <form method="post" asp-page-handler="Executar">
+            <div class="cm-card mb-3 table-responsive">
+                <table class="table cm-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Ignorar</th>
+                            <th>Processo</th>
+                            <th>Órgão / CNPJ</th>
+                            <th>Edital</th>
+                            <th>Responsável</th>
+                            <th>Situação</th>
+                            <th>Possíveis duplicatas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in s.Linhas)
+                        {
+                            var sim = l.Simulacao;
+                            <tr>
+                                <td>
+                                    @if (l.Situacao != SituacaoLinhaMigracao.JaAcompanhado)
+                                    {
+                                        <input class="form-check-input" type="checkbox" name="Ignorar" value="@l.ProcessId" aria-label="Ignorar este processo" />
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-page="/Processos/Details" asp-route-id="@l.ProcessId">@l.Titulo</a>
+                                    <div class="small text-muted">@l.Portal</div>
+                                </td>
+                                <td>
+                                    @l.Orgao
+                                    <div class="small @(l.Cnpj is null ? "text-danger" : "text-muted")">
+                                        @(l.Cnpj is null ? "requer CNPJ" : $"{l.Cnpj} ({l.CnpjFonte})")
+                                    </div>
+                                </td>
+                                <td>@(l.Edital ?? "—")</td>
+                                <td>
+                                    <div>Enviado: @(l.VendedorNome is null ? "nenhum vendedor no processo" : $"{l.VendedorNome} ({l.VendedorEmail})")</div>
+                                    @if (sim is { Sucesso: true })
+                                    {
+                                        <div class="small text-muted">
+                                            No LicitaCore: @(sim.ResponsavelNome ?? (sim.AssignedTo is null ? "sem responsável" : $"usuário {sim.AssignedTo}"))
+                                            (@ComprasMonitor.Web.Pages.Oportunidades.MigracaoModel.RotuloOrigem(sim.ResponsavelOrigem))
+                                        </div>
+                                    }
+                                    @if (sim is { Avisos.Count: > 0 })
+                                    {
+                                        <div class="small text-warning">@string.Join(", ", sim.Avisos)</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="cm-status @(l.Situacao == SituacaoLinhaMigracao.Simulado ? "status-success" : l.Situacao == SituacaoLinhaMigracao.JaAcompanhado ? "status-encerrado" : "status-warning")">
+                                        @ComprasMonitor.Web.Pages.Oportunidades.MigracaoModel.Rotulo(l.Situacao)
+                                    </span>
+                                    @if (l.AcompanhamentoExistente is { } existente)
+                                    {
+                                        <div class="small text-muted">@ComprasMonitor.Web.Pages.Oportunidades.EnviosModel.Rotulo(existente)</div>
+                                    }
+                                    @if (sim is { ExisteOportunidade: true })
+                                    {
+                                        <div class="small">
+                                            Já existe no LicitaCore
+                                            @if (sim.ExistenteUrl is not null) { <a href="@sim.ExistenteUrl" target="_blank" rel="noopener noreferrer">abrir</a> }
+                                        </div>
+                                    }
+                                    @if (sim is { ContaCriada: true })
+                                    {
+                                        <div class="small text-muted">Conta do órgão seria criada</div>
+                                    }
+                                    @if (sim is { Sucesso: false })
+                                    {
+                                        <div class="small text-danger">@(sim.Codigo is null ? "" : sim.Codigo + " · ")@sim.Erro</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (sim is { Duplicatas.Count: > 0 })
+                                    {
+                                        <ul class="small mb-0 ps-3">
+                                            @foreach (var d in sim.Duplicatas)
+                                            {
+                                                <li>@d.Titulo @(d.OportunidadePublicId is null ? "" : $"· {d.OportunidadePublicId}")</li>
+                                            }
+                                        </ul>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Integra && novos > 0)
+            {
+                <div class="cm-card d-flex gap-3 align-items-center flex-wrap">
+                    <div class="form-check m-0">
+                        <input class="form-check-input" type="checkbox" id="confirmo" name="Confirmo" value="true" required />
+                        <label class="form-check-label" for="confirmo">
+                            Conferi a simulação e quero criar as oportunidades no LicitaCore (os marcados em "Ignorar" ficam de fora).
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-danger"
+                            onclick="return confirm('Executar a migração real? Os processos não ignorados viram oportunidades no LicitaCore.')">
+                        Executar migração
+                    </button>
+                </div>
+            }
+        </form>
+    }
+}

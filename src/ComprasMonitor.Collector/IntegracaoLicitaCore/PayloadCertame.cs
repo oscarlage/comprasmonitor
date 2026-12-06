@@ -137,6 +137,12 @@ public static partial class PayloadCertame
         return escapada.Length <= max && CaracteresDeUrl().IsMatch(escapada) ? escapada : null;
     }
 
+    /// <summary>Identidade AuthCore no formato ULID; qualquer outra coisa não vai no payload (o LicitaCore recusaria o corpo).</summary>
+    public static bool IdentidadeAuthCoreValida(string? id) => id is not null && Ulid().IsMatch(id);
+
+    [GeneratedRegex("^[0-9A-HJKMNP-TV-Z]{26}$")]
+    private static partial Regex Ulid();
+
     [GeneratedRegex(@"^[A-Za-z0-9$\-_.+!*'(),{}|\\^~\[\]`<>#%"";/?:@&=]+$")]
     private static partial Regex CaracteresDeUrl();
 

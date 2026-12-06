@@ -42,6 +42,34 @@ Telas: `/Oportunidades/Envios` (situações, informar CNPJ, tentar de novo) e co
 mostra responsável resolvido, possíveis duplicatas e erros. Não grava nada aqui nem no LicitaCore e funciona com a variável desligada:
 é o teste a rodar antes de ligar em produção.
 
+## Migração dos processos em andamento (F3)
+
+`/Oportunidades/Migracao` (administrador, fora de demo/trial; LicitaCore vinculado e credenciais configuradas). Regras em
+`Collector/IntegracaoLicitaCore/MigracaoProcessos.cs`; a tela só apresenta.
+
+- **Elegíveis:** processos da empresa do contexto com `MonitoringEnabled` e `MonitoringStatus != Encerrado`, de qualquer origem.
+  Encerrados (ou com monitoramento desligado) não são listados nem enviados. Empresa de demonstração não simula nem executa.
+- **Simulação** (botão "Simular migração"): para cada elegível resolve o CNPJ do órgão na mesma ordem do Participar (PNCP, informado,
+  extração, órgão coletado) e o responsável (primeiro `ProcessAssignment` com papel Vendedor, por `CreatedAt`, com origem
+  `vendedor_processo`; sem vendedor, `nenhum` e o LicitaCore cai no gerente comercial). Com CNPJ, faz o POST de criação com
+  `simulacao=true` e o mesmo payload da execução (`origem.motivo=migracao`) e mostra o responsável que o LicitaCore resolveria, se a
+  conta seria criada, se já existe oportunidade para o processo e as possíveis duplicatas (mesmo CNPJ + edital). Sem CNPJ a linha sai
+  "Requer CNPJ" e o LicitaCore não é chamado. Processo que já tem acompanhamento (Participar ou migração anterior) sai "Já acompanhado",
+  sem chamada. Não grava nada aqui (só leitura sem rastreamento) nem no LicitaCore, e funciona com `LICITACORE_PROCESSOS_ATIVO`
+  desligada. Uma chamada por processo, com o timeout do Participar, até 120 s no total; o que passar aparece como "Não simulado".
+- **Execução** (só com `LICITACORE_PROCESSOS_ATIVO` ligada, caixa de confirmação marcada e `confirm()` do navegador): cria o
+  `AcompanhamentoLicitaCore` com `Origem=Migracao` para cada elegível sem acompanhamento e não marcado em "Ignorar" (`Pendente` com
+  CNPJ, `Requer CNPJ` sem; sem CNPJ e com oportunidade de conector, pede a extração do edital como o Participar). Os pendentes são
+  enviados na hora pelo mesmo `EnvioCertames` do Participar (mesma chave de idempotência), até 30 s; o resto fica com o serviço de
+  fundo. Rodar de novo não duplica: o acompanhamento é único por processo e o LicitaCore devolve o vínculo existente.
+- **Requer CNPJ:** não é enviado até o CNPJ ser informado em `/Oportunidades/Envios` (o mesmo campo do Participar), que libera todos
+  os acompanhamentos do mesmo órgão.
+- **Histórico:** esclarecimentos, avisos, documentos e alertas já existentes saem na primeira detecção depois de a criação ser
+  entregue, todos com `importada=true` (regra do `DetectorNovidades` para `Origem=Migracao`); as datas atuais vão no payload de
+  criação.
+
+Sem migration EF nova. A F4 (retirada das telas antigas) não faz parte desta fase.
+
 ## Banco
 
 Migration `20261203140000_AcompanhamentoLicitaCore`: `AcompanhamentosLicitaCore`, `NovidadesLicitaCore`, `CnpjsOrgaosInformados`
@@ -54,6 +82,13 @@ Migration `20261203140000_AcompanhamentoLicitaCore`: `AcompanhamentosLicitaCore`
 - Teste K2 contra o LicitaCore real ainda não executado (depende de ambiente com credenciais).
 
 ## Desvios aceitos em relação à spec
+
+- **F3 por tela, não por comando.** A spec previa o comando `migrar-processos` (stdout + CSV em `/tmp`). Por decisão do Oscar a
+  simulação e a execução são uma tela de administrador por empresa (`/Oportunidades/Migracao`), com confirmação explícita. O
+  `--cnpj` do comando virou o campo "Informar CNPJ" já existente em Envios, e o `--ignorar` virou a coluna "Ignorar" da simulação.
+  Não há CSV: a tabela da simulação é o relatório.
+- **F3 envia na hora (com teto).** A spec deixava todo o envio para o serviço de fundo; a execução tenta os pendentes por até 30 s,
+  pelo mesmo `EnvioCertames`, para o resumo já mostrar quantos foram criados.
 
 - **Pendentes por acompanhamento Cancelado (S13).** Na fila "Oportunidades potenciais" uma oportunidade com `ProcessSource` normalmente
   sai da fila. Com a integração ligada, se o acompanhamento dela está `Cancelado` (participação desfeita antes de chegar ao LicitaCore),

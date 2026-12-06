@@ -12,7 +12,8 @@ public sealed record ResultadoDiagnostico(
     string? ResponsavelNome, string? ResponsavelOrigem, long? SellerUserId, long? AssignedTo,
     long? ContaId, bool? ContaCriada, bool ExisteOportunidade,
     IReadOnlyList<DuplicataDiagnostico> Duplicatas, IReadOnlyList<string> Avisos,
-    string CnpjUsado, string TenantUsado);
+    string CnpjUsado, string TenantUsado,
+    string? ExistentePublicId = null, string? ExistenteUrl = null);
 
 /// <summary>
 /// Teste K2: faz um POST assinado REAL com <c>simulacao=true</c> ao endpoint de criação do LicitaCore e interpreta a
@@ -43,10 +44,21 @@ public static class DiagnosticoCertames
             "Diagnóstico de integração (simulação)", "Teste de conexão feito pelo Compras Monitor. Nada é gravado.", null, null, null, null,
             new Dictionary<string, DateTimeOffset?>(), [], ["datas"], agora);
 
+        return await SimularAsync(client, dados, ct);
+    }
+
+    /// <summary>
+    /// POST de criação com <c>simulacao=true</c> para um certame já montado (diagnóstico ou migração) e a resposta
+    /// interpretada. O LicitaCore não grava nada; falha (rede, 4xx, 5xx) volta como resultado, nunca como exceção.
+    /// </summary>
+    public static async Task<ResultadoDiagnostico> SimularAsync(LicitaCoreClient client, DadosCertame dados, CancellationToken ct)
+    {
         var corpo = PayloadCertame.Montar(dados, simulacao: true);
+        var cnpjUsado = dados.OrgaoCnpj;
+        var localTenantId = dados.LocalTenantId;
         try
         {
-            var resposta = await client.EnviarAsync(corpo, PayloadCertame.ChaveIdempotencia(processoId, corpo), DateTimeOffset.UtcNow, ct);
+            var resposta = await client.EnviarAsync(corpo, PayloadCertame.ChaveIdempotencia(dados.ProcessId, corpo), DateTimeOffset.UtcNow, ct);
             var json = resposta.Json;
             var duplicatas = (json?["possiveis_duplicatas"] as JsonArray ?? new JsonArray())
                 .Select(d => new DuplicataDiagnostico(Texto(d?["titulo"]), Texto(d?["oportunidade_public_id"]), Texto(d?["motivo"])))
@@ -58,7 +70,9 @@ public static class DiagnosticoCertames
                 SellerUserId: Longo(json?["responsavel"]?["seller_user_id"]), AssignedTo: Longo(json?["responsavel"]?["assigned_to"]),
                 ContaId: Longo(json?["conta"]?["id"]), ContaCriada: Booleano(json?["conta"]?["criada"]),
                 ExisteOportunidade: json?["existente"] is JsonObject || (json?["existente"] is JsonValue ex && ex.TryGetValue<bool>(out var existe) && existe),
-                Duplicatas: duplicatas, Avisos: avisos, CnpjUsado: cnpjUsado, TenantUsado: localTenantId);
+                Duplicatas: duplicatas, Avisos: avisos, CnpjUsado: cnpjUsado, TenantUsado: localTenantId,
+                ExistentePublicId: Texto((json?["existente"] as JsonObject)?["oportunidade_public_id"]),
+                ExistenteUrl: PayloadCertame.UrlHttp(Texto((json?["existente"] as JsonObject)?["url"]), 1000));
         }
         catch (LicitaCoreException ex)
         {
