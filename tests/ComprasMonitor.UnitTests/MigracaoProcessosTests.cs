@@ -4,6 +4,7 @@ using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Collector.IntegracaoLicitaCore;
 using ComprasMonitor.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ComprasMonitor.UnitTests;
@@ -39,10 +40,22 @@ public class MigracaoProcessosTests
         public void Dispose() => F.Dispose();
     }
 
-    private static Cenario Montar(bool demo = false)
+    /// <summary>Faz o SaveChanges lançar quando a condição vale para o que está sendo gravado (falha de banco simulada).</summary>
+    private sealed class FalhaAoGravar(Func<DbContext, bool> condicao) : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context is { } ctx && condicao(ctx))
+                throw new DbUpdateException("falha simulada");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private static Cenario Montar(bool demo = false, params IInterceptor[] interceptors)
     {
         var companyId = Guid.NewGuid();
-        var f = new TestDbContextFactory(companyId);
+        var f = new TestDbContextFactory(companyId, null, interceptors);
         f.Db.Companies.Add(new Company { Id = companyId, Name = "Seger", Document = "12345678000195", DemoOfCompanyId = demo ? Guid.NewGuid() : null });
         var admin = new User { Id = Guid.NewGuid(), CompanyId = companyId, Name = "Oscar", Email = "oscar@seger.test", PasswordHash = "x" };
         f.Db.Users.Add(admin);
@@ -100,8 +113,11 @@ public class MigracaoProcessosTests
     private static Task<SimulacaoMigracao> SimularAsync(Cenario c) =>
         Migracao().SimularAsync(c.F.Db, c.CompanyId, Tenant, c.Criacao, TimeSpan.FromMinutes(1), default);
 
-    private static Task<ResumoMigracao> ExecutarAsync(Cenario c, IReadOnlyCollection<Guid>? ignorar = null, AcompanhamentoOptions? opcoes = null) =>
-        Migracao(opcoes).ExecutarAsync(c.F.Db, c.CompanyId, Tenant, c.AdminId, ignorar ?? [], c.Criacao, false, Agora, TimeSpan.FromMinutes(1), default);
+    private static Task<ResumoMigracao> ExecutarAsync(
+        Cenario c, IReadOnlyCollection<Guid>? ignorar = null, AcompanhamentoOptions? opcoes = null, bool extracaoAtiva = false,
+        IReadOnlyCollection<Guid>? exibidos = null) =>
+        Migracao(opcoes).ExecutarAsync(c.F.Db, c.CompanyId, Tenant, c.AdminId, ignorar ?? [], c.Criacao, extracaoAtiva, Agora, TimeSpan.FromMinutes(1), default,
+            exibidos);
 
     // ---- elegibilidade ----
 
@@ -452,5 +468,109 @@ public class MigracaoProcessosTests
         var enviados = c.CorposNovidades().Where(j => j["novidade"]!["tipo"]!.GetValue<string>() is "esclarecimento" or "documento").ToList();
         Assert.Equal(2, enviados.Count);
         Assert.All(enviados, j => Assert.True(j["novidade"]!["importada"]!.GetValue<bool>()));
+    }
+
+    // ---- isolamento de falha (revisão A1) ----
+
+    [Fact]
+    public async Task Execucao_FalhaAoGravarUmProcesso_NaoParaOsDemais_ENaoContaComoJaAcompanhado()
+    {
+        Guid? alvo = null;
+        using var c = Montar(false, new FalhaAoGravar(ctx => ctx.ChangeTracker.Entries<AcompanhamentoLicitaCore>()
+            .Any(e => e.State == EntityState.Added && e.Entity.ProcessId == alvo)));
+        var a = Processo(c, "A", $"{Cnpj}-1-000001/2026");
+        var b = Processo(c, "B", $"{Cnpj}-1-000002/2026");
+        var d = Processo(c, "C", $"{Cnpj}-1-000003/2026");
+        alvo = b.Id;
+
+        var r = await ExecutarAsync(c);
+
+        Assert.Equal((3, 2, 0, 1, 2), (r.Elegiveis, r.Criados, r.JaAcompanhados, r.FalhasGravacao, r.Entregues));
+        var processos = await c.F.Db.AcompanhamentosLicitaCore.AsNoTracking().Select(x => x.ProcessId).ToListAsync();
+        Assert.Equal(new[] { a.Id, d.Id }.Order(), processos.Order());
+
+        // Resolvida a falha, a próxima execução cria só o que faltou.
+        alvo = null;
+        var r2 = await ExecutarAsync(c);
+        Assert.Equal((1, 2, 0), (r2.Criados, r2.JaAcompanhados, r2.FalhasGravacao));
+    }
+
+    [Fact]
+    public async Task Execucao_ExtracaoQueLanca_NaoParaOsDemais_EOAcompanhamentoContinuaValendo()
+    {
+        var oppId = Guid.NewGuid();
+        using var c = Montar(false, new FalhaAoGravar(ctx => ctx.ChangeTracker.Entries<ExtracaoEdital>()
+            .Any(e => e.State == EntityState.Added && e.Entity.OpportunityId == oppId)));
+        c.F.Db.Opportunities.Add(new Opportunity
+        {
+            Id = oppId, Portal = "fieb", Connector = "teste", ExternalId = "fieb-1", Title = "Sem CNPJ", BuyerEntity = "SENAI BA",
+            CapturedAt = Agora, FirstSeenAt = Agora, LastSeenAt = Agora, UpdatedAt = Agora,
+        });
+        var semCnpj = Processo(c, "A sem CNPJ", orgao: "SENAI BA");
+        c.F.Db.ProcessSources.Add(new ProcessSource
+        {
+            Id = Guid.NewGuid(), ProcessId = semCnpj.Id, CompanyId = c.CompanyId, Portal = "fieb", Connector = "teste", ExternalProcessId = "fieb-1", CreatedAt = Agora,
+        });
+        await c.F.Db.SaveChangesAsync();
+        var comCnpj = Processo(c, "B com CNPJ", $"{Cnpj}-1-000001/2026");
+
+        var r = await ExecutarAsync(c, extracaoAtiva: true);
+
+        Assert.Equal((2, 0, 0, 1, 1), (r.Criados, r.JaAcompanhados, r.FalhasGravacao, r.RequerCnpj, r.Entregues));
+        var acomps = await c.F.Db.AcompanhamentosLicitaCore.AsNoTracking().ToListAsync();
+        var requer = acomps.Single(x => x.ProcessId == semCnpj.Id);
+        Assert.Equal((SituacaoEnvioCriacao.RequerCnpj, (Guid?)oppId, (DateTimeOffset?)null), (requer.EnvioCriacao, requer.OpportunityId, requer.ExtracaoSolicitadaEm));
+        Assert.Equal(SituacaoEnvioCriacao.Entregue, acomps.Single(x => x.ProcessId == comCnpj.Id).EnvioCriacao);
+        Assert.Empty(c.F.Db.ExtracoesEditais);
+    }
+
+    // ---- sugestões da revisão ----
+
+    [Fact]
+    public async Task Simulacao_TetoDeTempo_LinhasNaoSimuladas_SemChamada()
+    {
+        using var c = Montar();
+        Processo(c, "A", $"{Cnpj}-1-000001/2026");
+        Processo(c, "B sem CNPJ", orgao: "ORGAO SEM CNPJ");
+
+        var s = await Migracao().SimularAsync(c.F.Db, c.CompanyId, Tenant, c.Criacao, TimeSpan.Zero, default);
+
+        Assert.True(s.TempoEsgotado);
+        Assert.Equal(SituacaoLinhaMigracao.NaoSimulado, s.Linhas.Single(l => l.Titulo == "A").Situacao);
+        Assert.Equal(SituacaoLinhaMigracao.RequerCnpj, s.Linhas.Single(l => l.Titulo == "B sem CNPJ").Situacao);
+        Assert.Empty(c.Http.Requests);
+    }
+
+    [Fact]
+    public async Task Execucao_SoMigraOsProcessosExibidosNaSimulacao()
+    {
+        using var c = Montar();
+        var visto = Processo(c, "A", $"{Cnpj}-1-000001/2026");
+        Processo(c, "B entrou depois", $"{Cnpj}-1-000002/2026");
+
+        var r = await ExecutarAsync(c, exibidos: [visto.Id, Guid.NewGuid()]);
+
+        Assert.Equal((1, 1), (r.Criados, r.ForaDaSimulacao));
+        Assert.Equal(visto.Id, (await c.F.Db.AcompanhamentosLicitaCore.AsNoTracking().SingleAsync()).ProcessId);
+    }
+
+    [Fact]
+    public async Task Simulacao_AcompanhamentoEncerrado_MostraEstadoEMotivo()
+    {
+        using var c = Montar();
+        var p = Processo(c, "A", $"{Cnpj}-1-000001/2026");
+        c.F.Db.AcompanhamentosLicitaCore.Add(new AcompanhamentoLicitaCore
+        {
+            Id = Guid.NewGuid(), CompanyId = c.CompanyId, ProcessId = p.Id, LocalTenantId = Tenant, Origem = OrigemAcompanhamento.Participar,
+            ResponsavelOrigem = "solicitante", OrgaoChave = "x", EnvioCriacao = SituacaoEnvioCriacao.Cancelado,
+            Estado = EstadoAcompanhamento.Encerrado, MotivoEncerramento = "desfeito", CriadoEm = Agora.AddDays(-1), AtualizadoEm = Agora.AddDays(-1),
+        });
+        await c.F.Db.SaveChangesAsync();
+
+        var linha = Assert.Single((await SimularAsync(c)).Linhas);
+
+        Assert.Equal((SituacaoLinhaMigracao.JaAcompanhado, (EstadoAcompanhamento?)EstadoAcompanhamento.Encerrado, "desfeito"),
+            (linha.Situacao, linha.EstadoExistente, linha.MotivoEncerramentoExistente));
+        Assert.Empty(c.Http.Requests);
     }
 }

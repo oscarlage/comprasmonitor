@@ -2,6 +2,7 @@ using System.Security.Claims;
 using ComprasMonitor.Collector.Extracao;
 using ComprasMonitor.Collector.IntegracaoLicitaCore;
 using ComprasMonitor.Domain;
+using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using ComprasMonitor.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -21,12 +22,17 @@ public class MigracaoModel(
     ComprasMonitorDbContext db, ICurrentCompanyAccessor currentCompany, AcompanhamentoOptions opcoes, ExtracaoOptions extracao,
     IHttpClientFactory httpFactory, ILogger<MigracaoModel> logger) : PageModel
 {
-    /// <summary>Teto da simulação (uma chamada por processo com CNPJ); o que passar aparece como "não simulado".</summary>
-    public static readonly TimeSpan OrcamentoSimulacao = TimeSpan.FromSeconds(120);
+    /// <summary>
+    /// Teto da simulação (uma chamada por processo com CNPJ); o que passar aparece como "não simulado". Fica abaixo do
+    /// proxy_read_timeout padrão (60 s) do nginx na frente, para a resposta chegar antes de o proxy cortar.
+    /// </summary>
+    public static readonly TimeSpan OrcamentoSimulacao = TimeSpan.FromSeconds(45);
     /// <summary>Teto do envio imediato na execução; o resto fica com o serviço de fundo.</summary>
     public static readonly TimeSpan OrcamentoEnvio = TimeSpan.FromSeconds(30);
 
     [BindProperty] public List<Guid> Ignorar { get; set; } = [];
+    /// <summary>Processos que estavam na simulação conferida: a execução só migra a interseção com os elegíveis de agora.</summary>
+    [BindProperty] public List<Guid> Exibidos { get; set; } = [];
     [BindProperty] public bool Confirmo { get; set; }
 
     public bool Integra => opcoes.Ativo;
@@ -78,7 +84,7 @@ public class MigracaoModel(
         var clientes = ClientesLicitaCore.Criar(httpFactory.CreateClient(LicitaCoreClient.HttpClientName), extracao);
         Resumo = await new MigracaoProcessos(opcoes, logger).ExecutarAsync(
             db, currentCompany.CompanyId, destino.LocalTenantId, userId, Ignorar, clientes?.Criacao, extracao.Ativa,
-            DateTimeOffset.UtcNow, OrcamentoEnvio, ct);
+            DateTimeOffset.UtcNow, OrcamentoEnvio, ct, exibidos: Exibidos);
         return Page();
     }
 
@@ -94,6 +100,19 @@ public class MigracaoModel(
         SituacaoLinhaMigracao.JaAcompanhado => "Já acompanhado",
         _ => s.ToString(),
     };
+
+    /// <summary>Acompanhamento existente: encerrado mostra o motivo (desfeito, prazo, oportunidade encerrada/excluída).</summary>
+    public static string RotuloExistente(LinhaMigracao l) => l.EstadoExistente == EstadoAcompanhamento.Encerrado
+        ? "Encerrado" + (l.MotivoEncerramentoExistente switch
+        {
+            "desfeito" => " (participação desfeita)",
+            "prazo" => " (prazo de acompanhamento)",
+            "oportunidade_encerrada" => " (oportunidade encerrada no LicitaCore)",
+            "oportunidade_excluida" => " (oportunidade excluída no LicitaCore)",
+            null => "",
+            var m => $" ({m})",
+        })
+        : l.AcompanhamentoExistente is { } envio ? EnviosModel.Rotulo(envio) : "";
 
     public static string RotuloOrigem(string? origem) => origem switch
     {

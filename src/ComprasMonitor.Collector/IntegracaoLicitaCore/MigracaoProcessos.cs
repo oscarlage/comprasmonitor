@@ -25,12 +25,16 @@ public sealed record LinhaMigracao(
     Guid ProcessId, string Titulo, string Orgao, string? Edital, string Portal,
     string? Cnpj, string? CnpjFonte,
     string ResponsavelOrigem, string? VendedorNome, string? VendedorEmail,
-    SituacaoLinhaMigracao Situacao, ResultadoDiagnostico? Simulacao, SituacaoEnvioCriacao? AcompanhamentoExistente);
+    SituacaoLinhaMigracao Situacao, ResultadoDiagnostico? Simulacao, SituacaoEnvioCriacao? AcompanhamentoExistente,
+    EstadoAcompanhamento? EstadoExistente = null, string? MotivoEncerramentoExistente = null);
 
 public sealed record SimulacaoMigracao(string? Erro, IReadOnlyList<LinhaMigracao> Linhas, bool TempoEsgotado);
 
+/// <param name="FalhasGravacao">Processos cujo acompanhamento não pôde ser gravado por erro de banco (não são duplicatas).</param>
+/// <param name="ForaDaSimulacao">Elegíveis agora que não estavam na simulação conferida: ficam para uma nova simulação.</param>
 public sealed record ResumoMigracao(
-    string? Erro, int Elegiveis, int Criados, int JaAcompanhados, int Ignorados, int RequerCnpj, int Entregues, int AguardandoEnvio, int Falhas);
+    string? Erro, int Elegiveis, int Criados, int JaAcompanhados, int Ignorados, int RequerCnpj, int Entregues, int AguardandoEnvio, int Falhas,
+    int FalhasGravacao = 0, int ForaDaSimulacao = 0);
 
 /// <summary>
 /// F3: leva ao LicitaCore os processos em andamento de UMA empresa (o contexto já é da empresa). Elegível é o
@@ -48,7 +52,9 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
 
     private sealed record Vendedor(Guid UserId, string Nome, string Email, string? Identidade);
 
-    private sealed record Candidato(ContextoProcesso Contexto, string OrgaoChave, CnpjResolvido? Cnpj, Vendedor? Vendedor, SituacaoEnvioCriacao? Existente);
+    private sealed record Existente(SituacaoEnvioCriacao Envio, EstadoAcompanhamento Estado, string? Motivo);
+
+    private sealed record Candidato(ContextoProcesso Contexto, string OrgaoChave, CnpjResolvido? Cnpj, Vendedor? Vendedor, Existente? Existente);
 
     /// <summary>Lista o que seria criado. Não grava nada; sem cliente (integração não configurada) só monta as linhas.</summary>
     public async Task<SimulacaoMigracao> SimularAsync(
@@ -99,11 +105,15 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
     /// <summary>
     /// Execução real: só com LICITACORE_PROCESSOS_ATIVO ligada. Cria o acompanhamento dos elegíveis sem acompanhamento
     /// e não ignorados (Pendente com CNPJ, Requer CNPJ sem) e tenta enviar os pendentes dentro de
-    /// <paramref name="orcamento"/>; o que sobrar fica com o serviço de fundo.
+    /// <paramref name="orcamento"/>; o que sobrar fica com o serviço de fundo. Com <paramref name="exibidos"/> (os processos
+    /// da simulação que o administrador conferiu), só a interseção com os elegíveis de agora é migrada: um processo que
+    /// entrou depois da simulação não vai sem ter sido visto. Cada processo tem o próprio try/catch: um erro de banco
+    /// num deles vira falha daquele processo e o laço continua.
     /// </summary>
     public async Task<ResumoMigracao> ExecutarAsync(
         ComprasMonitorDbContext db, Guid companyId, string localTenantId, Guid userId, IReadOnlyCollection<Guid> ignorar,
-        LicitaCoreClient? client, bool extracaoAtiva, DateTimeOffset agora, TimeSpan orcamento, CancellationToken ct)
+        LicitaCoreClient? client, bool extracaoAtiva, DateTimeOffset agora, TimeSpan orcamento, CancellationToken ct,
+        IReadOnlyCollection<Guid>? exibidos = null)
     {
         if (!options.Ativo)
             return Vazio("O envio ao LicitaCore não está ativo (LICITACORE_PROCESSOS_ATIVO). A simulação continua disponível.");
@@ -111,12 +121,18 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
             return Vazio(erro);
 
         var candidatos = await CandidatosAsync(db, ct);
-        int criados = 0, jaAcompanhados = 0, ignorados = 0;
+        int criados = 0, jaAcompanhados = 0, ignorados = 0, falhasGravacao = 0, foraDaSimulacao = 0;
         var novos = new List<Guid>();
         foreach (var c in candidatos)
         {
             ct.ThrowIfCancellationRequested();
-            if (ignorar.Contains(c.Contexto.Processo.Id))
+            var processId = c.Contexto.Processo.Id;
+            if (exibidos is not null && !exibidos.Contains(processId))
+            {
+                foraDaSimulacao++;
+                continue;
+            }
+            if (ignorar.Contains(processId))
             {
                 ignorados++;
                 continue;
@@ -133,18 +149,40 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
             {
                 await db.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Outra execução (ou um Participar) criou o acompanhamento deste processo agora: único por processo.
-                db.Entry(acomp).State = EntityState.Detached;
-                jaAcompanhados++;
+                db.ChangeTracker.Clear();
+                // Só é duplicata se o acompanhamento do processo existe agora (outra execução ou um Participar ganhou a
+                // corrida pela unicidade por processo). Qualquer outro erro é falha deste processo; os demais seguem.
+                if (await db.AcompanhamentosLicitaCore.AsNoTracking().AnyAsync(a => a.ProcessId == processId, ct))
+                {
+                    jaAcompanhados++;
+                }
+                else
+                {
+                    falhasGravacao++;
+                    logger.LogError("Gravação do acompanhamento da migração do processo {ProcessId} (empresa {CompanyId}) falhou: {Erro}",
+                        processId, companyId, ex.GetType().Name);
+                }
                 continue;
             }
             criados++;
             novos.Add(acomp.Id);
 
             if (acomp.EnvioCriacao == SituacaoEnvioCriacao.RequerCnpj)
-                await SolicitarExtracaoAsync(db, acomp, extracaoAtiva, agora, ct);
+            {
+                try
+                {
+                    await SolicitarExtracaoAsync(db, acomp, extracaoAtiva, agora, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // O acompanhamento já está gravado e vale; sem a extração, o CNPJ fica para o usuário informar.
+                    db.ChangeTracker.Clear();
+                    logger.LogError("Pedido de extração da migração do acompanhamento {AcompanhamentoId} (processo {ProcessId}) falhou: {Erro}",
+                        acomp.Id, processId, ex.GetType().Name);
+                }
+            }
         }
 
         if (client is not null)
@@ -160,7 +198,8 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
             AguardandoEnvio: situacoes.Count(s => s.EnvioCriacao == SituacaoEnvioCriacao.Pendente
                 || (s.EnvioCriacao == SituacaoEnvioCriacao.Falha && s.ProximaTentativaEm != null)),
             Falhas: situacoes.Count(s => s.EnvioCriacao == SituacaoEnvioCriacao.Revisao
-                || (s.EnvioCriacao == SituacaoEnvioCriacao.Falha && s.ProximaTentativaEm == null)));
+                || (s.EnvioCriacao == SituacaoEnvioCriacao.Falha && s.ProximaTentativaEm == null)),
+            FalhasGravacao: falhasGravacao, ForaDaSimulacao: foraDaSimulacao);
     }
 
     private async Task EnviarAsync(ComprasMonitorDbContext db, List<Guid> ids, LicitaCoreClient client, DateTimeOffset agora, TimeSpan orcamento, CancellationToken ct)
@@ -222,7 +261,7 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
 
         var existentes = await db.AcompanhamentosLicitaCore.AsNoTracking()
             .Where(a => ids.Contains(a.ProcessId))
-            .ToDictionaryAsync(a => a.ProcessId, a => a.EnvioCriacao, ct);
+            .ToDictionaryAsync(a => a.ProcessId, a => new Existente(a.EnvioCriacao, a.Estado, a.MotivoEncerramento), ct);
 
         // Decisão da migração (spec 6.2): o primeiro vendedor atribuído ao processo; sem vendedor, "nenhum" (o LicitaCore
         // cai no gerente comercial configurado).
@@ -257,7 +296,8 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
         Id = Guid.NewGuid(), CompanyId = companyId, ProcessId = c.Contexto.Processo.Id, OpportunityId = c.Contexto.Oportunidade?.Id,
         LocalTenantId = localTenantId, Origem = OrigemAcompanhamento.Migracao, SolicitadoPorUserId = userId,
         ResponsavelOrigem = c.Vendedor is null ? OrigemNenhum : OrigemVendedor,
-        ResponsavelEmail = c.Vendedor?.Email, ResponsavelIdentidade = c.Vendedor?.Identidade, ResponsavelNome = c.Vendedor?.Nome,
+        ResponsavelEmail = PayloadCertame.Cortar(c.Vendedor?.Email, 255), ResponsavelIdentidade = c.Vendedor?.Identidade,
+        ResponsavelNome = PayloadCertame.Cortar(c.Vendedor?.Nome, 255),
         OrgaoChave = c.OrgaoChave, OrgaoCnpj = c.Cnpj?.Cnpj, OrgaoCnpjFonte = c.Cnpj?.Fonte,
         EnvioCriacao = c.Cnpj is null ? SituacaoEnvioCriacao.RequerCnpj : SituacaoEnvioCriacao.Pendente,
         CriadoEm = agora, AtualizadoEm = agora,
@@ -287,7 +327,7 @@ public sealed class MigracaoProcessos(AcompanhamentoOptions options, ILogger log
             ResolucaoCnpjOrgao.PortalDe(c.Contexto),
             c.Cnpj?.Cnpj, c.Cnpj?.Fonte,
             c.Vendedor is null ? OrigemNenhum : OrigemVendedor, c.Vendedor?.Nome, c.Vendedor?.Email,
-            situacao, simulacao, c.Existente);
+            situacao, simulacao, c.Existente?.Envio, c.Existente?.Estado, c.Existente?.Motivo);
     }
 
     private static ResumoMigracao Vazio(string erro) => new(erro, 0, 0, 0, 0, 0, 0, 0, 0);
