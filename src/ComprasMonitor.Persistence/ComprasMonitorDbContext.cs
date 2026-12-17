@@ -48,6 +48,7 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
     public DbSet<OpportunityDecision> OpportunityDecisions => Set<OpportunityDecision>();
     public DbSet<OpportunityDigestEnvio> OpportunityDigestEnvios => Set<OpportunityDigestEnvio>();
+    public DbSet<ResumoDestinatario> ResumoDestinatarios => Set<ResumoDestinatario>();
 
     // Conectores multiportal (FIEMG/FIEB e futuros) — globais, sem CompanyId: são dado público
     // do portal, igual para todas as empresas (ver docs/ARQUITETURA_CONECTORES.md e o plano de
@@ -288,9 +289,21 @@ public sealed class ComprasMonitorDbContext(
 
         modelBuilder.Entity<OpportunityDigestEnvio>(b =>
         {
-            b.HasIndex(x => new { x.CompanyId, x.OpportunityId }).IsUnique();
+            b.HasIndex(x => new { x.DestinatarioId, x.OpportunityId }).IsUnique();
+            b.HasIndex(x => x.CompanyId);
             b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Destinatario).WithMany().HasForeignKey(x => x.DestinatarioId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.Opportunity).WithMany().HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ResumoDestinatario>(b =>
+        {
+            b.HasIndex(x => new { x.CompanyId, x.Email }).IsUnique();
+            b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Nome).HasMaxLength(200);
+            b.Property(x => x.Email).HasMaxLength(320);
+            b.Ignore(x => x.TemFiltro);
             b.HasQueryFilter(x => x.CompanyId == _currentCompany.CompanyId);
         });
 

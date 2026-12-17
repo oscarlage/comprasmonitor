@@ -1,0 +1,129 @@
+@page "{id:guid?}"
+@using ComprasMonitor.Collector.Opportunities
+@model ComprasMonitor.Web.Pages.Empresa.ResumoDestinatarioModel
+@{
+    ViewData["Title"] = Model.Id is null ? "Novo destinatário do resumo" : "Destinatário do resumo";
+    var ufs = Model.Ufs.ToHashSet();
+    var palavras = Model.PalavrasChave.ToHashSet();
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Id is null ? "Novo destinatário" : Model.Nome)</h1>
+        <p class="page-subtitle">Resumo por e-mail — sem filtros recebe tudo; com filtros, só o que passa em todos eles.</p>
+    </div>
+    <a asp-page="ResumoEmail" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</a>
+</div>
+
+<form method="post" class="cm-card mb-4" style="max-width: 920px;">
+    <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label asp-for="Nome" class="form-label">Nome</label>
+            <input asp-for="Nome" class="form-control" placeholder="Ex.: Ana — vendas MG/ES" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Email" class="form-label">E-mail</label>
+            <input asp-for="Email" class="form-control" type="email" />
+        </div>
+    </div>
+
+    <div class="form-check form-switch mb-4">
+        <input class="form-check-input" type="checkbox" asp-for="Ativo" />
+        <label class="form-check-label" asp-for="Ativo">Recebe o resumo</label>
+    </div>
+
+    <h2 class="h6">UFs de atuação</h2>
+    <p class="cm-meta mb-2">Nenhuma marcada = todas.</p>
+    <div class="mb-4">
+        @foreach (var uf in RegioesBrasil.TodasUfs)
+        {
+            var id = $"uf-{uf}";
+            <div class="form-check form-check-inline" style="min-width: 4rem">
+                <input class="form-check-input" type="checkbox" name="Ufs" value="@uf" id="@id" checked="@ufs.Contains(uf)" />
+                <label class="form-check-label" for="@id">@uf</label>
+            </div>
+        }
+    </div>
+
+    <h2 class="h6">Órgãos</h2>
+    <p class="cm-meta mb-2">
+        Um por linha: CNPJ, parte do nome, ou escolha na pesquisa abaixo (grava CNPJ e nome). Nenhum = todos.
+        O CNPJ só é informado pelo PNCP; nos demais portais o órgão é reconhecido pelo nome.
+    </p>
+    <textarea id="Orgaos" name="Orgaos" class="form-control mb-2" rows="4" placeholder="Prefeitura de Belo Horizonte&#10;18.715.383/0001-40">@Model.Orgaos</textarea>
+    <div class="input-group input-group-sm mb-2" style="max-width: 32rem">
+        <input id="orgao-busca" class="form-control" placeholder="Pesquisar órgão por CNPJ ou nome" />
+        <button id="orgao-buscar" class="btn btn-outline-secondary" type="button"><i class="bi bi-search" aria-hidden="true"></i> Pesquisar</button>
+    </div>
+    <div id="orgao-resultados" class="list-group mb-4" style="max-width: 46rem"></div>
+
+    <h2 class="h6">Palavras-chave</h2>
+    <p class="cm-meta mb-2">Entre as cadastradas pela empresa (Conectores → Palavras-chave). A oportunidade precisa ter batido em ao menos uma das marcadas. Nenhuma = todas.</p>
+    <div class="mb-4">
+        @if (Model.PalavrasDisponiveis.Count == 0)
+        {
+            <p class="mb-0">Nenhuma palavra-chave cadastrada.</p>
+        }
+        @foreach (var (pid, texto) in Model.PalavrasDisponiveis)
+        {
+            var id = $"kw-{pid}";
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="PalavrasChave" value="@pid" id="@id" checked="@palavras.Contains(pid)" />
+                <label class="form-check-label" for="@id">@texto</label>
+            </div>
+        }
+    </div>
+
+    <div class="form-check mb-4">
+        <input class="form-check-input" type="checkbox" asp-for="IncluirOutras" />
+        <label class="form-check-label" asp-for="IncluirOutras">
+            Incluir as oportunidades não tão fortes (relevância abaixo de @OpportunitySyncService.AlertThreshold%) — contagem e as @ComprasMonitor.Web.Infrastructure.ResumoFortes.MaxOutrasListadas de maior relevância, com os mesmos filtros
+        </label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Salvar</button>
+</form>
+
+@section Scripts {
+<script>
+(() => {
+    const busca = document.getElementById('orgao-busca');
+    const resultados = document.getElementById('orgao-resultados');
+    const orgaos = document.getElementById('Orgaos');
+
+    function adicionar(termo) {
+        const linhas = orgaos.value.split('\n').map(l => l.trim()).filter(l => l);
+        if (!linhas.some(l => l.toLowerCase() === termo.toLowerCase())) linhas.push(termo);
+        orgaos.value = linhas.join('\n');
+    }
+
+    async function pesquisar() {
+        const q = busca.value.trim();
+        resultados.replaceChildren();
+        if (!q) return;
+        const resp = await fetch(`?handler=Orgaos&q=${encodeURIComponent(q)}`);
+        const lista = resp.ok ? await resp.json() : [];
+        if (lista.length === 0) {
+            const vazio = document.createElement('div');
+            vazio.className = 'list-group-item cm-meta';
+            vazio.textContent = 'Nenhum órgão encontrado. Você pode digitar o nome ou o CNPJ direto na lista acima.';
+            resultados.append(vazio);
+            return;
+        }
+        for (const o of lista) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'list-group-item list-group-item-action';
+            item.textContent = `${o.nome}${o.uf ? ' · ' + o.uf : ''}${o.cnpj ? ' · CNPJ ' + o.cnpj : ' · sem CNPJ (só pelo nome)'}`;
+            item.addEventListener('click', () => { adicionar(o.termo); item.remove(); });
+            resultados.append(item);
+        }
+    }
+
+    document.getElementById('orgao-buscar').addEventListener('click', pesquisar);
+    busca.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pesquisar(); } });
+})();
+</script>
+}

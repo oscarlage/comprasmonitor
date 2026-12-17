@@ -92,10 +92,15 @@ palavras-chave próprias, abrangência da coleta, configurações de notificaç�
 - Entrega real hoje: canal **Sistema** (in-app, `GET /api/alertas/pendentes` +
   `wwwroot/js/alertas-criticos.js`, com reconhecimento). Telegram e WhatsApp têm só a
   configuração salva (`/Empresa/CanaisEnvio`, `/Usuarios/MeusCanais`), sem envio.
-- **Resumo de oportunidades fortes por e-mail** (`ResumoFortes`, `/Empresa/ResumoEmail`): 07h
-  lista completa; 12h e 16h só as novas (horário de Brasília). SMTP da empresa em
+- **Resumo de oportunidades fortes por e-mail** (`ResumoFortes`, `/Empresa/ResumoEmail`):
+  horários configuráveis (padrão 07h, 12h e 16h, de Brasília) — o primeiro do dia leva a lista
+  completa, os demais só as novas. Um e-mail por destinatário (`ResumoDestinatario`), cada um com
+  filtros opcionais de UF, órgão (CNPJ e/ou nome — o CNPJ só existe nas oportunidades do PNCP) e
+  palavras-chave da empresa (`FiltroResumo`); sem filtro recebe tudo (o gestor). Junto vai a
+  contagem das abertas abaixo do limite de forte, só informativa. SMTP da empresa em
   `/Empresa/CanaisEnvio` (senha protegida por Data Protection; Gmail exige senha de app). Falhas
-  de envio esperam de 5 min a 2 h entre tentativas e aparecem na tela.
+  de envio esperam de 5 min a 2 h entre tentativas (por empresa ou por destinatário) e aparecem
+  na tela.
 
 ### Integração Cowork (análise técnica)
 
