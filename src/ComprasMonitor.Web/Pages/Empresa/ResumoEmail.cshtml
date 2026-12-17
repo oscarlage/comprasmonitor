@@ -7,7 +7,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">Empresa</h1>
-        <p class="page-subtitle">Resumo diário das oportunidades fortes a decidir, por e-mail.</p>
+        <p class="page-subtitle">Resumo das oportunidades fortes a decidir, por e-mail — o gestor recebe tudo, cada vendedor só a sua área.</p>
     </div>
 </div>
 
@@ -32,40 +32,41 @@
 
 @if (Model.UltimaFalha is { } falha)
 {
-    <div class="alert alert-danger" style="max-width: 720px;">
+    <div class="alert alert-danger" style="max-width: 920px;">
         <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>
-        O envio automático falhou (@falha.Tentativas tentativa(s), a última em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(falha.Em)): <code>@falha.Mensagem</code>
+        O envio automático falhou para todos (@falha.Tentativas tentativa(s), a última em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(falha.Em)): <code>@falha.Mensagem</code>
         <span class="d-block mt-1">Próxima tentativa às @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(falha.ProximaTentativa). Gmail com verificação em duas etapas exige uma <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">senha de app</a> em <a asp-page="CanaisEnvio">Canais de envio</a>.</span>
     </div>
 }
 
-<div class="cm-card mb-4" style="max-width: 720px;">
+<div class="cm-card mb-4" style="max-width: 920px;">
     <p class="mb-2">Como funciona (horário de Brasília):</p>
     <ul class="mb-2">
-        <li><strong>07:00</strong> — lista completa das oportunidades fortes a decidir (as que chegaram desde o último envio marcadas como <em>nova</em>).</li>
-        <li><strong>12:00</strong> e <strong>16:00</strong> — só se houver fortes novas, e só elas.</li>
+        <li><strong>@ComprasMonitor.Web.Infrastructure.ResumoFortes.FormatarHorarios(Model.HorariosEfetivos.Take(1))</strong> — primeiro envio do dia: lista completa das oportunidades fortes a decidir (as que chegaram desde o último envio marcadas como <em>nova</em>).</li>
+        @if (Model.HorariosEfetivos.Count > 1)
+        {
+            <li><strong>@ComprasMonitor.Web.Infrastructure.ResumoFortes.FormatarHorarios(Model.HorariosEfetivos.Skip(1))</strong> — só se houver fortes novas, e só elas.</li>
+        }
+        <li>Cada destinatário recebe o próprio e-mail, só com o que passa nos seus filtros (UF, órgão, palavra-chave). Sem filtro, recebe tudo — o caso do gestor.</li>
+        <li>Junto vai a contagem das oportunidades abertas abaixo de @ComprasMonitor.Collector.Opportunities.OpportunitySyncService.AlertThreshold% (as não tão fortes), com os mesmos filtros. Sem nenhuma forte, nada é enviado.</li>
     </ul>
     <p class="cm-meta mb-0">
         Mesma regra da aba Potenciais: relevância de @ComprasMonitor.Collector.Opportunities.OpportunitySyncService.AlertThreshold% ou mais, ainda abertas, não decididas e que não viraram processo.
-        Cada linha traz órgão, UF, cidade, a oportunidade e um link para ela no Monitor.
-        @if (Model.UltimoHorario is { } ultimo)
-        {
-            <span class="d-block">Último horário processado: @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(ultimo) · @Model.JaEnviadas oportunidade(s) já enviada(s).</span>
-        }
     </p>
 </div>
 
-<form method="post" class="cm-card mb-3" style="max-width: 720px;">
+<form method="post" class="cm-card mb-4" style="max-width: 920px;">
     <div asp-validation-summary="All" class="text-danger mb-2"></div>
 
     <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" asp-for="Ativo" />
-        <label class="form-check-label" asp-for="Ativo">Enviar o resumo diário</label>
+        <label class="form-check-label" asp-for="Ativo">Enviar o resumo</label>
     </div>
 
     <div class="mb-3">
-        <label for="Emails" class="form-label">Destinatários (um por linha)</label>
-        <textarea id="Emails" name="Emails" class="form-control" rows="3" placeholder="comercial@suaempresa.com.br">@Model.Emails</textarea>
+        <label for="Horarios" class="form-label">Horários de envio</label>
+        <input id="Horarios" name="Horarios" class="form-control" value="@Model.Horarios" placeholder="07:00, 12:00, 16:00" style="max-width: 28rem" />
+        <div class="form-text">Separados por vírgula — quantos envios por dia quiser (até 12). Só um horário = um e-mail por dia com a lista completa.</div>
     </div>
 
     <div class="mb-3">
@@ -76,9 +77,58 @@
     <button type="submit" class="btn btn-primary">Salvar</button>
 </form>
 
-<form method="post" asp-page-handler="EnviarAgora" style="max-width: 720px;">
-    <button type="submit" class="btn btn-outline-secondary" disabled="@(!Model.SmtpConfigurado)">
-        <i class="bi bi-send" aria-hidden="true"></i> Enviar agora (lista completa)
-    </button>
-    <span class="cm-meta ms-2">Para testar; não altera os horários agendados.</span>
-</form>
+<div class="d-flex align-items-center justify-content-between mb-2" style="max-width: 920px;">
+    <h2 class="h5 mb-0">Destinatários</h2>
+    <a asp-page="ResumoDestinatario" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar destinatário</a>
+</div>
+
+@if (Model.Destinatarios.Count == 0)
+{
+    <div class="cm-card" style="max-width: 920px;">
+        <p class="mb-0">Nenhum destinatário. Adicione o gestor (sem filtros, recebe tudo) e os vendedores com a UF de atuação e as palavras-chave de cada um.</p>
+    </div>
+}
+else
+{
+    <div class="table-responsive" style="max-width: 920px;">
+        <table class="table align-middle">
+            <thead>
+                <tr><th>Destinatário</th><th>Recebe</th><th>Último envio</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var linha in Model.Destinatarios)
+                {
+                    var d = linha.Destinatario;
+                    <tr class="@(d.Ativo ? "" : "text-muted")">
+                        <td>
+                            <strong>@d.Nome</strong>@if (!d.Ativo) { <span class="badge bg-secondary ms-1">inativo</span> }
+                            <br><span class="cm-meta">@d.Email</span>
+                        </td>
+                        <td>
+                            @(linha.Filtro ?? "Tudo (sem filtro)")
+                            @if (d.IncluirOutras) { <br><span class="cm-meta">+ contagem das não tão fortes</span> }
+                            @if (linha.Falha is { } f)
+                            {
+                                <br><span class="text-danger small"><i class="bi bi-x-octagon" aria-hidden="true"></i> Falhou (@f.Tentativas×): <code>@f.Mensagem</code> — nova tentativa às @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(f.ProximaTentativa, "HH:mm")</span>
+                            }
+                        </td>
+                        <td class="cm-meta">
+                            @(d.UltimoHorario is { } u ? ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(u) : "—")
+                            <br>@linha.JaEnviadas enviada(s)
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-page="ResumoDestinatario" asp-route-id="@d.Id" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                            <form method="post" asp-page-handler="EnviarAgora" asp-route-id="@d.Id" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" disabled="@(!Model.SmtpConfigurado)" title="Enviar agora a lista completa (não altera os horários agendados)"><i class="bi bi-send" aria-hidden="true"></i></button>
+                            </form>
+                            <form method="post" asp-page-handler="Excluir" asp-route-id="@d.Id" class="d-inline" data-msg="Remover @d.Nome do resumo?" onsubmit="return confirm(this.dataset.msg)">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="cm-meta" style="max-width: 920px;"><i class="bi bi-send" aria-hidden="true"></i> envia agora a lista completa àquele destinatário, para testar; não altera os horários agendados.</p>
+}

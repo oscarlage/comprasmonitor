@@ -3,7 +3,8 @@ using System.Collections.Concurrent;
 namespace ComprasMonitor.Web.Infrastructure;
 
 /// <summary>
-/// Falhas recentes do envio automático do resumo de fortes, por empresa (em memória — some ao
+/// Falhas recentes do envio automático do resumo de fortes, por empresa (conexão/login no SMTP)
+/// ou por destinatário (envio recusado para aquele endereço) — chave é o id de um ou de outro (em memória — some ao
 /// reiniciar, o que só antecipa uma nova tentativa). Espera crescente entre tentativas (5 min,
 /// dobrando até 2 h): sem ela, um SMTP recusando login era tentado a cada minuto, ~1.400 logins
 /// recusados por dia no Gmail. Também mostra o último erro em Empresa → Resumo por e-mail.
@@ -17,13 +18,13 @@ public sealed class ResumoFortesFalhas
 
     private readonly ConcurrentDictionary<Guid, Falha> _falhas = new();
 
-    public Falha? Ultima(Guid companyId) => _falhas.GetValueOrDefault(companyId);
+    public Falha? Ultima(Guid id) => _falhas.GetValueOrDefault(id);
 
-    public bool PodeTentar(Guid companyId, DateTimeOffset now) =>
-        !_falhas.TryGetValue(companyId, out var f) || now >= f.ProximaTentativa;
+    public bool PodeTentar(Guid id, DateTimeOffset now) =>
+        !_falhas.TryGetValue(id, out var f) || now >= f.ProximaTentativa;
 
-    public void RegistrarFalha(Guid companyId, string mensagem, DateTimeOffset now) =>
-        _falhas.AddOrUpdate(companyId,
+    public void RegistrarFalha(Guid id, string mensagem, DateTimeOffset now) =>
+        _falhas.AddOrUpdate(id,
             _ => new Falha(mensagem, now, 1, now + Inicial),
             (_, f) =>
             {
@@ -31,5 +32,5 @@ public sealed class ResumoFortesFalhas
                 return new Falha(mensagem, now, f.Tentativas + 1, now + espera);
             });
 
-    public void Limpar(Guid companyId) => _falhas.TryRemove(companyId, out _);
+    public void Limpar(Guid id) => _falhas.TryRemove(id, out _);
 }

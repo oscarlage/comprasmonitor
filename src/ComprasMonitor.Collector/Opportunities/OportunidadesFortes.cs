@@ -13,6 +13,18 @@ public static class OportunidadesFortes
     public static IQueryable<Opportunity> Pendentes(this IQueryable<Opportunity> query, ComprasMonitorDbContext db, DateTimeOffset now) =>
         query
             .Where(o => o.RelevanceScore >= OpportunitySyncService.AlertThreshold)
+            .AbertasADecidir(db, now);
+
+    /// <summary>As mesmas condições de <see cref="Pendentes"/>, mas com relevância entre 1 e o
+    /// limite de forte — o "há também estas" do resumo por e-mail. Score zero fica fora: nenhuma
+    /// palavra-chave bateu, não há o que avisar.</summary>
+    public static IQueryable<Opportunity> PendentesAbaixoDoLimite(this IQueryable<Opportunity> query, ComprasMonitorDbContext db, DateTimeOffset now) =>
+        query
+            .Where(o => o.RelevanceScore > 0 && o.RelevanceScore < OpportunitySyncService.AlertThreshold)
+            .AbertasADecidir(db, now);
+
+    private static IQueryable<Opportunity> AbertasADecidir(this IQueryable<Opportunity> query, ComprasMonitorDbContext db, DateTimeOffset now) =>
+        query
             .ByPeriod(OpportunityPeriod.Futuros, now)
             // Participação desfeita antes de chegar ao LicitaCore (acompanhamento Cancelado) devolve a oportunidade à fila,
             // mesmo com o processo interno ainda existindo; sem o envio ao LicitaCore ligado, não há acompanhamento e nada muda.

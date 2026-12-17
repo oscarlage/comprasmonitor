@@ -35,15 +35,14 @@ public sealed class CompanyNotificationSettings
     public string? WhatsAppBusinessAccountId { get; set; }
     public string? WhatsAppAccessTokenProtegido { get; set; }
 
-    /// <summary>Resumo diário de oportunidades fortes por e-mail (07h lista completa; 12h e 16h
-    /// só se houver novas) — ver ResumoFortesBackgroundService. Usa o SMTP acima.</summary>
+    /// <summary>Resumo de oportunidades fortes por e-mail (primeiro horário do dia: lista completa;
+    /// os demais só se houver novas) — ver ResumoFortesBackgroundService. Usa o SMTP acima; os
+    /// destinatários e seus filtros ficam em <see cref="ResumoDestinatario"/>.</summary>
     public bool ResumoFortesAtivo { get; set; }
-    public string[] ResumoFortesEmails { get; set; } = [];
+    /// <summary>Horários de Brasília, em ordem. Vazio = o padrão (07h, 12h e 16h).</summary>
+    public TimeOnly[] ResumoFortesHorarios { get; set; } = [];
     /// <summary>Endereço do Monitor usado nos links do e-mail (ex.: https://monitor.empresa.com.br).</summary>
     public string? ResumoFortesUrlBase { get; set; }
-    /// <summary>Último horário do resumo já processado (UTC) — evita repetir e decide se o próximo
-    /// é o primeiro do dia (lista completa).</summary>
-    public DateTimeOffset? ResumoFortesUltimoHorario { get; set; }
 
     public DateTimeOffset AtualizadoEm { get; set; }
 }

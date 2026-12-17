@@ -7,8 +7,9 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// <summary>
 /// Agendador do resumo de oportunidades fortes por e-mail (ver <see cref="ResumoFortes"/>).
 /// Verifica a cada minuto; cada empresa roda no próprio contexto (configuração e envios são por
-/// empresa, RLS). Falha numa empresa (ex.: SMTP recusou) não impede as demais, e o horário não
-/// é marcado — tenta de novo após a espera de <see cref="ResumoFortesFalhas"/>.
+/// empresa, RLS). Falha numa empresa (ex.: SMTP recusou o login) não impede as demais, e o horário
+/// não é marcado — tenta de novo após a espera de <see cref="ResumoFortesFalhas"/>. Falha no envio
+/// a um destinatário fica só nele, com a mesma espera.
 /// </summary>
 public sealed class ResumoFortesBackgroundService(
     IConfiguration config, IDataProtectionProvider dataProtection, ResumoFortesFalhas falhas, ILogger<ResumoFortesBackgroundService> logger)
@@ -46,10 +47,13 @@ public sealed class ResumoFortesBackgroundService(
             try
             {
                 await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
-                var enviadas = await new ResumoFortes(db, dataProtection).ExecutarAsync(now, ct);
+                var resultado = await new ResumoFortes(db, dataProtection, falhas).ExecutarAsync(now, ct);
                 falhas.Limpar(companyId);
-                if (enviadas > 0)
-                    logger.LogInformation("Resumo de fortes enviado para a empresa {CompanyId}: {Total} oportunidade(s)", companyId, enviadas);
+                if (resultado.Emails > 0)
+                    logger.LogInformation("Resumo de fortes enviado para a empresa {CompanyId}: {Emails} e-mail(s), {Total} oportunidade(s)",
+                        companyId, resultado.Emails, resultado.Oportunidades);
+                foreach (var (email, erro) in resultado.Falhas)
+                    logger.LogWarning("Falha ao enviar o resumo de fortes da empresa {CompanyId} para {Email}: {Erro}", companyId, email, erro);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using ComprasMonitor.Collector.Opportunities;
@@ -13,79 +14,238 @@ namespace ComprasMonitor.Web.Infrastructure;
 
 /// <summary>
 /// Resumo das oportunidades fortes por e-mail (configurado em Empresa → Resumo por e-mail).
-/// 07h: lista completa das fortes a decidir; 12h e 16h: só se houver fortes que ainda não foram
-/// enviadas, e só elas. O primeiro horário processado no dia vale como o das 07h (ex.: o
-/// servidor ficou fora até 10h — sai a lista completa às 10h). Horários de Brasília.
+/// Horários configuráveis pela empresa (padrão 07h, 12h e 16h, de Brasília): o primeiro
+/// processado no dia leva a lista completa das fortes a decidir; os demais, só se houver fortes
+/// ainda não enviadas, e só elas (ex.: o servidor ficou fora até 10h — a lista completa sai às 10h).
+///
+/// Um e-mail por <see cref="ResumoDestinatario"/>, cada um com seus filtros (UF, órgão,
+/// palavra-chave) e seu controle de enviadas. Junto das fortes vai, se o destinatário quiser, a
+/// contagem das abertas abaixo do limite de forte com os mesmos filtros — só informativa: sem
+/// forte nenhuma, nada é enviado.
 /// </summary>
-public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProvider dataProtection)
+public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProvider dataProtection, ResumoFortesFalhas falhas)
 {
-    public static readonly TimeOnly[] Horarios = [new(7, 0), new(12, 0), new(16, 0)];
+    public static readonly TimeOnly[] HorariosPadrao = [new(7, 0), new(12, 0), new(16, 0)];
+
+    /// <summary>Quantas das "outras" (abaixo do limite) vão listadas no e-mail completo; o resto
+    /// fica só na contagem, para o e-mail não virar a listagem inteira do Monitor.</summary>
+    public const int MaxOutrasListadas = 15;
 
     /// <summary>Mesmo propósito usado em Empresa → Canais de envio para proteger a senha.</summary>
     public const string ProtectorPurpose = "ComprasMonitor.CompanyNotificationSettings.v1";
 
     public sealed record Mensagem(string Assunto, string Html, IReadOnlyList<Guid> Oportunidades);
 
+    /// <summary>Resultado de um ciclo: oportunidades e e-mails enviados, e os destinatários que
+    /// falharam (com o erro) — a empresa segue para os demais.</summary>
+    public sealed record Resultado(int Oportunidades, int Emails, IReadOnlyList<(string Email, string Erro)> Falhas);
+
+    /// <summary>Horários da empresa em ordem, ou o padrão quando não configurados.</summary>
+    public static IReadOnlyList<TimeOnly> HorariosEfetivos(CompanyNotificationSettings? s) =>
+        s?.ResumoFortesHorarios is { Length: > 0 } h ? h.Distinct().Order().ToArray() : HorariosPadrao;
+
+    /// <summary>Lê "07:00, 12:00 16h30" (separados por vírgula, ponto e vírgula, espaço ou linha;
+    /// "7", "7h", "07:00" e "16h30" valem). Vazio = padrão. Entre 1 e 12 horários por dia.</summary>
+    public static bool TryParseHorarios(string? texto, out TimeOnly[] horarios, out string? erro)
+    {
+        horarios = [];
+        erro = null;
+        var partes = (texto ?? "").Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 0)
+            return true;
+
+        var lidos = new List<TimeOnly>();
+        foreach (var parte in partes)
+        {
+            var p = parte.Trim().ToLowerInvariant().Replace('h', ':').TrimEnd(':');
+            if (!p.Contains(':'))
+                p += ":00";
+            if (!TimeOnly.TryParseExact(p, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+            {
+                erro = $"Horário inválido: {parte}. Use o formato 07:00.";
+                return false;
+            }
+            lidos.Add(t);
+        }
+        horarios = lidos.Distinct().Order().ToArray();
+        if (horarios.Length > 12)
+        {
+            erro = "No máximo 12 envios por dia.";
+            return false;
+        }
+        return true;
+    }
+
+    public static string FormatarHorarios(IEnumerable<TimeOnly> horarios) =>
+        string.Join(", ", horarios.Select(h => h.ToString("HH:mm", CultureInfo.InvariantCulture)));
+
     /// <summary>Horário que deve ser processado agora (o mais recente já passado hoje que ainda não
     /// foi) e se ele é o primeiro do dia (lista completa). Nulo = nada a fazer.</summary>
-    public static (DateTimeOffset Horario, bool Completo)? Devido(DateTimeOffset nowUtc, DateTimeOffset? ultimoUtc)
+    public static (DateTimeOffset Horario, bool Completo)? Devido(DateTimeOffset nowUtc, DateTimeOffset? ultimoUtc, IReadOnlyList<TimeOnly> horarios)
     {
+        if (horarios.Count == 0)
+            return null;
         var hoje = BrasiliaTime.Date(nowUtc);
-        var devido = Horarios
+        var devido = horarios
             .Select(h => BrasiliaTime.ToUtc(hoje.ToDateTime(h)))
             .LastOrDefault(h => h <= nowUtc);
         if (devido == default || ultimoUtc >= devido)
             return null;
-        var primeiroDoDia = BrasiliaTime.ToUtc(hoje.ToDateTime(Horarios[0]));
+        var primeiroDoDia = BrasiliaTime.ToUtc(hoje.ToDateTime(horarios[0]));
         return (devido, ultimoUtc is null || ultimoUtc < primeiroDoDia);
     }
 
-    /// <summary>Processa o horário devido da empresa do contexto: envia (se houver o que enviar),
-    /// registra o que foi enviado e marca o horário. Retorna quantas oportunidades foram enviadas.</summary>
-    public async Task<int> ExecutarAsync(DateTimeOffset nowUtc, CancellationToken ct)
+    /// <summary>Processa o horário devido de cada destinatário ativo da empresa do contexto: envia
+    /// (se houver o que enviar), registra o que foi enviado e marca o horário. Falha de conexão ou
+    /// login no SMTP lança (vale para a empresa toda); falha no envio a um destinatário fica nele
+    /// (<see cref="ResumoFortesFalhas"/>, pelo id do destinatário) e os demais seguem.</summary>
+    public async Task<Resultado> ExecutarAsync(DateTimeOffset nowUtc, CancellationToken ct)
     {
         var settings = await db.CompanyNotificationSettings.FirstOrDefaultAsync(ct);
-        if (settings is not { ResumoFortesAtivo: true } || Devido(nowUtc, settings.ResumoFortesUltimoHorario) is not { } devido)
-            return 0;
+        if (settings is not { ResumoFortesAtivo: true })
+            return new Resultado(0, 0, []);
 
-        var mensagem = await MontarAsync(settings.ResumoFortesUrlBase, devido.Completo, nowUtc, ct);
-        if (mensagem is not null)
+        var horarios = HorariosEfetivos(settings);
+        var devidos = (await db.ResumoDestinatarios.Where(d => d.Ativo).ToListAsync(ct))
+            .Select(d => (Destinatario: d, Devido: Devido(nowUtc, d.UltimoHorario, horarios)))
+            .Where(x => x.Devido is not null && falhas.PodeTentar(x.Destinatario.Id, nowUtc))
+            .Select(x => (x.Destinatario, x.Devido!.Value.Horario, x.Devido.Value.Completo))
+            .ToList();
+        if (devidos.Count == 0)
+            return new Resultado(0, 0, []);
+
+        var dados = await CarregarAsync(devidos.Select(x => x.Destinatario).ToList(), nowUtc, ct);
+        var envios = devidos
+            .Select(x => (x.Destinatario, x.Horario, Mensagem: Montar(x.Destinatario, dados, settings.ResumoFortesUrlBase, x.Completo, nowUtc)))
+            .ToList();
+
+        using var smtp = envios.Any(e => e.Mensagem is not null) ? await ConectarAsync(settings, ct) : null;
+        int oportunidades = 0, emails = 0;
+        var falhasDoCiclo = new List<(string, string)>();
+        foreach (var (destinatario, horario, mensagem) in envios)
         {
-            await EnviarAsync(settings, mensagem, ct);
-            Registrar(settings.CompanyId, mensagem.Oportunidades, nowUtc);
+            try
+            {
+                if (mensagem is not null)
+                {
+                    await smtp!.SendAsync(Email(settings, destinatario, mensagem), ct);
+                    Registrar(destinatario, mensagem.Oportunidades, nowUtc);
+                    oportunidades += mensagem.Oportunidades.Count;
+                    emails++;
+                }
+                destinatario.UltimoHorario = horario;
+                await db.SaveChangesAsync(ct);
+                falhas.Limpar(destinatario.Id);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                falhas.RegistrarFalha(destinatario.Id, ex.Message, nowUtc);
+                falhasDoCiclo.Add((destinatario.Email, ex.Message));
+            }
         }
-
-        settings.ResumoFortesUltimoHorario = devido.Horario;
-        await db.SaveChangesAsync(ct);
-        return mensagem?.Oportunidades.Count ?? 0;
+        if (smtp is { IsConnected: true })
+            await smtp.DisconnectAsync(true, ct);
+        return new Resultado(oportunidades, emails, falhasDoCiclo);
     }
 
-    /// <summary>Envio manual (botão "Enviar agora"): lista completa, sem mexer no agendamento.</summary>
-    public async Task<int> EnviarAgoraAsync(CancellationToken ct)
+    /// <summary>Envio manual a um destinatário (botão "Enviar agora"): lista completa com os
+    /// filtros dele, sem mexer no agendamento.</summary>
+    public async Task<int> EnviarAgoraAsync(Guid destinatarioId, CancellationToken ct)
     {
         var settings = await db.CompanyNotificationSettings.FirstOrDefaultAsync(ct)
             ?? throw new InvalidOperationException("Configure o SMTP em Canais de envio.");
+        var destinatario = await db.ResumoDestinatarios.FirstOrDefaultAsync(d => d.Id == destinatarioId, ct)
+            ?? throw new InvalidOperationException("Destinatário não encontrado.");
         var now = DateTimeOffset.UtcNow;
-        var mensagem = await MontarAsync(settings.ResumoFortesUrlBase, completo: true, now, ct)
-            ?? throw new InvalidOperationException("Não há oportunidades fortes a decidir agora — nada a enviar.");
-        await EnviarAsync(settings, mensagem, ct);
-        Registrar(settings.CompanyId, mensagem.Oportunidades, now);
+        var dados = await CarregarAsync([destinatario], now, ct);
+        var mensagem = Montar(destinatario, dados, settings.ResumoFortesUrlBase, completo: true, now)
+            ?? throw new InvalidOperationException(destinatario.TemFiltro
+                ? "Não há oportunidades fortes a decidir dentro dos filtros deste destinatário — nada a enviar."
+                : "Não há oportunidades fortes a decidir agora — nada a enviar.");
+
+        using var smtp = await ConectarAsync(settings, ct);
+        await smtp.SendAsync(Email(settings, destinatario, mensagem), ct);
+        await smtp.DisconnectAsync(true, ct);
+        Registrar(destinatario, mensagem.Oportunidades, now);
         await db.SaveChangesAsync(ct);
+        falhas.Limpar(destinatario.Id);
         return mensagem.Oportunidades.Count;
     }
 
-    /// <summary>Nulo quando não há o que enviar (nenhuma forte; ou, fora da lista completa, nenhuma nova).</summary>
-    public async Task<Mensagem?> MontarAsync(string? urlBase, bool completo, DateTimeOffset nowUtc, CancellationToken ct)
+    /// <summary>O que é comum a todos os destinatários da empresa, carregado uma vez por ciclo.</summary>
+    public sealed record Dados(
+        List<Opportunity> Fortes,
+        List<Opportunity> Outras,
+        ILookup<Guid, FiltroResumo.Hit> Hits,
+        IReadOnlyDictionary<Guid, FiltroResumo.Palavra> Palavras,
+        ILookup<Guid, Guid> Enviadas);
+
+    private async Task<Dados> CarregarAsync(IReadOnlyCollection<ResumoDestinatario> destinatarios, DateTimeOffset nowUtc, CancellationToken ct)
     {
-        var enviadas = (await db.OpportunityDigestEnvios.Select(e => e.OpportunityId).ToListAsync(ct)).ToHashSet();
         var fortes = await db.Opportunities.AsNoTracking().Pendentes(db, nowUtc)
             .OrderByDescending(o => o.RelevanceScore).ThenBy(o => o.SessionAt ?? o.ProposalEndAt)
             .ToListAsync(ct);
-        return Montar(fortes, enviadas, urlBase, completo, nowUtc);
+
+        // Só as colunas usadas no e-mail: podem ser centenas, e Description/itens pesam.
+        var outras = !destinatarios.Any(d => d.IncluirOutras) ? [] : await db.Opportunities.AsNoTracking().PendentesAbaixoDoLimite(db, nowUtc)
+            .OrderByDescending(o => o.RelevanceScore).ThenBy(o => o.SessionAt ?? o.ProposalEndAt)
+            .Select(o => new Opportunity
+            {
+                Id = o.Id, Portal = o.Portal, Connector = o.Connector, ExternalId = o.ExternalId, ProcessNumber = o.ProcessNumber,
+                Title = o.Title, Object = o.Object, BuyerEntity = o.BuyerEntity, BuyerUnit = o.BuyerUnit, Uf = o.Uf, City = o.City,
+                SessionAt = o.SessionAt, ProposalEndAt = o.ProposalEndAt, RelevanceScore = o.RelevanceScore,
+                DetailUrl = o.DetailUrl, SourceUrl = o.SourceUrl
+            })
+            .ToListAsync(ct);
+
+        var palavraIds = destinatarios.SelectMany(d => d.PalavrasChave).Distinct().ToList();
+        var palavras = palavraIds.Count == 0 ? new Dictionary<Guid, FiltroResumo.Palavra>() : (await db.ConnectorKeywords.AsNoTracking()
+                .Where(k => palavraIds.Contains(k.Id))
+                .Select(k => new { k.Id, k.Keyword, k.NormalizedKeyword, Aliases = k.Aliases.Select(a => a.NormalizedAlias).ToList() })
+                .ToListAsync(ct))
+            .ToDictionary(k => k.Id, k => new FiltroResumo.Palavra(k.Id, k.Keyword, [k.NormalizedKeyword, .. k.Aliases]));
+
+        ILookup<Guid, FiltroResumo.Hit> hits = Array.Empty<FiltroResumo.Hit>().ToLookup(h => h.OpportunityId);
+        if (palavraIds.Count > 0)
+        {
+            var ids = fortes.Select(o => o.Id).Concat(outras.Select(o => o.Id)).ToList();
+            hits = (await db.OpportunityKeywordHits.AsNoTracking()
+                    .Where(h => ids.Contains(h.OpportunityId))
+                    .Select(h => new { h.OpportunityId, h.ConnectorKeywordId, h.NormalizedKeyword })
+                    .ToListAsync(ct))
+                .Select(h => new FiltroResumo.Hit(h.OpportunityId, h.ConnectorKeywordId, h.NormalizedKeyword))
+                .ToLookup(h => h.OpportunityId);
+        }
+
+        var destinatarioIds = destinatarios.Select(d => d.Id).ToList();
+        var enviadas = (await db.OpportunityDigestEnvios.AsNoTracking()
+                .Where(e => destinatarioIds.Contains(e.DestinatarioId))
+                .Select(e => new { e.DestinatarioId, e.OpportunityId })
+                .ToListAsync(ct))
+            .ToLookup(e => e.DestinatarioId, e => e.OpportunityId);
+
+        return new Dados(fortes, outras, hits, palavras, enviadas);
     }
 
-    /// <summary>Parte pura de <see cref="MontarAsync"/>: <paramref name="fortes"/> já ordenadas.</summary>
-    public static Mensagem? Montar(List<Opportunity> fortes, IReadOnlySet<Guid> enviadas, string? urlBase, bool completo, DateTimeOffset nowUtc)
+    /// <summary>Filtro do destinatário. Palavra escolhida e depois excluída continua no filtro
+    /// (sem texto, só pelo id, que não bate mais): sumir dele faria o vendedor passar a receber
+    /// tudo sem ninguém ter pedido.</summary>
+    public static FiltroResumo Filtro(ResumoDestinatario d, IReadOnlyDictionary<Guid, FiltroResumo.Palavra> palavras) =>
+        new(d.Ufs, d.Orgaos, d.PalavrasChave.Select(id => palavras.GetValueOrDefault(id) ?? new FiltroResumo.Palavra(id, "(palavra excluída)", [])));
+
+    public static Mensagem? Montar(ResumoDestinatario d, Dados dados, string? urlBase, bool completo, DateTimeOffset nowUtc)
+    {
+        var filtro = Filtro(d, dados.Palavras);
+        var fortes = dados.Fortes.Where(o => filtro.Atende(o, dados.Hits[o.Id].ToList())).ToList();
+        var outras = d.IncluirOutras ? dados.Outras.Where(o => filtro.Atende(o, dados.Hits[o.Id].ToList())).ToList() : null;
+        return Montar(fortes, dados.Enviadas[d.Id].ToHashSet(), outras, filtro.Descricao(), urlBase, completo, nowUtc);
+    }
+
+    /// <summary>Parte pura: <paramref name="fortes"/> e <paramref name="outras"/> já filtradas e
+    /// ordenadas; <paramref name="outras"/> nulo = destinatário não quer a seção. Nulo quando não
+    /// há o que enviar (nenhuma forte; ou, fora da lista completa, nenhuma nova).</summary>
+    public static Mensagem? Montar(List<Opportunity> fortes, IReadOnlySet<Guid> enviadas, List<Opportunity>? outras, string? filtro,
+        string? urlBase, bool completo, DateTimeOffset nowUtc)
     {
         var novas = fortes.Where(o => !enviadas.Contains(o.Id)).ToList();
         var lista = completo ? fortes : novas;
@@ -95,28 +255,39 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
         var assunto = completo
             ? $"Oportunidades fortes: {fortes.Count} a decidir" + (novas.Count > 0 ? $" ({novas.Count} nova(s))" : "")
             : $"Oportunidades fortes: {novas.Count} nova(s)";
-        return new Mensagem(assunto, Html(lista, novas.Select(o => o.Id).ToHashSet(), urlBase, completo, nowUtc), lista.Select(o => o.Id).ToList());
+        var html = Html(lista, novas.Select(o => o.Id).ToHashSet(), outras, filtro, urlBase, completo, nowUtc);
+        return new Mensagem(assunto, html, lista.Select(o => o.Id).ToList());
     }
 
-    private void Registrar(Guid companyId, IReadOnlyList<Guid> oportunidades, DateTimeOffset now)
+    private void Registrar(ResumoDestinatario d, IReadOnlyList<Guid> oportunidades, DateTimeOffset now)
     {
-        var registradas = db.OpportunityDigestEnvios.Where(e => oportunidades.Contains(e.OpportunityId)).Select(e => e.OpportunityId).ToHashSet();
+        var registradas = db.OpportunityDigestEnvios
+            .Where(e => e.DestinatarioId == d.Id && oportunidades.Contains(e.OpportunityId))
+            .Select(e => e.OpportunityId).ToHashSet();
         foreach (var id in oportunidades.Where(id => !registradas.Contains(id)))
-            db.OpportunityDigestEnvios.Add(new OpportunityDigestEnvio { Id = Guid.NewGuid(), CompanyId = companyId, OpportunityId = id, EnviadoEm = now });
+            db.OpportunityDigestEnvios.Add(new OpportunityDigestEnvio
+            {
+                Id = Guid.NewGuid(), CompanyId = d.CompanyId, DestinatarioId = d.Id, OpportunityId = id, EnviadoEm = now
+            });
     }
 
     public static string Link(string? urlBase, Guid opportunityId) =>
         $"{(urlBase ?? "").TrimEnd('/')}/Oportunidades/Fortes#opp-{opportunityId}";
 
-    private static string Html(List<Opportunity> lista, HashSet<Guid> novas, string? urlBase, bool completo, DateTimeOffset nowUtc)
+    private static string Html(List<Opportunity> lista, HashSet<Guid> novas, List<Opportunity>? outras, string? filtro,
+        string? urlBase, bool completo, DateTimeOffset nowUtc)
     {
         static string E(string? s) => WebUtility.HtmlEncode(s ?? "—");
         const string td = "padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top;font-size:13px";
+        var limite = OpportunitySyncService.AlertThreshold;
 
         var sb = new StringBuilder();
         sb.Append("<div style=\"font-family:Segoe UI,Arial,sans-serif;color:#111827\">");
         sb.Append($"<h2 style=\"font-size:18px;margin:0 0 4px\">{(completo ? "Oportunidades fortes a decidir" : "Novas oportunidades fortes")}</h2>");
-        sb.Append($"<p style=\"color:#6b7280;margin:0 0 16px;font-size:13px\">{BrasiliaTime.Format(nowUtc)} · relevância de {OpportunitySyncService.AlertThreshold}% ou mais, ainda abertas</p>");
+        sb.Append($"<p style=\"color:#6b7280;margin:0 0 4px;font-size:13px\">{BrasiliaTime.Format(nowUtc)} · relevância de {limite}% ou mais, ainda abertas</p>");
+        if (filtro is not null)
+            sb.Append($"<p style=\"color:#6b7280;margin:0 0 4px;font-size:13px\">Seus filtros — {E(filtro)}</p>");
+        sb.Append("<div style=\"height:12px\"></div>");
         sb.Append("<table style=\"border-collapse:collapse;width:100%\"><thead><tr style=\"background:#f3f4f6;text-align:left;font-size:12px\">");
         foreach (var h in new[] { "Órgão", "UF", "Cidade", "Oportunidade", "Certame", "" })
             sb.Append($"<th style=\"padding:8px\">{h}</th>");
@@ -135,31 +306,70 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
             sb.Append($"<td style=\"{td}\"><a href=\"{E(Link(urlBase, o.Id))}\" style=\"color:#2563eb\">Abrir</a></td>");
             sb.Append("</tr>");
         }
-        sb.Append("</tbody></table></div>");
+        sb.Append("</tbody></table>");
+
+        if (outras is { Count: > 0 })
+        {
+            var todas = $"{(urlBase ?? "").TrimEnd('/')}/Oportunidades";
+            sb.Append($"<h3 style=\"font-size:15px;margin:24px 0 4px\">Outras oportunidades abertas: {outras.Count}</h3>");
+            sb.Append($"<p style=\"color:#6b7280;margin:0 0 8px;font-size:13px\">Relevância abaixo de {limite}%{(filtro is null ? "" : ", dentro dos seus filtros")} — não são fortes, mas bateram em alguma palavra-chave.");
+            if (completo && outras.Count > MaxOutrasListadas)
+                sb.Append($" As {MaxOutrasListadas} de maior relevância:");
+            sb.Append($" <a href=\"{E(todas)}\" style=\"color:#2563eb\">Ver todas no Monitor</a></p>");
+            if (completo)
+            {
+                sb.Append("<table style=\"border-collapse:collapse;width:100%\"><tbody>");
+                foreach (var o in outras.Take(MaxOutrasListadas))
+                {
+                    var certame = OpportunityFilters.CertameAt(o) is { } c ? BrasiliaTime.Format(c) : "não informado";
+                    var portal = o.DetailUrl ?? o.SourceUrl;
+                    var link = portal is not null && Uri.TryCreate(portal, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+                        ? $"<a href=\"{E(portal)}\" style=\"color:#2563eb\">Portal</a>" : "";
+                    sb.Append("<tr>");
+                    sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)} · {E(o.Uf)}</td>");
+                    sb.Append($"<td style=\"{td}\">{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)} <span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
+                    sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
+                    sb.Append($"<td style=\"{td}\">{link}</td>");
+                    sb.Append("</tr>");
+                }
+                sb.Append("</tbody></table>");
+            }
+        }
+        sb.Append("</div>");
         return sb.ToString();
     }
 
-    private async Task EnviarAsync(CompanyNotificationSettings s, Mensagem mensagem, CancellationToken ct)
+    private static MimeMessage Email(CompanyNotificationSettings s, ResumoDestinatario d, Mensagem mensagem)
     {
-        if (s.SmtpHost is null || s.SmtpRemetente is null || s.ResumoFortesEmails.Length == 0)
-            throw new InvalidOperationException("Configure o SMTP (Canais de envio) e ao menos um destinatário.");
-
         var email = new MimeMessage();
-        email.From.Add(MailboxAddress.Parse(s.SmtpRemetente));
-        foreach (var destino in s.ResumoFortesEmails)
-            email.To.Add(MailboxAddress.Parse(destino));
+        email.From.Add(MailboxAddress.Parse(s.SmtpRemetente!)); // ConectarAsync já exigiu o remetente
+        email.To.Add(new MailboxAddress(d.Nome, d.Email));
         email.Subject = mensagem.Assunto;
         email.Body = new TextPart("html") { Text = mensagem.Html };
+        return email;
+    }
+
+    private async Task<SmtpClient> ConectarAsync(CompanyNotificationSettings s, CancellationToken ct)
+    {
+        if (s.SmtpHost is null || s.SmtpRemetente is null)
+            throw new InvalidOperationException("Configure o SMTP em Canais de envio.");
 
         var porta = s.SmtpPorta ?? 587;
         var seguranca = !s.SmtpUsarSsl ? SecureSocketOptions.None
             : porta == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
 
-        using var smtp = new SmtpClient { Timeout = 30_000 };
-        await smtp.ConnectAsync(s.SmtpHost, porta, seguranca, ct);
-        if (s.SmtpUsuario is not null && s.SmtpSenhaProtegida is not null)
-            await smtp.AuthenticateAsync(s.SmtpUsuario, dataProtection.CreateProtector(ProtectorPurpose).Unprotect(s.SmtpSenhaProtegida), ct);
-        await smtp.SendAsync(email, ct);
-        await smtp.DisconnectAsync(true, ct);
+        var smtp = new SmtpClient { Timeout = 30_000 };
+        try
+        {
+            await smtp.ConnectAsync(s.SmtpHost, porta, seguranca, ct);
+            if (s.SmtpUsuario is not null && s.SmtpSenhaProtegida is not null)
+                await smtp.AuthenticateAsync(s.SmtpUsuario, dataProtection.CreateProtector(ProtectorPurpose).Unprotect(s.SmtpSenhaProtegida), ct);
+            return smtp;
+        }
+        catch
+        {
+            smtp.Dispose();
+            throw;
+        }
     }
 }

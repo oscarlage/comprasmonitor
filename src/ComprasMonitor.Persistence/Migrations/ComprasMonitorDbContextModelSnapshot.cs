@@ -618,6 +618,47 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("ChamadosSuporte");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.CnpjOrgaoInformado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Cnpj")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("InformadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("InformadoPorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OrgaoChave")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("OrgaoNome")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "OrgaoChave")
+                        .IsUnique();
+
+                    b.ToTable("CnpjsOrgaosInformados");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.CollectionScope", b =>
                 {
                     b.Property<Guid>("Id")
@@ -658,47 +699,6 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("CollectionScopes");
-                });
-
-            modelBuilder.Entity("ComprasMonitor.Domain.Entities.CnpjOrgaoInformado", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("AtualizadoEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Cnpj")
-                        .IsRequired()
-                        .HasMaxLength(14)
-                        .HasColumnType("character varying(14)");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("InformadoEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("InformadoPorUserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("OrgaoChave")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<string>("OrgaoNome")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CompanyId", "OrgaoChave")
-                        .IsUnique();
-
-                    b.ToTable("CnpjsOrgaosInformados");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Company", b =>
@@ -748,12 +748,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<bool>("ResumoFortesAtivo")
                         .HasColumnType("boolean");
 
-                    b.PrimitiveCollection<string[]>("ResumoFortesEmails")
+                    b.PrimitiveCollection<TimeOnly[]>("ResumoFortesHorarios")
                         .IsRequired()
-                        .HasColumnType("text[]");
-
-                    b.Property<DateTimeOffset?>("ResumoFortesUltimoHorario")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("time without time zone[]");
 
                     b.Property<string>("ResumoFortesUrlBase")
                         .HasColumnType("text");
@@ -1764,6 +1761,90 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("NotificationChannels");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.NovidadeLicitaCore", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AcompanhamentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChaveOrigem")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EntregueEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Erro")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("EventoId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("HashConteudo")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Importada")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("OcorridaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("PrimeiraFalhaTransitoriaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ProximaTentativaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("RemotoEventoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Revisao")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcompanhamentoId", "Situacao");
+
+                    b.HasIndex("AcompanhamentoId", "Tipo", "ChaveOrigem")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "Situacao", "ProximaTentativaEm");
+
+                    b.ToTable("NovidadesLicitaCore");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Opportunity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1887,90 +1968,6 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("Opportunities");
                 });
 
-            modelBuilder.Entity("ComprasMonitor.Domain.Entities.NovidadeLicitaCore", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("AcompanhamentoId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ChaveOrigem")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CriadaEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("EntregueEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Erro")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
-                    b.Property<string>("EventoId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("HashConteudo")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<bool>("Importada")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset?>("OcorridaEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("PayloadJson")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset?>("PrimeiraFalhaTransitoriaEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("ProximaTentativaEm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<long?>("RemotoEventoId")
-                        .HasColumnType("bigint");
-
-                    b.Property<int>("Revisao")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Situacao")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<int>("Tentativas")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Tipo")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AcompanhamentoId", "Situacao");
-
-                    b.HasIndex("CompanyId", "Situacao", "ProximaTentativaEm");
-
-                    b.HasIndex("AcompanhamentoId", "Tipo", "ChaveOrigem")
-                        .IsUnique();
-
-                    b.ToTable("NovidadesLicitaCore");
-                });
-
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityChangeEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2046,6 +2043,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("DestinatarioId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("EnviadoEm")
                         .HasColumnType("timestamp with time zone");
 
@@ -2054,9 +2054,11 @@ namespace ComprasMonitor.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("OpportunityId");
 
-                    b.HasIndex("CompanyId", "OpportunityId")
+                    b.HasIndex("DestinatarioId", "OpportunityId")
                         .IsUnique();
 
                     b.ToTable("OpportunityDigestEnvios");
@@ -2906,6 +2908,60 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.ToTable("ProposalHistories");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ResumoDestinatario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<bool>("IncluirOutras")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.PrimitiveCollection<string[]>("Orgaos")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<Guid[]>("PalavrasChave")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.PrimitiveCollection<string[]>("Ufs")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("UltimoHorario")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Email")
+                        .IsUnique();
+
+                    b.ToTable("ResumoDestinatarios");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.SyncRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3016,18 +3072,6 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Process");
-                });
-
-            modelBuilder.Entity("ComprasMonitor.Domain.Entities.NovidadeLicitaCore", b =>
-                {
-                    b.HasOne("ComprasMonitor.Domain.Entities.AcompanhamentoLicitaCore", "Acompanhamento")
-                        .WithMany("Novidades")
-                        .HasForeignKey("AcompanhamentoId")
-                        .HasConstraintName("FK_NovidadesLC_AcompanhamentosLC")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Acompanhamento");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.AgendaEvento", b =>
@@ -3314,6 +3358,18 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.NovidadeLicitaCore", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.AcompanhamentoLicitaCore", "Acompanhamento")
+                        .WithMany("Novidades")
+                        .HasForeignKey("AcompanhamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_NovidadesLC_AcompanhamentosLC");
+
+                    b.Navigation("Acompanhamento");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.OpportunityChangeEvent", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
@@ -3359,11 +3415,19 @@ namespace ComprasMonitor.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ComprasMonitor.Domain.Entities.ResumoDestinatario", "Destinatario")
+                        .WithMany()
+                        .HasForeignKey("DestinatarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("ComprasMonitor.Domain.Entities.Opportunity", "Opportunity")
                         .WithMany()
                         .HasForeignKey("OpportunityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Destinatario");
 
                     b.Navigation("Opportunity");
                 });
@@ -3560,6 +3624,17 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Navigation("Proposal");
                 });
 
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.ResumoDestinatario", b =>
+                {
+                    b.HasOne("ComprasMonitor.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.SyncRun", b =>
                 {
                     b.HasOne("ComprasMonitor.Domain.Entities.Process", "Process")
@@ -3580,6 +3655,11 @@ namespace ComprasMonitor.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AcompanhamentoLicitaCore", b =>
+                {
+                    b.Navigation("Novidades");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Alert", b =>
@@ -3630,11 +3710,6 @@ namespace ComprasMonitor.Persistence.Migrations
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Participant", b =>
                 {
                     b.Navigation("Proposals");
-                });
-
-            modelBuilder.Entity("ComprasMonitor.Domain.Entities.AcompanhamentoLicitaCore", b =>
-                {
-                    b.Navigation("Novidades");
                 });
 
             modelBuilder.Entity("ComprasMonitor.Domain.Entities.Process", b =>
