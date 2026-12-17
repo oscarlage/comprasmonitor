@@ -2,6 +2,33 @@
 
 Produção: **https://monitor.3ipcloud.com.br**, VPS `2.25.142.79` (alias SSH `vps`).
 
+## Deploy automático (padrão)
+
+O workflow **Deploy VPS** (`.github/workflows/deploy-vps.yml`) publica em produção **a cada
+merge na `master`** — o merge do PR é a autorização do deploy. Ele faz o mesmo que o
+procedimento manual abaixo:
+
+1. build e testes;
+2. release nova `gh-<commit>-<AAAAMMDD-HHMMSS>` e imagem;
+3. `pg_dump`, `docker inspect` e cópia do `web.env` da release atual;
+4. migrations (script idempotente: só aplica o que falta);
+5. troca do container e `/health/db` por até 90 s — se não responder 200, volta o container
+   anterior sozinho (o banco não: se houve migration, `pg_restore` manual do dump da release);
+6. link `/opt/comprasmonitor-src` para a release nova.
+
+Não geram deploy os merges que só mexem em `docs/**`, `*.md` e nos workflows auxiliares. Para
+rodar sem merge: Actions → "Deploy VPS" → Run workflow (migrations só com a opção marcada).
+
+Depois de um merge, **não repita o deploy à mão**: confira a execução em Actions e, no VPS,
+`readlink /opt/comprasmonitor-src` deve apontar para a release `gh-<commit do merge>`.
+
+O workflow **não** faz a limpeza de "Manter só um ponto de rollback" (abaixo): ela continua
+manual, depois de validar o deploy.
+
+O procedimento manual a seguir fica para quando o workflow não puder ser usado. Rode-o no
+**Git Bash** (o PowerShell 5.1 não tem `&&`, `$(...)` nem `<`), e no mesmo terminal do início ao
+fim — `T`, `R` e `P` são variáveis daquele terminal.
+
 ## Componentes no VPS
 
 | Peça | Detalhe |
@@ -15,7 +42,7 @@ Produção: **https://monitor.3ipcloud.com.br**, VPS `2.25.142.79` (alias SSH `v
 | `/opt/comprasmonitor-src` | link simbólico para a release em produção |
 | `web.env` | variáveis de ambiente do container (connection string, Cowork, proxy). `chmod 600`, copiado de release em release — **nunca imprimir nem commitar** |
 
-## Procedimento (release + troca de container)
+## Procedimento manual (release + troca de container)
 
 Nunca apagar `/opt/comprasmonitor-src` nem reconstruir por cima da release atual: cada deploy
 cria uma pasta nova, e a anterior é o ponto de rollback.

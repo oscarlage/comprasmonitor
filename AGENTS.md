@@ -74,18 +74,24 @@ transitivo no `.csproj`, com comentário.
 
 ## Git e deploy
 
-- Branch de trabalho: `master` (não há remote configurado). Commit só quando pedido; mensagem em
-  português, primeira linha curta no imperativo/descritiva.
+- Repositório no GitHub (`origin`), branch principal `master`. Mudanças entram por pull request:
+  a CI (`.github/workflows/ci.yml`) roda build e testes em cada PR. Commit só quando pedido;
+  mensagem em português, primeira linha curta no imperativo/descritiva.
 - Não inclua em commits arquivos não rastreados que não fazem parte da tarefa
   (ex.: `OpportunityRetention.cs`, rascunho pendente).
-- Deploy em produção só com autorização explícita, seguindo [docs/DEPLOY.md](docs/DEPLOY.md)
-  (release nova, `pg_dump` antes, troca de container, `/health/db`, manter um único rollback).
+- **O merge na `master` é o deploy**: o workflow `Deploy VPS` publica em produção a cada merge,
+  com `pg_dump`, migrations, troca de container e rollback automático se o `/health/db` falhar.
+  Só fazem exceção os merges que mexem apenas em `docs/**`, `*.md` e nos workflows auxiliares.
+  Merge só com autorização explícita. Detalhes, deploy manual e limpeza dos pontos de rollback
+  em [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Diagnóstico em produção
 
 ```bash
 ssh vps 'docker logs --since 2h comprasmonitor-web 2>&1 | grep -iE "fail|exception" | grep -v libgssapi'
 ssh vps 'docker exec -i comprasmonitor-postgres psql -U comprasmonitor -d comprasmonitor' < consulta.sql
+# no PowerShell, que não tem "<":
+Get-Content consulta.sql | ssh vps "docker exec -i comprasmonitor-postgres psql -U comprasmonitor -d comprasmonitor"
 ```
 
 Tabelas úteis: `ConnectorRunLogs` (execuções por `ConnectorId`), `ConnectorSettings`
