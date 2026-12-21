@@ -29,6 +29,11 @@ public class DetailsModel(
     [BindProperty(SupportsGet = true)] public Guid? ItemId { get; set; }
     [BindProperty(SupportsGet = true)] public int PropostasPagina { get; set; } = 1;
     [BindProperty(SupportsGet = true)] public int MensagensPagina { get; set; } = 1;
+    /// <summary>Filtro das mensagens por item (<see cref="ComprasMonitor.Web.Infrastructure.FiltroMensagensItem"/>); vazio = todas.</summary>
+    [BindProperty(SupportsGet = true)] public string? MensagensItem { get; set; }
+    public IReadOnlyList<ComprasMonitor.Web.Infrastructure.OpcaoFiltroMensagens> OpcoesFiltroMensagens { get; set; } = [];
+    /// <summary>Total do certame, sem filtro — <see cref="TotalMensagens"/> é o total do filtro.</summary>
+    public int TotalMensagensCertame { get; set; }
     public IList<ProcessItem> ItensOrdenados { get; set; } = [];
     public ProcessItem? ItemSelecionado { get; set; }
     /// <summary>Item pedido explicitamente na URL (?ItemId=) — só ele abre; sem isso, tudo recolhido.</summary>
@@ -102,7 +107,13 @@ public class DetailsModel(
             PropostasPagina = 1;
             Propostas = TodasPropostasPorItem.GetValueOrDefault(ItemId.Value) ?? [];
         }
-        var messagesQuery = db.Messages.AsNoTracking().Where(m => m.ProcessId == id);
+        var todasMensagens = db.Messages.AsNoTracking().Where(m => m.ProcessId == id);
+        var quantidadePorItem = await todasMensagens.GroupBy(m => m.IdentificadorItem ?? "")
+            .Select(g => new { g.Key, Quantidade = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Quantidade);
+        TotalMensagensCertame = quantidadePorItem.Values.Sum();
+        OpcoesFiltroMensagens = ComprasMonitor.Web.Infrastructure.FiltroMensagensItem.Opcoes(quantidadePorItem, ItensOrdenados);
+        if (string.IsNullOrWhiteSpace(MensagensItem)) MensagensItem = null;
+        var messagesQuery = ComprasMonitor.Web.Infrastructure.FiltroMensagensItem.Aplicar(todasMensagens, MensagensItem);
         TotalMensagens = await messagesQuery.CountAsync();
         MensagensPagina = Math.Clamp(MensagensPagina, 1, PaginasMensagens);
         Mensagens = await messagesQuery.OrderByDescending(m => m.DataHoraPortal).ThenByDescending(m => m.Id)
