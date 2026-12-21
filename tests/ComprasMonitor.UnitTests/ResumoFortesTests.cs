@@ -52,6 +52,44 @@ public class ResumoFortesTests
     };
 
     [Fact]
+    public void Montar_MostraDataDePublicacao_OuInicioDasPropostas()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var publicada = Op("PUB");
+        publicada.PublishedAt = new DateTimeOffset(2026, 12, 17, 12, 30, 0, TimeSpan.Zero); // 09:30 em Brasília
+        var semData = Op("SEM");
+        var soInicio = Op("INICIO");
+        soInicio.ProposalStartAt = new DateTimeOffset(2026, 12, 15, 11, 0, 0, TimeSpan.Zero);
+        var outra = Op("OUTRA", score: 40);
+        outra.PublishedAt = new DateTimeOffset(2026, 12, 18, 2, 0, 0, TimeSpan.Zero); // 17/12 23:00 em Brasília
+
+        var html = ResumoFortes.Montar([publicada, semData, soInicio], new HashSet<Guid>(), [outra], null, "https://m", completo: true, now)!.Html;
+
+        Assert.Equal(2, html.Split("publicado em 17/12/2026").Length - 1);
+        Assert.Equal(2, html.Split("publicado em").Length - 1);
+        Assert.Equal(1, html.Split("propostas desde 15/12/2026").Length - 1); // sem publicação, vale o início das propostas
+    }
+
+    [Fact]
+    public void Montar_LevaLinkDoPncpOuDoPortalDeOrigem()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var pncp = Op("PNCP");
+        pncp.DetailUrl = "https://pncp.gov.br/app/editais/00394460000141/2026/1";
+        var mural = Op("MURAL");
+        mural.Portal = "fieb";
+        mural.SourceUrl = "https://portal.exemplo.com.br/edital?id=1&x=2";
+        var semUrl = Op("SEM");
+        semUrl.DetailUrl = "javascript:alert(1)";
+
+        var html = ResumoFortes.Montar([pncp, mural, semUrl], new HashSet<Guid>(), null, null, "https://m", completo: true, now)!.Html;
+
+        Assert.Contains("<a href=\"https://pncp.gov.br/app/editais/00394460000141/2026/1\" style=\"color:#2563eb\">PNCP</a>", html);
+        Assert.Contains("<a href=\"https://portal.exemplo.com.br/edital?id=1&amp;x=2\" style=\"color:#2563eb\">Portal</a>", html);
+        Assert.DoesNotContain("javascript:", html);
+    }
+
+    [Fact]
     public void Montar_CompletoTrazTodas_ForaDisso_SoAsNaoEnviadas()
     {
         var now = DateTimeOffset.UtcNow;

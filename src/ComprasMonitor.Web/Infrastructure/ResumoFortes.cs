@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using ComprasMonitor.Collector.Opportunities;
+using ComprasMonitor.Domain.Connectors;
 using ComprasMonitor.Domain.Entities;
 using ComprasMonitor.Persistence;
 using MailKit.Net.Smtp;
@@ -196,7 +197,7 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
             {
                 Id = o.Id, Portal = o.Portal, Connector = o.Connector, ExternalId = o.ExternalId, ProcessNumber = o.ProcessNumber,
                 Title = o.Title, Object = o.Object, BuyerEntity = o.BuyerEntity, BuyerUnit = o.BuyerUnit, Uf = o.Uf, City = o.City, Sphere = o.Sphere,
-                SessionAt = o.SessionAt, ProposalEndAt = o.ProposalEndAt, RelevanceScore = o.RelevanceScore,
+                SessionAt = o.SessionAt, ProposalEndAt = o.ProposalEndAt, PublishedAt = o.PublishedAt, ProposalStartAt = o.ProposalStartAt, RelevanceScore = o.RelevanceScore,
                 DetailUrl = o.DetailUrl, SourceUrl = o.SourceUrl
             })
             .ToListAsync(ct);
@@ -274,6 +275,27 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
             });
     }
 
+    /// <summary>" · publicado em 17/12/2026" quando o portal informa a data de publicação (no PNCP,
+    /// a "Data de divulgação no PNCP"); sem ela, " · propostas desde 17/12/2026" (início do
+    /// recebimento de propostas), que dá a mesma noção de quão recente é o edital. Vazio quando o
+    /// portal não informa nenhuma das duas — a maioria dos murais.</summary>
+    public static string Publicacao(Opportunity o) =>
+        o.PublishedAt is { } p ? $" · publicado em {BrasiliaTime.Format(p, "dd/MM/yyyy")}"
+        : o.ProposalStartAt is { } i ? $" · propostas desde {BrasiliaTime.Format(i, "dd/MM/yyyy")}"
+        : "";
+
+    /// <summary>Link para a página do edital onde ele foi coletado (no PNCP, a página
+    /// pncp.gov.br/app/editais/...), rotulado "PNCP" ou "Portal". Vazio quando o conector não tem
+    /// URL http(s) — o vendedor ainda chega por "Abrir" no Monitor.</summary>
+    public static string LinkPortal(Opportunity o)
+    {
+        var url = o.DetailUrl ?? o.SourceUrl;
+        if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            return "";
+        var rotulo = o.Portal == PortalIds.Pncp ? "PNCP" : "Portal";
+        return $"<a href=\"{WebUtility.HtmlEncode(url)}\" style=\"color:#2563eb\">{rotulo}</a>";
+    }
+
     public static string Link(string? urlBase, Guid opportunityId) =>
         $"{(urlBase ?? "").TrimEnd('/')}/Oportunidades/Fortes#opp-{opportunityId}";
 
@@ -310,9 +332,10 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
                 sb.Append("<tr>");
                 sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)}{(o.BuyerUnit is null ? "" : $"<br><span style=\"color:#6b7280\">{E(o.BuyerUnit)}</span>")}</td>");
                 sb.Append($"<td style=\"{td}\">{E(o.Uf)}</td><td style=\"{td}\">{E(o.City)}</td>");
-                sb.Append($"<td style=\"{td}\"><strong>{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)}</strong>{nova}<br>{E(objeto)}<br><span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
+                sb.Append($"<td style=\"{td}\"><strong>{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)}</strong>{nova}<br>{E(objeto)}<br><span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}{Publicacao(o)}</span></td>");
                 sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
-                sb.Append($"<td style=\"{td}\"><a href=\"{E(Link(urlBase, o.Id))}\" style=\"color:#2563eb\">Abrir</a></td>");
+                var portal = LinkPortal(o);
+                sb.Append($"<td style=\"{td};white-space:nowrap\"><a href=\"{E(Link(urlBase, o.Id))}\" style=\"color:#2563eb\">Abrir</a>{(portal == "" ? "" : $"<br>{portal}")}</td>");
                 sb.Append("</tr>");
             }
         }
@@ -335,14 +358,11 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
                     foreach (var o in itens)
                     {
                         var certame = OpportunityFilters.CertameAt(o) is { } c ? BrasiliaTime.Format(c) : "não informado";
-                        var portal = o.DetailUrl ?? o.SourceUrl;
-                        var link = portal is not null && Uri.TryCreate(portal, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
-                            ? $"<a href=\"{E(portal)}\" style=\"color:#2563eb\">Portal</a>" : "";
                         sb.Append("<tr>");
                         sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)} · {E(o.Uf)}</td>");
-                        sb.Append($"<td style=\"{td}\">{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)} <span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
+                        sb.Append($"<td style=\"{td}\">{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)} <span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}{Publicacao(o)}</span></td>");
                         sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
-                        sb.Append($"<td style=\"{td}\">{link}</td>");
+                        sb.Append($"<td style=\"{td}\">{LinkPortal(o)}</td>");
                         sb.Append("</tr>");
                     }
                 }

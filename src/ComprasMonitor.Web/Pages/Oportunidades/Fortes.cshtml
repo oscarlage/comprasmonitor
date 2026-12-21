@@ -145,6 +145,14 @@
             {
                 <div class="small text-muted mt-1">@opp.BuyerEntity@(opp.BuyerUnit is not null ? $" · {opp.BuyerUnit}" : "")</div>
             }
+            @if (opp.PublishedAt is { } publicacao)
+            {
+                <div class="small text-muted">Publicado em @BrasiliaTime.Format(publicacao, "dd/MM/yyyy")</div>
+            }
+            else if (opp.ProposalStartAt is { } inicio)
+            {
+                <div class="small text-muted">Início das propostas: @BrasiliaTime.Format(inicio, "dd/MM/yyyy")</div>
+            }
             <p class="mt-2 mb-1">@opp.Object</p>
             @if (opp.KeywordHits.Count > 0)
             {
