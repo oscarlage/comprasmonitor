@@ -310,19 +310,42 @@
     }
 </section>
 
-<details id="mensagens" class="cm-card mb-4 cm-secao" open="@(Model.MensagensPagina > 1)">
+<details id="mensagens" class="cm-card mb-4 cm-secao" open="@(Model.MensagensPagina > 1 || Model.MensagensItem is not null)">
     <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Mensagens do certame</h2>
-            <p class="cm-card-subtitle">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagens mensagem(ns) coletada(s).</p>
+            <p class="cm-card-subtitle">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagensCertame mensagem(ns) coletada(s)@(Model.MensagensItem is not null ? $" · {Model.TotalMensagens} no filtro" : "").</p>
         </div>
     </summary>
+    @if (Model.OpcoesFiltroMensagens.Count > 1 || Model.MensagensItem is not null)
+    {
+        <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3" action="@Url.Page("Details", new { id = Model.Processo.Id })#mensagens">
+            @if (Model.ItemExpandido is { } expandido) { <input type="hidden" name="ItemId" value="@expandido" /> }
+            <div>
+                <label for="filtro-mensagens-item" class="form-label small mb-1">Filtrar por item</label>
+                <select id="filtro-mensagens-item" name="MensagensItem" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="" selected="@(Model.MensagensItem is null)">Todos os itens (@Model.TotalMensagensCertame)</option>
+                    @foreach (var opcao in Model.OpcoesFiltroMensagens)
+                    {
+                        <option value="@opcao.Valor" selected="@(Model.MensagensItem == opcao.Valor)">@opcao.Rotulo (@opcao.Quantidade)</option>
+                    }
+                </select>
+            </div>
+            <noscript><button type="submit" class="btn btn-sm btn-ghost">Filtrar</button></noscript>
+            @if (Model.MensagensItem is not null)
+            {
+                <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemExpandido" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Limpar filtro</a>
+            }
+        </form>
+    }
     @if (Model.Mensagens.Count == 0)
     {
         <partial name="_EmptyState" model="@(new ComprasMonitor.Web.Pages.Shared.EmptyStateModel(
             Icon: "chat-left-text",
-            Title: "Nenhuma mensagem registrada",
-            Description: "Mensagens e eventos do processo aparecerão aqui. Abra o chat do certame com a extensão ativa."))" />
+            Title: Model.MensagensItem is null ? "Nenhuma mensagem registrada" : "Nenhuma mensagem para este filtro",
+            Description: Model.MensagensItem is null
+                ? "Mensagens e eventos do processo aparecerão aqui. Abra o chat do certame com a extensão ativa."
+                : "Escolha outro item ou limpe o filtro para ver todas as mensagens do certame."))" />
     }
     else
     {
@@ -333,7 +356,11 @@
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
                     <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
                     @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
-                    <span>@(mensagem.IdentificadorItem is { } ident ? $"Item {ident}" : "Certame")</span>
+                    @if (mensagem.IdentificadorItem is { Length: > 0 } ident)
+                    {
+                        <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemExpandido" asp-route-MensagensItem="@ident" asp-fragment="mensagens" title="Ver só as mensagens deste item">Item @ident</a>
+                    }
+                    else { <span>Certame</span> }
                 </div>
                 <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
                     Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
@@ -342,8 +369,8 @@
         }
         <nav aria-label="Páginas das mensagens" class="d-flex align-items-center gap-2 mt-3">
             <span class="cm-meta">Página @Model.MensagensPagina de @Model.PaginasMensagens</span>
-            @if (Model.MensagensPagina > 1) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina - 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais recentes</a> }
-            @if (Model.MensagensPagina < Model.PaginasMensagens) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensPagina="@(Model.MensagensPagina + 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais antigas</a> }
+            @if (Model.MensagensPagina > 1) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensItem="@Model.MensagensItem" asp-route-MensagensPagina="@(Model.MensagensPagina - 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais recentes</a> }
+            @if (Model.MensagensPagina < Model.PaginasMensagens) { <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemId" asp-route-PropostasPagina="@Model.PropostasPagina" asp-route-MensagensItem="@Model.MensagensItem" asp-route-MensagensPagina="@(Model.MensagensPagina + 1)" asp-fragment="mensagens" class="btn btn-sm btn-ghost">Mais antigas</a> }
         </nav>
     }
 </details>
