@@ -143,4 +143,46 @@ public class IngestEndpointTests
         Assert.Contains("HOSPITAL X", registrado.ResponseBody);
         Assert.Equal("HOSPITAL X", (await f.Db.Processes.SingleAsync()).OrgaoNome);
     }
+
+    /// <summary>
+    /// Falha isolada por captura: um parser que lança no meio do processamento (aqui,
+    /// participante da proposta divergente da URL, depois de o item já ter sido gravado) não
+    /// derruba o lote — a gravação parcial dela é desfeita pelo savepoint, ela volta como
+    /// "ErroProcessamento" e as capturas válidas, antes e depois dela, são gravadas.
+    /// </summary>
+    [Fact]
+    public async Task ParserQueLanca_EhReportadoIndividualmente_DemaisCapturasSaoGravadas()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        const string participacoes = $"/comprasnet-fase-externa/public/v1/compras/{Compra}/em-selecao-fornecedores/participacoes";
+        var invalida = Capture($"{participacoes}/12345678000190/itens/-1/itens-grupo/propostas",
+            """[{"numero":7,"tipo":"S","identificador":"7","descricao":"Parcial","propostaItem":{"participante":{"identificacao":"99999999000199","nome":"Outro"},"valores":{"valorPropostaInicialOuLances":{"valorCalculado":{"valorUnitario":1,"valorTotal":1}}}}}]""");
+        var chat = Capture($"/comprasnet-mensagem/v2/chat/{Compra}?page=0",
+            """[{"chaveMensagemNaOrigem":"0b8f5a9e-1c2d-4e3f-8a9b-0c1d2e3f4a5b","texto":"Bom dia","categoria":"9","dataHora":"2026-09-14 12:44:11.075"}]""");
+        var valida = Capture($"{participacoes}/11111111000111/itens/-1/itens-grupo/propostas",
+            """[{"numero":1,"tipo":"S","identificador":"1","descricao":"Wireless","propostaItem":{"participante":{"identificacao":"11111111000111","nome":"Fornecedor"},"marcaFabricante":"Marca","valores":{"valorPropostaInicialOuLances":{"valorCalculado":{"valorUnitario":1600,"valorTotal":480000}}}}}]""");
+
+        var result = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [invalida, chat, valida]), default));
+
+        var erro = Assert.Single(result.Value!.Resultados, r => r.ClassificadoComo == "ErroProcessamento");
+        Assert.False(erro.Processado);
+        Assert.Contains("/participacoes/12345678000190/", erro.Url);
+        Assert.Equal(2, result.Value.Resultados.Count(r => r.Processado));
+
+        // A captura que falhou não deixou item parcial nem auditoria; a válida posterior gravou.
+        var item = Assert.Single(await f.Db.ProcessItems.ToListAsync());
+        Assert.Equal(1, item.Numero);
+        Assert.Single(await f.Db.Proposals.ToListAsync());
+        Assert.Single(await f.Db.Messages.ToListAsync());
+        Assert.Equal(2, await f.Db.ApiRequests.CountAsync());
+
+        // Alterações no Process feitas antes da falha (chat) sobrevivem à limpeza do tracker.
+        var process = await f.Db.Processes.AsNoTracking().SingleAsync();
+        Assert.NotNull(process.LastMessageAt);
+        Assert.NotNull(process.LastSyncAt);
+        var syncRun = await f.Db.SyncRuns.SingleAsync();
+        Assert.Contains("Participante da proposta diverge da URL.", syncRun.ErrorMessage);
+    }
 }

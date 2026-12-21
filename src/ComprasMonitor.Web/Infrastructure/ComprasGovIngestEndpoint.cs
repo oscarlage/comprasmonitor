@@ -126,8 +126,18 @@ public static class ComprasGovIngestEndpoint
         return Results.Ok(new CoberturaResponse(comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes));
     }
 
+    /// <summary>
+    /// Processa o lote de capturas numa transação única, mas com falha isolada por captura:
+    /// cada uma roda sob um savepoint próprio. Se o parser de uma captura lançar (JSON fora do
+    /// formato, participante divergente da URL...), o savepoint desfaz só as gravações dela — as
+    /// funções de ingestão chamam SaveChanges internamente, então sem isso sobrariam itens
+    /// parciais — e a captura volta como "ErroProcessamento" enquanto as demais seguem. Antes
+    /// do savepoint as alterações pendentes (ex.: Process.LastMessageAt) são gravadas, para que
+    /// limpar o change tracker após a falha não descarte o que capturas anteriores fizeram.
+    /// </summary>
     public static async Task<IResult> HandleAsync(
-        ComprasMonitorDbContext db, Guid companyId, IngestRequest payload, CancellationToken cancellationToken)
+        ComprasMonitorDbContext db, Guid companyId, IngestRequest payload, CancellationToken cancellationToken,
+        ILogger? logger = null)
     {
         // Processos exclusivos do PNCP possuem ComprasGovId nulo; nunca vinculá-los a uma captura sem ID.
         if (string.IsNullOrWhiteSpace(payload.ComprasGovId) || !Regex.IsMatch(payload.ComprasGovId, @"\A[0-9]{10,17}\z")
@@ -177,6 +187,8 @@ public static class ComprasGovIngestEndpoint
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({process.Id.ToString()}, 0))", cancellationToken);
 
         var resultados = new List<IngestResultado>();
+        var falhas = new List<string>();
+        var indice = 0;
 
         foreach (var captura in capturas.OrderBy(c => ComprasGovIngestion.ClassifyUrl(c.Url)?.Kind == "PropostasParticipante" ? 1 : 0))
         {
@@ -195,96 +207,120 @@ public static class ComprasGovIngestEndpoint
             var (kind, match) = classified.Value;
             int? novos = null;
 
-            switch (kind)
+            // Grava o pendente antes do savepoint: após uma falha o change tracker é limpo, e
+            // só o que já está no banco (dentro da transação) sobrevive.
+            await db.SaveChangesAsync(cancellationToken);
+            var savepoint = $"captura_{indice++}";
+            await transaction.CreateSavepointAsync(savepoint, cancellationToken);
+            try
             {
-                case "Itens":
-                    using (var compraDoc = JsonDocument.Parse(captura.Body))
-                    {
-                        var root = compraDoc.RootElement;
-                        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("numeroUasg", out _))
+                switch (kind)
+                {
+                    case "Itens":
+                        using (var compraDoc = JsonDocument.Parse(captura.Body))
                         {
-                            if (root.TryGetProperty("nomeUasg", out var nome)) process.OrgaoNome = nome.GetString();
-                            if (root.TryGetProperty("objeto", out var objeto)) process.Object = objeto.GetString();
-                            if (root.TryGetProperty("modoDisputa", out var modo)) process.ModoDisputa = modo.GetString();
-                            if (root.TryGetProperty("criterioJulgamento", out var criterio)) process.CriterioJulgamento = criterio.GetString();
-                            kind = "Compra";
-                            await ComprasGovIngestion.RecordApiRequestAsync(
-                                db, process.Id, "comprasnet-fase-externa", "compra", ApiRequestSource.Extensao,
-                                captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                            break;
+                            var root = compraDoc.RootElement;
+                            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("numeroUasg", out _))
+                            {
+                                if (root.TryGetProperty("nomeUasg", out var nome)) process.OrgaoNome = nome.GetString();
+                                if (root.TryGetProperty("objeto", out var objeto)) process.Object = objeto.GetString();
+                                if (root.TryGetProperty("modoDisputa", out var modo)) process.ModoDisputa = modo.GetString();
+                                if (root.TryGetProperty("criterioJulgamento", out var criterio)) process.CriterioJulgamento = criterio.GetString();
+                                kind = "Compra";
+                                await ComprasGovIngestion.RecordApiRequestAsync(
+                                    db, process.Id, "comprasnet-fase-externa", "compra", ApiRequestSource.Extensao,
+                                    captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                                break;
+                            }
                         }
-                    }
-                    await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-fase-externa", "itens", ApiRequestSource.Extensao,
-                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    var itens = await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
-                    novos = itens.Count(r => r.IsNew);
-                    var idsAlterados = itens.Where(r => r.WasChanged).Select(r => r.ItemId).ToList();
-                    if (idsAlterados.Count > 0)
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-fase-externa", "itens", ApiRequestSource.Extensao,
+                            captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        var itens = await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
+                        novos = itens.Count(r => r.IsNew);
+                        var idsAlterados = itens.Where(r => r.WasChanged).Select(r => r.ItemId).ToList();
+                        if (idsAlterados.Count > 0)
+                        {
+                            var itensAlterados = await db.ProcessItems.Where(i => idsAlterados.Contains(i.Id)).ToListAsync(cancellationToken);
+                            await ComprasMonitor.Collector.Alerting.AlertEngine.EvaluateItensAlteradosAsync(db, companyId, process.Id, itensAlterados, cancellationToken);
+                        }
+                        break;
+
+                    case "Detalhamento":
                     {
-                        var itensAlterados = await db.ProcessItems.Where(i => idsAlterados.Contains(i.Id)).ToListAsync(cancellationToken);
-                        await ComprasMonitor.Collector.Alerting.AlertEngine.EvaluateItensAlteradosAsync(db, companyId, process.Id, itensAlterados, cancellationToken);
+                        var numero = int.Parse(match.Groups["numero"].Value);
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-fase-externa", $"itens/{numero}/detalhamento", ApiRequestSource.Extensao,
+                            captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        await ComprasGovIngestion.IngestDetalhamentoAsync(db, process.Id, numero, captura.Body, cancellationToken);
+                        break;
                     }
-                    break;
 
-                case "Detalhamento":
-                {
-                    var numero = int.Parse(match.Groups["numero"].Value);
-                    await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-fase-externa", $"itens/{numero}/detalhamento", ApiRequestSource.Extensao,
-                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    await ComprasGovIngestion.IngestDetalhamentoAsync(db, process.Id, numero, captura.Body, cancellationToken);
-                    break;
+                    case "Propostas":
+                    {
+                        var numero = int.Parse(match.Groups["numero"].Value);
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-fase-externa", $"itens/{numero}/propostas", ApiRequestSource.Extensao,
+                            captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
+                        var propostas = await ComprasGovIngestion.IngestPropostasAsync(db, process.Id, numero, captura.Body, cancellationToken);
+                        novos = propostas.NewCount;
+                        break;
+                    }
+
+                    case "PropostasParticipante":
+                        novos = await ComprasGovIngestion.IngestPropostasParticipanteAsync(db, process.Id,
+                            int.Parse(match.Groups["numero"].Value), match.Groups["participante"].Value, captura.Body, cancellationToken);
+                        await ComprasGovIngestion.RecordApiRequestAsync(db, process.Id, "comprasnet-fase-externa",
+                            "itens-grupo/propostas-participante", ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        break;
+
+                    case "ChatPage":
+                    {
+                        var page = QueryHelpers.ParseQuery(new Uri(new Uri("https://cnetmobile.estaleiro.serpro.gov.br"), captura.Url).Query).TryGetValue("page", out var pageValues)
+                            && int.TryParse(pageValues, out var parsedPage)
+                            ? parsedPage
+                            : 0;
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-mensagem", $"chat?page={page}", ApiRequestSource.Extensao,
+                            captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        var (newCount, _, _) = await ComprasGovIngestion.IngestChatPageAsync(db, companyId, process.Id, captura.Body, cancellationToken);
+                        novos = newCount;
+                        if (newCount > 0) process.LastMessageAt = DateTimeOffset.UtcNow;
+                        break;
+                    }
+
+                    case "Informativos":
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-fase-externa",
+                            match.Groups["subtipo"] is { Success: true } subtipo ? $"quadro-informativo/{subtipo.Value}" : "informativos",
+                            ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        novos = await ComprasGovIngestion.IngestInformativosAsync(db, companyId, process.Id, captura.Body, cancellationToken);
+                        break;
+
+                    case "ResponsavelOperacao":
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-fase-externa", "responsavel-operacao-compra", ApiRequestSource.Extensao,
+                            captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        await ComprasGovIngestion.IngestResponsavelOperacaoAsync(db, process.Id, captura.Body, cancellationToken);
+                        break;
                 }
-
-                case "Propostas":
-                {
-                    var numero = int.Parse(match.Groups["numero"].Value);
-                    await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-fase-externa", $"itens/{numero}/propostas", ApiRequestSource.Extensao,
-                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    await ComprasGovIngestion.IngestItensAsync(db, process.Id, captura.Body, cancellationToken);
-                    var propostas = await ComprasGovIngestion.IngestPropostasAsync(db, process.Id, numero, captura.Body, cancellationToken);
-                    novos = propostas.NewCount;
-                    break;
-                }
-
-                case "PropostasParticipante":
-                    novos = await ComprasGovIngestion.IngestPropostasParticipanteAsync(db, process.Id,
-                        int.Parse(match.Groups["numero"].Value), match.Groups["participante"].Value, captura.Body, cancellationToken);
-                    await ComprasGovIngestion.RecordApiRequestAsync(db, process.Id, "comprasnet-fase-externa",
-                        "itens-grupo/propostas-participante", ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    break;
-
-                case "ChatPage":
-                {
-                    var page = QueryHelpers.ParseQuery(new Uri(new Uri("https://cnetmobile.estaleiro.serpro.gov.br"), captura.Url).Query).TryGetValue("page", out var pageValues)
-                        && int.TryParse(pageValues, out var parsedPage)
-                        ? parsedPage
-                        : 0;
-                    await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-mensagem", $"chat?page={page}", ApiRequestSource.Extensao,
-                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    var (newCount, _, _) = await ComprasGovIngestion.IngestChatPageAsync(db, companyId, process.Id, captura.Body, cancellationToken);
-                    novos = newCount;
-                    if (newCount > 0) process.LastMessageAt = DateTimeOffset.UtcNow;
-                    break;
-                }
-
-                case "Informativos":
-                    await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-fase-externa",
-                        match.Groups["subtipo"] is { Success: true } subtipo ? $"quadro-informativo/{subtipo.Value}" : "informativos",
-                        ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    novos = await ComprasGovIngestion.IngestInformativosAsync(db, companyId, process.Id, captura.Body, cancellationToken);
-                    break;
-
-                case "ResponsavelOperacao":
-                    await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-fase-externa", "responsavel-operacao-compra", ApiRequestSource.Extensao,
-                        captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    await ComprasGovIngestion.IngestResponsavelOperacaoAsync(db, process.Id, captura.Body, cancellationToken);
-                    break;
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.ReleaseSavepointAsync(savepoint, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger?.LogWarning(ex, "Falha ao processar captura {Tipo} ({Url}) do processo {ProcessId}; demais capturas do lote seguem.",
+                    kind, captura.Url, process.Id);
+                await transaction.RollbackToSavepointAsync(savepoint, cancellationToken);
+                // Entidades parciais da captura (novas ou marcadas como gravadas antes do
+                // rollback) não refletem mais o banco: descarta tudo e recarrega o Process.
+                db.ChangeTracker.Clear();
+                var processId = process.Id;
+                process = await db.Processes.FirstAsync(p => p.Id == processId, cancellationToken);
+                falhas.Add($"{kind}: {ex.GetType().Name}: {ex.Message}");
+                resultados.Add(new IngestResultado(captura.Url, "ErroProcessamento", false, null));
+                continue;
             }
 
             resultados.Add(new IngestResultado(captura.Url, kind, true, novos));
@@ -308,6 +344,7 @@ public static class ComprasGovIngestEndpoint
                 ProposalsFound = Novos("Propostas", "PropostasParticipante"),
                 MessagesNew = Novos("ChatPage"),
                 InformativosNew = Novos("Informativos"),
+                ErrorMessage = falhas.Count > 0 ? Truncar(string.Join(" | ", falhas), 2000) : null,
             });
             process.LastSyncAt = DateTimeOffset.UtcNow;
             await ProcessSourceUpsert.EnsureAsync(
@@ -320,4 +357,6 @@ public static class ComprasGovIngestEndpoint
 
         return Results.Ok(new IngestResponse(process.Id, resultados));
     }
+
+    private static string Truncar(string texto, int max) => texto.Length <= max ? texto : texto[..max];
 }

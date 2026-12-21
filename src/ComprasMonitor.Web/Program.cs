@@ -189,7 +189,7 @@ ComprasMonitor.Web.Infrastructure.Integracao3ip.AuthCoreLogin.Map(app);
 // ComprasMonitorDbContext injetado por DI (esse é escopado pelo cookie de sessão; aqui a
 // empresa vem da chave de API, resolvida antes de existir qualquer CompanyId conhecida).
 app.MapPost("/api/ingest/comprasgov", async (
-    HttpRequest request, IngestRequest payload, IConfiguration config, CancellationToken cancellationToken) =>
+    HttpRequest request, IngestRequest payload, IConfiguration config, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
 {
     var connectionString = config.GetConnectionString("ComprasMonitor")!;
     var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
@@ -197,7 +197,8 @@ app.MapPost("/api/ingest/comprasgov", async (
         return Results.Unauthorized();
 
     await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
-    return await ComprasGovIngestEndpoint.HandleAsync(db, companyId.Value, payload, cancellationToken);
+    return await ComprasGovIngestEndpoint.HandleAsync(db, companyId.Value, payload, cancellationToken,
+        loggerFactory.CreateLogger(typeof(ComprasGovIngestEndpoint)));
 });
 
 // Fila de certames cadastrados para o painel da extensão — o usuário escolhe, com um clique
