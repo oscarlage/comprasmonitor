@@ -31,17 +31,23 @@ public static class ComprasGovIngestion
     /// (capturado em produção, HTTP 206, ver docs/ingest-chat-api-v2.md); a rota antiga
     /// <c>/comprasnet-mensagem/v2/chat/{id}</c> continua aceita para reprocessar capturas
     /// anteriores. Sem a variante "api/", toda página do chat voltava "Desconhecido".
+    /// Fase externa: na mesma mudança o portal passou a chamar
+    /// <c>/comprasnet-fase-externa/api/v1/...</c> (enums e captcha/configuracao vistos em
+    /// DiagnosticCaptures em 21/12/2026), e nenhum item/proposta do certame era gravado. O
+    /// <c>api/</c> opcional logo após o nome do serviço segue essa convenção; capturas sem
+    /// classificador ficam registradas como "nao-classificado:" (ver
+    /// ComprasGovIngestEndpoint) para confirmar a rota exata.
     /// </summary>
     public static readonly (Regex Pattern, string Kind)[] Classifiers =
     [
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/informativos"), "Informativos"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
         (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v2/chat/[^/?]+/?(?:\?|$)"), "ChatPage"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
     ];
 
     /// <summary>Classifica uma URL capturada; retorna null quando nada bate.</summary>

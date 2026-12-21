@@ -180,3 +180,81 @@ public class IngestChatApiV2Tests
         Assert.Equal(mensagens, resultado.Mensagens.Count);
     }
 }
+
+/// <summary>
+/// Mesma mudança de rota na fase externa: DiagnosticCaptures de 21/12/2026 mostram
+/// /comprasnet-fase-externa/api/v1/..., e nenhum item/proposta do certame era gravado.
+/// </summary>
+public class IngestFaseExternaApiTests
+{
+    private const string Compra = "15812205004492026";
+
+    private static async Task Seed(TestDbContextFactory f)
+    {
+        f.Db.Companies.Add(new Company { Id = f.CompanyId, Name = "Teste", Document = "12345678000190" });
+        f.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = f.CompanyId, ComprasGovId = Compra });
+        await f.Db.SaveChangesAsync();
+    }
+
+    private static IngestCaptura Capture(string url, string body, int status = 200) => new(url, status, body, DateTimeOffset.UtcNow);
+
+    [Theory]
+    [InlineData("/comprasnet-fase-externa/api/public/v1/compras/15812205004492026", "Itens")]
+    [InlineData("/comprasnet-fase-externa/api/public/v1/compras/15812205004492026/itens/3/detalhamento", "Detalhamento")]
+    [InlineData("/comprasnet-fase-externa/api/public/v1/compras/15812205004492026/itens/-1/propostas", "Propostas")]
+    [InlineData("/comprasnet-fase-externa/api/public/v1/compras/15812205004492026/em-selecao-fornecedores/participacoes/12345678000190/itens/-1/itens-grupo/propostas", "PropostasParticipante")]
+    [InlineData("/comprasnet-fase-externa/api/public/v1/compras/15812205004492026/informativos", "Informativos")]
+    [InlineData("/comprasnet-fase-externa/api/public/v1/compras/15812205004492026/quadro-informativo/avisos", "Informativos")]
+    [InlineData("/comprasnet-fase-externa/api/v1/compras/15812205004492026/responsavel-operacao-compra", "ResponsavelOperacao")]
+    public void ClassifyUrl_AceitaPrefixoApiNaFaseExterna(string url, string esperado)
+        => Assert.Equal(esperado, ComprasGovIngestion.ClassifyUrl(url)?.Kind);
+
+    [Theory]
+    [InlineData("/comprasnet-fase-externa/api/v1/enums")]
+    [InlineData("/comprasnet-fase-externa/api/v1/captcha/configuracao")]
+    public void ClassifyUrl_IgnoraRotasDeApoioDoPortal(string url)
+        => Assert.Null(ComprasGovIngestion.ClassifyUrl(url));
+
+    [Fact]
+    public async Task ItensEPropostasNaRotaApi_SaoGravados()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var itens = Capture($"/comprasnet-fase-externa/api/public/v1/compras/{Compra}?captcha=x",
+            """{"grupos":[],"itens":[{"numero":1,"tipo":"I","identificador":"1","descricao":"Switch"}]}""");
+        var propostas = Capture($"/comprasnet-fase-externa/api/public/v1/compras/{Compra}/itens/1/propostas",
+            """{"numero":1,"tipo":"I","identificador":"1","propostasItem":[{"participante":{"identificacao":"12345678000190","nome":"Fornecedor"},"valores":{"valorPropostaInicialOuLances":{"valorCalculado":{"valorTotal":1000}}}}]}""", 206);
+
+        var resposta = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [itens, propostas]), default)).Value!;
+
+        Assert.All(resposta.Resultados, r => Assert.True(r.Processado));
+        Assert.Single(await f.Db.ProcessItems.ToListAsync());
+        Assert.Single(await f.Db.Proposals.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CapturaSemClassificador_FicaRegistradaSemQuery()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var desconhecida = Capture($"/comprasnet-fase-externa/public/api/v9/compras/{Compra}/coisa-nova?captcha=segredo&x=1", """{"a":1}""");
+
+        var resposta = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [desconhecida]), default)).Value!;
+
+        var resultado = Assert.Single(resposta.Resultados);
+        Assert.Equal("Desconhecido", resultado.ClassificadoComo);
+        Assert.False(resultado.Processado);
+        var registro = await f.Db.ApiRequests.SingleAsync();
+        Assert.Equal($"nao-classificado:/comprasnet-fase-externa/public/api/v9/compras/{Compra}/coisa-nova", registro.Endpoint);
+        Assert.Equal("comprasnet-fase-externa", registro.Service);
+        Assert.DoesNotContain("segredo", registro.Endpoint);
+        Assert.Null((await f.Db.Processes.SingleAsync()).LastSyncAt);
+        Assert.Empty(await f.Db.SyncRuns.ToListAsync());
+        var cobertura = Assert.IsType<Ok<CoberturaResponse>>(
+            await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.Null(cobertura.ChatUltimaCapturaEm);
+        Assert.Null(cobertura.InformativosUltimaCapturaEm);
+    }
+}
