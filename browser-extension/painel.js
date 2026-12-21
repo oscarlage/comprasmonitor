@@ -1,0 +1,149 @@
+// Aviso no canto da página do certame: o que já foi capturado nesta tela, o que falta e o
+// botão "Próximo pendente". Só fala com o service worker da extensão — não requisita nada ao
+// portal nem mexe na página dele (vive num shadow DOM próprio). A navegação acontece apenas
+// num clique real do usuário (isTrusted), um item por clique: ver ADENDO 3/4 de
+// COMPRASGOV_API_MAPEADA.md.
+(() => {
+  const C = ComprasMonitorComum;
+  let urlAtual = null;
+  let pagina = null;
+  let capturados = new Set();
+  let ui = null;
+
+  function criar(tag, texto, classe) {
+    const el = document.createElement(tag);
+    if (texto) el.textContent = texto;
+    if (classe) el.className = classe;
+    return el;
+  }
+
+  function montar() {
+    const host = document.createElement("div");
+    host.id = "comprasmonitor-painel";
+    const raiz = host.attachShadow({ mode: "open" });
+    const css = new CSSStyleSheet();
+    css.replaceSync(`
+      :host { all: initial; position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; }
+      section { font: 13px/1.4 system-ui, sans-serif; width: 270px; max-height: 60vh; overflow-y: auto; box-sizing: border-box;
+        color: #222; background: #fff; border: 1px solid #bbb; border-radius: 8px; padding: 10px 12px; box-shadow: 0 2px 10px #0003; }
+      header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+      header button { border: 0; background: none; font-size: 16px; cursor: pointer; padding: 0 4px; }
+      p { margin: 6px 0 0; } ul { margin: 4px 0 0; padding-left: 18px; }
+      .ok { color: #1a7f37; } .espera { color: #666; } .erro { color: #c0392b; }
+      .proximo { margin-top: 8px; width: 100%; padding: 6px; cursor: pointer; font: inherit; color: #fff; background: #1f5fbf; border: 0; border-radius: 5px; }
+      .proximo:disabled { opacity: .6; cursor: default; }
+      .recolhido > :not(header) { display: none; }
+    `);
+    raiz.adoptedStyleSheets = [css];
+
+    const caixa = criar("section");
+    caixa.setAttribute("aria-label", "ComprasMonitor");
+    const topo = criar("header");
+    const recolher = criar("button", "–");
+    recolher.setAttribute("aria-label", "Recolher ou expandir");
+    recolher.addEventListener("click", () => {
+      recolher.textContent = caixa.classList.toggle("recolhido") ? "+" : "–";
+    });
+    topo.append(criar("span", "ComprasMonitor"), recolher);
+
+    const captura = criar("p");
+    captura.setAttribute("role", "status");
+    const envio = criar("p");
+    const falta = criar("div");
+    const proximo = criar("button", "Próximo pendente", "proximo");
+    proximo.addEventListener("click", async (evento) => {
+      if (!evento.isTrusted || !pagina) return;
+      proximo.disabled = true;
+      const r = await pedir({ type: "PROXIMO", comprasGovId: pagina.comprasGovId, itemAtual: pagina.item });
+      proximo.disabled = false;
+      if (r.erro) mostrar(envio, r.erro, "erro");
+      else if (!r.item) mostrar(envio, r.aviso ?? "Nenhum outro item pendente.", r.aviso ? "erro" : "ok");
+    });
+
+    caixa.append(topo, captura, envio, falta, proximo);
+    raiz.append(caixa);
+    document.documentElement.append(host);
+    return { host, captura, envio, falta };
+  }
+
+  function mostrar(el, texto, classe) {
+    el.textContent = texto;
+    el.className = classe;
+  }
+
+  async function pedir(mensagem) {
+    try {
+      return (await chrome.runtime.sendMessage(mensagem)) ?? { erro: "Sem resposta da extensão." };
+    } catch {
+      return { erro: "Extensão atualizada — recarregue esta página." };
+    }
+  }
+
+  function mostrarCaptura() {
+    if (capturados.size === 0) mostrar(ui.captura, "Aguardando os dados desta página…", "espera");
+    else mostrar(ui.captura, `✓ Capturado: ${[...capturados].join("; ")}. Pode seguir.`, "ok");
+  }
+
+  async function atualizarFalta() {
+    const { comprasGovId } = pagina;
+    const r = await pedir({ type: "COBERTURA", comprasGovId });
+    if (pagina?.comprasGovId !== comprasGovId) return;
+    ui.falta.textContent = "";
+    if (r.erro) {
+      ui.falta.append(criar("p", r.erro, "erro"));
+      return;
+    }
+    const c = r.cobertura;
+    const aviso = C.avisoListaItens(c);
+    if (aviso) ui.falta.append(criar("p", aviso, "erro"));
+    if (c.itensConhecidos > 0)
+      ui.falta.append(criar("p", c.itensPendentes.length > 0 ? `Itens pendentes: ${c.itensPendentes.length}` : "Itens conhecidos: todos capturados."));
+    if (!c.chatUltimaCapturaEm) ui.falta.append(criar("p", "Chat: nunca capturado."));
+    else if (c.chatLacunas.length === 0) ui.falta.append(criar("p", "Chat: nenhuma página faltando até a última captura."));
+    else {
+      const lista = criar("ul");
+      for (const l of c.chatLacunas) lista.append(criar("li", C.textoLacuna(l)));
+      ui.falta.append(criar("p", "Falta no chat:"), lista);
+    }
+  }
+
+  // A SPA troca de tela sem recarregar o documento. Chamada também antes de tratar cada
+  // captura, para a primeira da tela nova não ser contada na anterior.
+  function sincronizar() {
+    if (location.href === urlAtual) return;
+    urlAtual = location.href;
+    const nova = C.lerPagina(urlAtual);
+    const mudouCertame = nova?.comprasGovId !== pagina?.comprasGovId;
+    pagina = nova;
+    capturados = new Set();
+    if (!pagina) {
+      ui?.host.remove();
+      ui = null;
+      return;
+    }
+    ui ??= montar();
+    mostrarCaptura();
+    mostrar(ui.envio, "", "");
+    if (mudouCertame) {
+      ui.falta.textContent = "";
+      atualizarFalta();
+    }
+  }
+
+  chrome.runtime.onMessage.addListener((m) => {
+    if (m?.type !== "CAPTURADO" && m?.type !== "ENVIO") return;
+    sincronizar();
+    if (!pagina || m.comprasGovId !== pagina.comprasGovId) return;
+    if (m.type === "CAPTURADO") {
+      capturados.add(m.descricao);
+      mostrarCaptura();
+      mostrar(ui.envio, "Envio ao ComprasMonitor em até 30 s, mesmo se você sair da página.", "espera");
+    } else {
+      mostrar(ui.envio, m.erro ?? "Enviado ao ComprasMonitor.", m.erro ? "erro" : "ok");
+      if (!m.erro) atualizarFalta();
+    }
+  });
+
+  setInterval(sincronizar, 500);
+  sincronizar();
+})();

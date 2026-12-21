@@ -79,7 +79,9 @@ palavras-chave próprias, abrangência da coleta, configurações de notificaç�
     lotes/itens, esclarecimentos, documentos e status.
   - Extensão de navegador (`browser-extension/`) → `POST /api/ingest/comprasgov`: mensagens,
     participantes e propostas em disputa, capturados da sessão do próprio usuário. Autenticada
-    por chave de API (`/Empresa/ChavesApi`). Descoberta dos processos vinculados ao CNPJ:
+    por chave de API (`/Empresa/ChavesApi`). O painel na página do certame mostra o que foi
+    capturado, o que falta (itens e trechos do chat) e abre o próximo item pendente, um por
+    clique: [docs/extensao-painel.md](docs/extensao-painel.md). Descoberta dos processos vinculados ao CNPJ:
     [docs/descoberta-processos-empresa.md](docs/descoberta-processos-empresa.md).
 - O coletor automático do Compras.gov via Playwright (`ComprasGovClient`) está **pausado**: o
   portal exige hCaptcha interativo e o projeto não contorna controles anti-automação. Detalhes em

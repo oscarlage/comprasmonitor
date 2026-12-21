@@ -541,7 +541,7 @@ public static class ComprasGovIngestion
         item.ValorEstimadoTotal, item.TipoVariacaoMinimaEntreLances, item.VariacaoMinimaEntreLances);
 
     /// <summary>`dataHora` do chat não declara fuso — assume-se horário de Brasília (ver Message.DataHoraPortal).</summary>
-    private static DateTime ParseBrasiliaDateTime(string text)
+    internal static DateTime ParseBrasiliaDateTime(string text)
     {
         if (DateTime.TryParseExact(text, "yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var exact))
             return TimeZoneInfo.ConvertTimeToUtc(exact, TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo"));

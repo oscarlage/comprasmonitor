@@ -1,0 +1,78 @@
+// Funções puras compartilhadas pelo service worker (importScripts), pelo popup e pelo painel
+// na página. Sem acesso a rede, storage ou DOM. Testes: tests/browser-extension/.
+var ComprasMonitorComum = (() => {
+  const PORTAL = "https://cnetmobile.estaleiro.serpro.gov.br";
+  const PAGINA_COMPRA = `${PORTAL}/comprasnet-web/public/compras/acompanhamento-compra`;
+
+  function portalUrl(comprasGovId) {
+    return `${PAGINA_COMPRA}?compra=${encodeURIComponent(comprasGovId)}`;
+  }
+
+  // Rota documentada em COMPRASGOV_API_MAPEADA.md §1 — página pública de um item específico.
+  function portalItemUrl(comprasGovId, numero) {
+    return `${PAGINA_COMPRA}/item/${encodeURIComponent(numero)}?compra=${encodeURIComponent(comprasGovId)}`;
+  }
+
+  /** Certame e item da página aberta no portal; null fora dele ou sem certame na URL. */
+  function lerPagina(url) {
+    let u;
+    try { u = new URL(url); } catch { return null; }
+    const comprasGovId = u.searchParams.get("compra");
+    if (u.origin !== PORTAL || !/^[0-9]{10,17}$/.test(comprasGovId ?? "")) return null;
+    const item = u.pathname.match(/\/item\/(-?\d+)(?:\/|$)/);
+    return { comprasGovId, item: item ? Number(item[1]) : null };
+  }
+
+  /**
+   * Próximo item a abrir: primeiro os que não têm propostas, depois os que só não têm
+   * detalhamento, sempre seguindo a numeração a partir do atual. O item atual nunca volta —
+   * se a página dele não carregou tudo, reabri-la em sequência prenderia o usuário nele.
+   */
+  function proximoPendente(itens, atual) {
+    const outros = itens.filter((i) => i.numero !== atual).sort((a, b) => a.numero - b.numero);
+    const semPropostas = outros.filter((i) => i.faltaPropostas);
+    const candidatos = semPropostas.length > 0 ? semPropostas : outros;
+    return candidatos.find((i) => atual === null || i.numero > atual) ?? candidatos[0] ?? null;
+  }
+
+  function dataHora(iso) {
+    return new Date(iso).toLocaleString("pt-BR", {
+      timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+  }
+
+  function textoLacuna({ de, ate, paginaAproximada }) {
+    if (!ate) return `mensagens depois de ${dataHora(de)} (abra a 1ª página)`;
+    const pagina = paginaAproximada ? ` (por volta da página ${paginaAproximada})` : "";
+    return de ? `entre ${dataHora(de)} e ${dataHora(ate)}${pagina}` : `antes de ${dataHora(ate)}, até o início do chat${pagina}`;
+  }
+
+  /** Aviso quando a lista de itens conhecida é menor que a da API oficial; null se está ok. */
+  function avisoListaItens({ itensConhecidos, itensOficiais }) {
+    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame.";
+    if (itensOficiais > itensConhecidos)
+      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame.`;
+    return null;
+  }
+
+  /** Nome legível do que foi capturado, para o painel; null para o que não interessa ao usuário. */
+  function descreverCaptura(url) {
+    const caminho = url.split("?")[0];
+    const item = caminho.match(/\/itens\/(-?\d+)/)?.[1];
+    if (/\/chat\/\d+\/itens\//.test(caminho)) return `chat do item ${item}`;
+    if (/\/chat\/\d+\/?$/.test(caminho)) {
+      const pagina = Number(url.match(/[?&]page=(\d+)/)?.[1] ?? 0);
+      return `chat, página ${pagina + 1}`;
+    }
+    if (/\/itens-grupo\/propostas$/.test(caminho)) return `propostas do fornecedor no grupo ${item}`;
+    if (/\/itens\/-?\d+\/propostas/.test(caminho)) return `propostas do item ${item}`;
+    if (/\/itens\/-?\d+\/detalhamento/.test(caminho)) return `detalhamento do item ${item}`;
+    if (/\/(informativos|quadro-informativo\/)/.test(caminho)) return "quadro informativo";
+    if (/\/compras\/\d+\/?$/.test(caminho)) return "dados do certame";
+    return null;
+  }
+
+  return { portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
+})();
+
+if (typeof module !== "undefined") module.exports = ComprasMonitorComum;

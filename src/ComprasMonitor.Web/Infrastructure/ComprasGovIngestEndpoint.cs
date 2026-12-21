@@ -28,9 +28,13 @@ public sealed record ItemPendente(int Numero, string Identificador, string? Desc
 
 /// <summary>Cobertura de captura de um certame: quando cada área foi vista pela última vez
 /// e quais itens ainda faltam — usado pelo painel da extensão pra indicar exatamente o que
-/// falta abrir, em vez do usuário adivinhar (ver popup.js).</summary>
+/// falta abrir, em vez do usuário adivinhar (ver popup.js). <c>ItensOficiais</c> é só a
+/// contagem da API de dados abertos: serve para avisar que a lista de itens capturada está
+/// incompleta, nunca para casar item com item (numeração sem correspondência confirmada,
+/// ver <see cref="ItemOficial"/>).</summary>
 public sealed record CoberturaResponse(
-    string ComprasGovId, DateTimeOffset? ChatUltimaCapturaEm, DateTimeOffset? InformativosUltimaCapturaEm, List<ItemPendente> ItensPendentes);
+    string ComprasGovId, DateTimeOffset? ChatUltimaCapturaEm, DateTimeOffset? InformativosUltimaCapturaEm, List<ItemPendente> ItensPendentes,
+    IReadOnlyList<LacunaChat> ChatLacunas, int ItensConhecidos, int ItensOficiais);
 
 /// <summary>
 /// Lógica do POST /api/ingest/comprasgov — alimentado pela extensão de navegador (captura
@@ -121,10 +125,25 @@ public static class ComprasGovIngestEndpoint
                 FaltaPropostas = !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/propostas"),
             })
             .Where(x => x.FaltaDetalhamento || x.FaltaPropostas)
+            // Ordem estável: o "Próximo pendente" da extensão percorre a lista em sequência.
+            .OrderBy(x => x.Item.Numero)
             .Select(x => new ItemPendente(x.Item.Numero, x.Item.Identificador, x.Item.Descricao, x.FaltaDetalhamento, x.FaltaPropostas))
             .ToList();
 
-        return Results.Ok(new CoberturaResponse(comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes));
+        const string prefixoChat = "chat?page=";
+        var paginasChat = await db.ApiRequests
+            .Where(r => r.ProcessId == process.Id && r.Endpoint.StartsWith(prefixoChat))
+            .Select(r => new { r.Endpoint, r.RequestedAt, r.ResponseBody })
+            .ToListAsync(cancellationToken);
+        var chatLacunas = CoberturaChat.Lacunas(paginasChat
+            .Where(p => int.TryParse(p.Endpoint.AsSpan(prefixoChat.Length), out _))
+            .Select(p => new PaginaChatCapturada(int.Parse(p.Endpoint.AsSpan(prefixoChat.Length)), p.RequestedAt, p.ResponseBody)));
+
+        var itensOficiais = await db.ItensOficiais.CountAsync(i => i.ProcessId == process.Id, cancellationToken);
+
+        return Results.Ok(new CoberturaResponse(
+            comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes,
+            chatLacunas, process.Items.Count(i => i.Tipo != "G"), itensOficiais));
     }
 
     /// <summary>Prefixo do Endpoint em ApiRequests das capturas sem classificador.</summary>
