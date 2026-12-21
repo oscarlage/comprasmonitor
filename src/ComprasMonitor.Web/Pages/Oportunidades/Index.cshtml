@@ -266,6 +266,14 @@
             {
                 <text>Abertura: <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(abertura)</strong> · </text>
             }
+            @if (opp.PublishedAt is { } publicacao)
+            {
+                <text>Publicado em <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(publicacao, "dd/MM/yyyy")</strong> · </text>
+            }
+            else if (opp.ProposalStartAt is { } inicio)
+            {
+                <text>Início das propostas: <strong>@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(inicio, "dd/MM/yyyy")</strong> · </text>
+            }
             Visto pela última vez em @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(opp.LastSeenAt)
             @if (opp.DetailUrl is not null)
             {

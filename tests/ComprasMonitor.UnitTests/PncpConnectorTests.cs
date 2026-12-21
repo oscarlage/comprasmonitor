@@ -12,6 +12,7 @@ public class PncpConnectorTests
         {"numeroControlePNCP":"00394460000141-1-{{{seq:D6}}}/2026","objetoCompra":"{{{objeto}}}",
         "numeroCompra":"PE-{{{seq}}}","anoCompra":2026,"sequencialCompra":{{{seq}}},"modalidadeNome":"Pregão eletrônico",
         "dataAberturaProposta":"2026-09-15T08:00:00","dataEncerramentoProposta":"{{{DateTime.Today.AddDays(5):yyyy-MM-dd}}}T10:00:00",
+        "dataPublicacaoPncp":"2026-12-17T09:30:00",
         "orgaoEntidade":{"cnpj":"00394460000141","razaoSocial":"Ministério Teste","esferaId":"M"},
         "unidadeOrgao":{"codigoUnidade":"1","nomeUnidade":"Administração","ufSigla":"ES","municipioNome":"Vitória"}}
         """;
@@ -39,6 +40,7 @@ public class PncpConnectorTests
         Assert.Equal(OpportunitySphere.Municipal, found.Sphere);
         Assert.Equal(TimeSpan.Zero, found.ProposalStartAt!.Value.Offset);
         Assert.Equal(11, found.ProposalStartAt.Value.Hour); // 08:00 Brasília = 11:00 UTC
+        Assert.Equal(new DateTimeOffset(2026, 12, 17, 12, 30, 0, TimeSpan.Zero), found.PublishedAt); // data de divulgação no PNCP
 
         var enriched = await connector.EnrichDetailAsync(found, CancellationToken.None);
         Assert.Equal("Switch 24 portas PoE", Assert.Single(enriched.Items).Description);

@@ -66,6 +66,8 @@ public sealed class PncpCompra
     public string? ModalidadeNome { get; set; }
     public string? DataAberturaProposta { get; set; }
     public string? DataEncerramentoProposta { get; set; }
+    /// <summary>"Data de divulgação no PNCP" da página do edital (horário de Brasília, sem offset).</summary>
+    public string? DataPublicacaoPncp { get; set; }
     public PncpOrgao OrgaoEntidade { get; set; } = new();
     public PncpUnidade UnidadeOrgao { get; set; } = new();
     public string PortalUrl => $"https://pncp.gov.br/app/editais/{PncpClient.Identity(NumeroControlePNCP).Cnpj}/{PncpClient.Identity(NumeroControlePNCP).Ano}/{PncpClient.Identity(NumeroControlePNCP).Sequencial}";
