@@ -273,6 +273,7 @@ public static class ComprasGovIngestEndpoint
                     break;
 
                 case "ChatPage":
+                case "ChatItem":
                 {
                     var page = QueryHelpers.ParseQuery(new Uri(new Uri("https://cnetmobile.estaleiro.serpro.gov.br"), captura.Url).Query).TryGetValue("page", out var pageValues)
                         && int.TryParse(pageValues, out var parsedPage)
@@ -281,10 +282,13 @@ public static class ComprasGovIngestEndpoint
                     var (newCount, _, _, estruturaReconhecida) = await ComprasGovIngestion.IngestChatPageAsync(db, companyId, process.Id, captura.Body, cancellationToken);
                     // O corpo bruto é guardado mesmo fora do formato conhecido, para reprocessar
                     // depois de ajustar o parser — mas com outro nome de endpoint, para a
-                    // cobertura (prefixo "chat?page=") não dar o chat como capturado.
+                    // cobertura (prefixo "chat?page=") não dar o chat como capturado. O chat de
+                    // um item também não conta como o chat do certame capturado.
+                    var endpoint = !estruturaReconhecida ? $"chat-estrutura-desconhecida?page={page}"
+                        : kind == "ChatItem" ? $"chat-item/{match.Groups["item"].Value}?page={page}"
+                        : $"chat?page={page}";
                     await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-mensagem",
-                        estruturaReconhecida ? $"chat?page={page}" : $"chat-estrutura-desconhecida?page={page}", ApiRequestSource.Extensao,
+                        db, process.Id, "comprasnet-mensagem", endpoint, ApiRequestSource.Extensao,
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                     if (!estruturaReconhecida)
                     {
@@ -331,7 +335,7 @@ public static class ComprasGovIngestEndpoint
                 EndpointsCalled = resultados.Count(r => r.Processado),
                 ItemsFound = Novos("Itens"),
                 ProposalsFound = Novos("Propostas", "PropostasParticipante"),
-                MessagesNew = Novos("ChatPage"),
+                MessagesNew = Novos("ChatPage", "ChatItem"),
                 InformativosNew = Novos("Informativos"),
             });
             process.LastSyncAt = DateTimeOffset.UtcNow;

@@ -89,3 +89,19 @@ como fixture em `tests/ComprasMonitor.UnitTests/Fixtures/`.
 As páginas capturadas antes da correção não foram gravadas em lugar nenhum (o resultado
 `Desconhecido` não registra `ApiRequest`). Basta o usuário abrir o chat do certame de novo no
 portal com a extensão ativa para as páginas serem recapturadas e ingeridas.
+
+## Resultado após o deploy e endpoints novos vistos (21/12/2026)
+
+Com o prefixo `api/` aceito, a navegação no item 11 gravou `compra` e `itens/11/propostas`
+(1 item, 16 propostas, 16 participantes). A rota de propostas confirmou o formato
+`/comprasnet-fase-externa/api/public/v1/compras/{id}/...`. A raiz `/compras/{id}` traz hoje os
+metadados da compra, não a lista de itens; a listagem só entra quando a página da lista de
+itens do certame é aberta no portal (se a rota for nova, ela aparece como `nao-classificado:`).
+
+Rotas que surgiram como `nao-classificado:`, com o que o corpo mostrou:
+
+| Rota | Corpo | Situação |
+| --- | --- | --- |
+| `/comprasnet-mensagem/api/v2/chat/{id}/itens/{n}` | Array de mensagens, mesmo formato do chat geral + `chaveCompra` | **Ingerida** como `ChatItem` (fixture `chat_item_api_v2.json`, com fornecedor anonimizado). Grava em `ApiRequests` como `chat-item/{n}?page=N`; conta em `SyncRuns.MessagesNew`, mas não na cobertura do chat do certame. Dedup com o chat geral pela chave. |
+| `/comprasnet-fase-externa/api/public/v1/compras/{id}/itens/{n}/participacoes/{cnpj}/anexos` | Array `{dataHora, localizacao, nome, nomeOriginal, permitidoExcluir}` | Não mapeada — exige tabela nova e tela. Corpo fica em `ApiRequests`. |
+| `/comprasnet-fase-externa/api/public/v1/compras/{id}/itens/{n}/participacoes/{cnpj}/diligencias` | `[]` na amostra | Não mapeada — sem exemplo com conteúdo para definir o formato. |

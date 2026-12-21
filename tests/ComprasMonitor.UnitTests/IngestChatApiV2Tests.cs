@@ -258,3 +258,69 @@ public class IngestFaseExternaApiTests
         Assert.Null(cobertura.InformativosUltimaCapturaEm);
     }
 }
+
+/// <summary>Chat filtrado por item (<c>/chat/{id}/itens/{n}</c>), visto em produção em 21/12/2026.</summary>
+public class IngestChatItemTests
+{
+    private const string Compra = "15812205004492026";
+
+    private static string Fixture() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "chat_item_api_v2.json"));
+
+    private static async Task Seed(TestDbContextFactory f)
+    {
+        f.Db.Companies.Add(new Company { Id = f.CompanyId, Name = "Teste", Document = "12345678000190" });
+        f.Db.Processes.Add(new Process { Id = Guid.NewGuid(), CompanyId = f.CompanyId, ComprasGovId = Compra });
+        await f.Db.SaveChangesAsync();
+    }
+
+    private static IngestCaptura Capture(string url, string body, int status = 200) => new(url, status, body, DateTimeOffset.UtcNow);
+
+    [Theory]
+    [InlineData("/comprasnet-mensagem/api/v2/chat/15812205004492026/itens/11", "11")]
+    [InlineData("comprasnet-mensagem/api/v2/chat/15812205004492026/itens/11?page=2", "11")]
+    [InlineData("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-mensagem/v2/chat/15812205004492026/itens/G1/", "G1")]
+    public void ClassifyUrl_ReconheceChatDoItem(string url, string item)
+    {
+        var resultado = ComprasGovIngestion.ClassifyUrl(url);
+        Assert.Equal("ChatItem", resultado?.Kind);
+        Assert.Equal(item, resultado!.Value.Match.Groups["item"].Value);
+    }
+
+    [Fact]
+    public void ChatParser_ReconheceFormatoDoChatDoItem()
+    {
+        var pagina = ChatParser.Analisar(Fixture());
+        Assert.True(pagina.EstruturaReconhecida);
+        Assert.Equal(2, pagina.Mensagens.Count);
+        Assert.All(pagina.Mensagens, m => Assert.Equal("11", m.IdentificadorItem));
+    }
+
+    [Fact]
+    public async Task ChatDoItem_GravaMensagens_SemDuplicarComChatGeral_ESemContarComoChatDoCertame()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var chatItem = Capture($"/comprasnet-mensagem/api/v2/chat/{Compra}/itens/11?captcha=x", Fixture(), 206);
+
+        var resposta = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [chatItem]), default)).Value!;
+
+        var resultado = Assert.Single(resposta.Resultados);
+        Assert.Equal("ChatItem", resultado.ClassificadoComo);
+        Assert.True(resultado.Processado);
+        Assert.Equal(2, resultado.Novos);
+        Assert.Equal("chat-item/11?page=0", (await f.Db.ApiRequests.SingleAsync()).Endpoint);
+        Assert.Equal(2, (await f.Db.SyncRuns.SingleAsync()).MessagesNew);
+        var cobertura = Assert.IsType<Ok<CoberturaResponse>>(
+            await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.Null(cobertura.ChatUltimaCapturaEm);
+
+        // As mesmas mensagens chegando depois pelo chat geral não duplicam.
+        var chatGeral = Capture($"/comprasnet-mensagem/api/v2/chat/{Compra}?page=0", Fixture(), 206);
+        var reenvio = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [chatGeral]), default)).Value!;
+        Assert.Equal(0, Assert.Single(reenvio.Resultados).Novos);
+        Assert.Equal(2, await f.Db.Messages.CountAsync());
+    }
+}
