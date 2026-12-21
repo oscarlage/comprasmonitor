@@ -47,6 +47,10 @@ public static class ComprasGovIngestion
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
         (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v2/chat/[^/?]+/?(?:\?|$)"), "ChatPage"),
+        // Chat filtrado por item (aba do item no portal): mesmo formato do chat geral, mais
+        // "chaveCompra" (confirmado em 21/12/2026, fixture chat_item_api_v2.json). A dedup por
+        // chaveMensagemNaOrigem evita repetir o que já veio pelo chat geral.
+        (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v2/chat/[^/?]+/itens/(?<item>[^/?]+)/?(?:\?|$)"), "ChatItem"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
     ];
 

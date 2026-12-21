@@ -1,0 +1,22 @@
+[
+  {
+    "chaveCompra": { "ano": 2026, "idModalidade": 5, "idUasgIdentificacao": 158122, "numero": 449, "numeroUasg": 158122 },
+    "identificadorItem": "11",
+    "texto": "Sr Licitante. Você não enviou o catálogo do produto ofertado conforme lhe foi solicitado. Deste modo não tenho como analisar o produto e julgar pela aceitação u recusa. Sua proposta poderá ser desclassificada. Gostaria de se manifestar a respeito ???",
+    "dataHora": "2026-12-14 16:35:09.411",
+    "categoria": "9",
+    "chaveMensagemNaOrigem": "997552e3-d090-4dde-987a-47418e79dceb",
+    "identificadorDestinatario": "11111111000191",
+    "tipoRemetente": "3"
+  },
+  {
+    "chaveCompra": { "ano": 2026, "idModalidade": 5, "idUasgIdentificacao": 158122, "numero": 449, "numeroUasg": 158122 },
+    "identificadorItem": "11",
+    "texto": "O item 11 teve a convocação para envio de anexos encerrada às 13:03:33 de 14/12/2026. 2 anexos foram enviados pelo fornecedor FORNECEDOR EXEMPLO LTDA, CNPJ 11.111.111/0001-91.",
+    "dataHora": "2026-12-14 13:03:33.264",
+    "categoria": "13",
+    "chaveMensagemNaOrigem": "21b6f131-c435-4b11-afaa-2e7d1e6ee726",
+    "identificadorRemetente": "11111111000191",
+    "tipoRemetente": "1"
+  }
+]
