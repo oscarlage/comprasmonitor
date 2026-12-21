@@ -74,6 +74,31 @@ public class ResumoFortesTests
     }
 
     [Fact]
+    public void Montar_AgrupaPorEsfera_FederalAntes_SemEsferaPorUltimo()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var mural = Op("MURAL", score: 95);
+        var municipal = Op("MUNI", score: 90);
+        municipal.Sphere = OpportunitySphere.Municipal;
+        var federal = Op("FED", score: 70);
+        federal.Sphere = OpportunitySphere.Federal;
+        var outraEstadual = Op("OUTRA", score: 30);
+        outraEstadual.Sphere = OpportunitySphere.Estadual;
+
+        var html = ResumoFortes.Montar([mural, municipal, federal], new HashSet<Guid>(), [outraEstadual], null, "https://m", completo: true, now)!.Html;
+
+        int Pos(string s) => html.IndexOf(s, StringComparison.Ordinal);
+        Assert.True(Pos("Federal <span") < Pos("Switches FED"));
+        Assert.True(Pos("Switches FED") < Pos("Municipal <span"));
+        Assert.True(Pos("Municipal <span") < Pos("Switches MUNI"));
+        Assert.True(Pos("Switches MUNI") < Pos("Sem esfera informada <span"));
+        Assert.True(Pos("Sem esfera informada <span") < Pos("Switches MURAL"));
+        Assert.DoesNotContain("Distrital <span", html);
+        // As "outras" também vêm agrupadas.
+        Assert.True(Pos("Outras oportunidades") < Pos("Estadual <span"));
+    }
+
+    [Fact]
     public void Montar_OutrasSaoSoInformativas()
     {
         var now = DateTimeOffset.UtcNow;

@@ -22,6 +22,9 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// palavra-chave) e seu controle de enviadas. Junto das fortes vai, se o destinatário quiser, a
 /// contagem das abertas abaixo do limite de forte com os mesmos filtros — só informativa: sem
 /// forte nenhuma, nada é enviado.
+///
+/// As duas listas saem agrupadas por esfera (<see cref="OpportunityFilters.PorEsfera"/>, a mesma
+/// ordem das telas), por relevância dentro de cada grupo.
 /// </summary>
 public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProvider dataProtection, ResumoFortesFalhas falhas)
 {
@@ -192,7 +195,7 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
             .Select(o => new Opportunity
             {
                 Id = o.Id, Portal = o.Portal, Connector = o.Connector, ExternalId = o.ExternalId, ProcessNumber = o.ProcessNumber,
-                Title = o.Title, Object = o.Object, BuyerEntity = o.BuyerEntity, BuyerUnit = o.BuyerUnit, Uf = o.Uf, City = o.City,
+                Title = o.Title, Object = o.Object, BuyerEntity = o.BuyerEntity, BuyerUnit = o.BuyerUnit, Uf = o.Uf, City = o.City, Sphere = o.Sphere,
                 SessionAt = o.SessionAt, ProposalEndAt = o.ProposalEndAt, RelevanceScore = o.RelevanceScore,
                 DetailUrl = o.DetailUrl, SourceUrl = o.SourceUrl
             })
@@ -279,6 +282,9 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
     {
         static string E(string? s) => WebUtility.HtmlEncode(s ?? "—");
         const string td = "padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top;font-size:13px";
+        // Linha de título do grupo dentro da própria tabela, para as colunas seguirem alinhadas.
+        static string Esfera(string titulo, int quantidade, int colunas) =>
+            $"<tr><td colspan=\"{colunas}\" style=\"padding:14px 8px 6px;border-bottom:2px solid #d1d5db;font-size:14px;font-weight:600\">{WebUtility.HtmlEncode(titulo)} <span style=\"color:#6b7280;font-weight:400\">({quantidade})</span></td></tr>";
         var limite = OpportunitySyncService.AlertThreshold;
 
         var sb = new StringBuilder();
@@ -292,19 +298,23 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
         foreach (var h in new[] { "Órgão", "UF", "Cidade", "Oportunidade", "Certame", "" })
             sb.Append($"<th style=\"padding:8px\">{h}</th>");
         sb.Append("</tr></thead><tbody>");
-        foreach (var o in lista)
+        foreach (var (titulo, itens) in OpportunityFilters.PorEsfera(lista))
         {
-            var nova = completo && novas.Contains(o.Id)
-                ? " <span style=\"background:#dcfce7;color:#166534;border-radius:4px;padding:1px 6px;font-size:11px\">nova</span>" : "";
-            var objeto = o.Object is { Length: > 220 } longo ? longo[..220] + "…" : o.Object;
-            var certame = OpportunityFilters.CertameAt(o) is { } c ? BrasiliaTime.Format(c) : "não informado";
-            sb.Append("<tr>");
-            sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)}{(o.BuyerUnit is null ? "" : $"<br><span style=\"color:#6b7280\">{E(o.BuyerUnit)}</span>")}</td>");
-            sb.Append($"<td style=\"{td}\">{E(o.Uf)}</td><td style=\"{td}\">{E(o.City)}</td>");
-            sb.Append($"<td style=\"{td}\"><strong>{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)}</strong>{nova}<br>{E(objeto)}<br><span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
-            sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
-            sb.Append($"<td style=\"{td}\"><a href=\"{E(Link(urlBase, o.Id))}\" style=\"color:#2563eb\">Abrir</a></td>");
-            sb.Append("</tr>");
+            sb.Append(Esfera(titulo, itens.Count, 6));
+            foreach (var o in itens)
+            {
+                var nova = completo && novas.Contains(o.Id)
+                    ? " <span style=\"background:#dcfce7;color:#166534;border-radius:4px;padding:1px 6px;font-size:11px\">nova</span>" : "";
+                var objeto = o.Object is { Length: > 220 } longo ? longo[..220] + "…" : o.Object;
+                var certame = OpportunityFilters.CertameAt(o) is { } c ? BrasiliaTime.Format(c) : "não informado";
+                sb.Append("<tr>");
+                sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)}{(o.BuyerUnit is null ? "" : $"<br><span style=\"color:#6b7280\">{E(o.BuyerUnit)}</span>")}</td>");
+                sb.Append($"<td style=\"{td}\">{E(o.Uf)}</td><td style=\"{td}\">{E(o.City)}</td>");
+                sb.Append($"<td style=\"{td}\"><strong>{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)}</strong>{nova}<br>{E(objeto)}<br><span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
+                sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
+                sb.Append($"<td style=\"{td}\"><a href=\"{E(Link(urlBase, o.Id))}\" style=\"color:#2563eb\">Abrir</a></td>");
+                sb.Append("</tr>");
+            }
         }
         sb.Append("</tbody></table>");
 
@@ -319,18 +329,22 @@ public sealed class ResumoFortes(ComprasMonitorDbContext db, IDataProtectionProv
             if (completo)
             {
                 sb.Append("<table style=\"border-collapse:collapse;width:100%\"><tbody>");
-                foreach (var o in outras.Take(MaxOutrasListadas))
+                foreach (var (titulo, itens) in OpportunityFilters.PorEsfera(outras.Take(MaxOutrasListadas)))
                 {
-                    var certame = OpportunityFilters.CertameAt(o) is { } c ? BrasiliaTime.Format(c) : "não informado";
-                    var portal = o.DetailUrl ?? o.SourceUrl;
-                    var link = portal is not null && Uri.TryCreate(portal, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
-                        ? $"<a href=\"{E(portal)}\" style=\"color:#2563eb\">Portal</a>" : "";
-                    sb.Append("<tr>");
-                    sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)} · {E(o.Uf)}</td>");
-                    sb.Append($"<td style=\"{td}\">{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)} <span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
-                    sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
-                    sb.Append($"<td style=\"{td}\">{link}</td>");
-                    sb.Append("</tr>");
+                    sb.Append(Esfera(titulo, itens.Count, 4));
+                    foreach (var o in itens)
+                    {
+                        var certame = OpportunityFilters.CertameAt(o) is { } c ? BrasiliaTime.Format(c) : "não informado";
+                        var portal = o.DetailUrl ?? o.SourceUrl;
+                        var link = portal is not null && Uri.TryCreate(portal, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+                            ? $"<a href=\"{E(portal)}\" style=\"color:#2563eb\">Portal</a>" : "";
+                        sb.Append("<tr>");
+                        sb.Append($"<td style=\"{td}\">{E(o.BuyerEntity)} · {E(o.Uf)}</td>");
+                        sb.Append($"<td style=\"{td}\">{E(o.Title ?? o.ProcessNumber ?? o.ExternalId)} <span style=\"color:#6b7280\">{o.RelevanceScore}% · {E(o.Portal.ToUpperInvariant())}</span></td>");
+                        sb.Append($"<td style=\"{td};white-space:nowrap\">{certame}</td>");
+                        sb.Append($"<td style=\"{td}\">{link}</td>");
+                        sb.Append("</tr>");
+                    }
                 }
                 sb.Append("</tbody></table>");
             }
