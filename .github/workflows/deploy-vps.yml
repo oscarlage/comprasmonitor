@@ -61,7 +61,21 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # O ssh-keyscan desiste em 5 s por padrão e, com a saída de erro descartada, o job só
+          # dizia "exit code 1". Em 21/12/2026 o VPS demorou a responder na porta SSH e o
+          # deploy falhou duas vezes seguidas, passando na terceira. Por isso o tempo limite
+          # é de 20 s, há 3 tentativas e o erro final diz o que aconteceu.
+          for tentativa in 1 2 3; do
+            if ssh-keyscan -T 20 -p "${VPS_PORT:-22}" -H "$VPS_HOST" > /tmp/known_hosts 2>/tmp/keyscan.err && [ -s /tmp/known_hosts ]; then
+              cat /tmp/known_hosts >> ~/.ssh/known_hosts
+              exit 0
+            fi
+            echo "Tentativa $tentativa: o VPS não respondeu na porta SSH (${VPS_PORT:-22})."
+            [ "$tentativa" -lt 3 ] && sleep 30
+          done
+          echo "::error::O VPS não respondeu na porta SSH após 3 tentativas. Verifique se ele está no ar (ssh vps) e reexecute o job."
+          sed 's/^/ssh-keyscan: /' /tmp/keyscan.err | grep -v '^ssh-keyscan: #' || true
+          exit 1
 
       - name: Release, backup e troca de container
         env:
