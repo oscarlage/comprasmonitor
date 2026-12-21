@@ -38,8 +38,9 @@ public sealed record CoberturaResponse(
 /// browser-extension/). Só grava dado de um certame já cadastrado manualmente pela empresa
 /// — um comprasGovId sem Process correspondente retorna 404 para tornar a falha visível.
 /// Nunca persiste a URL bruta capturada: o
-/// `Endpoint` gravado em ApiRequest é sempre derivado do tipo classificado, nunca o valor
-/// literal recebido — blindagem extra contra vazamento do token `captcha`.
+/// `Endpoint` gravado em ApiRequest é derivado do tipo classificado — blindagem extra contra
+/// vazamento do token `captcha`. A exceção são as capturas sem classificador, gravadas como
+/// "nao-classificado:" + caminho já normalizado (sem host e sem query, onde fica o token).
 /// </summary>
 public static class ComprasGovIngestEndpoint
 {
@@ -126,6 +127,14 @@ public static class ComprasGovIngestEndpoint
         return Results.Ok(new CoberturaResponse(comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes));
     }
 
+    /// <summary>Prefixo do Endpoint em ApiRequests das capturas sem classificador.</summary>
+    public const string NaoClassificadoPrefixo = "nao-classificado:";
+
+    private static string CaminhoSemQuery(string url) => url.Split('?', 2)[0];
+
+    private static string ServicoDaRota(string url) =>
+        CaminhoSemQuery(url).TrimStart('/').Split('/', 2)[0] is { Length: > 0 } servico ? servico : "desconhecido";
+
     public static async Task<IResult> HandleAsync(
         ComprasMonitorDbContext db, Guid companyId, IngestRequest payload, CancellationToken cancellationToken)
     {
@@ -188,6 +197,13 @@ public static class ComprasGovIngestEndpoint
             var classified = ComprasGovIngestion.ClassifyUrl(captura.Url);
             if (classified is null)
             {
+                // Registra só o caminho (a query, onde fica o token captcha, é descartada) e o
+                // corpo: quando o portal muda uma rota, a captura deixa de sumir sem rastro e
+                // a rota nova aparece em ApiRequests (incidente de dez/2026, ver
+                // docs/ingest-chat-api-v2.md). O prefixo não casa com nenhum filtro da cobertura.
+                await ComprasGovIngestion.RecordApiRequestAsync(
+                    db, process.Id, ServicoDaRota(captura.Url), $"{NaoClassificadoPrefixo}{CaminhoSemQuery(captura.Url)}",
+                    ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
                 resultados.Add(new IngestResultado(captura.Url, "Desconhecido", false, null));
                 continue;
             }

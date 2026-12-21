@@ -39,15 +39,38 @@ apontando para a rota antiga; atualizar só quando for reativado e a rota for co
 
 ## Auditoria dos demais classificadores
 
-- **Itens, Detalhamento, Propostas, PropostasParticipante, Informativos (incl. quadro-informativo
-  avisos/esclarecimentos/impugnações), ResponsavelOperacao**: padrões conferidos contra as rotas
-  de COMPRASGOV_API_MAPEADA.md e os testes existentes; ordem de avaliação (específico antes de
-  genérico) mantida. Nenhuma evidência de que o `comprasnet-fase-externa` tenha ganhado o prefixo
-  `api/`, então esses padrões **não** foram ampliados — se acontecer, a captura aparece como
-  `Desconhecido` na resposta do endpoint (falha visível, não silenciosa).
+- Na primeira correção, os padrões do `comprasnet-fase-externa` não foram ampliados por falta de
+  evidência. **Isso se mostrou errado** — ver a seção seguinte.
 - Pendência registrada, fora deste ajuste: dentro do lote, um parser que lança exceção (ex.:
   participante divergente em `PropostasParticipante`) derruba o lote inteiro (HTTP 500, rollback),
   em vez de isolar a captura.
+
+## Fase externa também mudou (21/12/2026)
+
+Depois do deploy da correção do chat, o certame `15812205004492026` tinha 1.214 mensagens, mas
+**0 itens, 0 propostas e nenhum `ApiRequests` fora do chat**. Evidência em `DiagnosticCaptures`:
+`/comprasnet-fase-externa/api/v1/enums`, `/comprasnet-fase-externa/api/v1/captcha/configuracao`,
+`/comprasnet-mensagem/api/v1/mensagens/quantidade-nao-lidas` — os dois serviços ganharam `api/`
+logo após o nome. As URLs de itens/propostas contêm `/compras/{id}`, então a extensão as roteia
+para a ingestão (não para o diagnóstico), onde viravam `Desconhecido` sem deixar rastro.
+
+Correção:
+
+- Todos os classificadores da fase externa aceitam `api/` opcional logo após
+  `comprasnet-fase-externa/` (`.../api/public/v1/...` e `.../api/v1/.../responsavel-operacao-compra`),
+  mesma convenção observada. A rota exata dos endpoints de itens ainda não foi vista.
+- **Capturas sem classificador passam a ser gravadas** em `ApiRequests` com
+  `Endpoint = "nao-classificado:" + caminho` (sem host e sem query — o token `captcha` fica na
+  query) e o corpo. Não contam na cobertura, em `SyncRuns` nem em `LastSyncAt`. Para ver rotas
+  novas:
+
+  ```sql
+  select "Endpoint", count(*), max("RequestedAt") from "ApiRequests"
+   where "Endpoint" like 'nao-classificado:%' group by 1 order by 3 desc;
+  ```
+
+  Se aparecer a rota de itens/propostas num formato ainda não aceito (ex.: `public/api/v1`),
+  ajuste o classificador e reprocesse o corpo gravado.
 
 ## Testes de regressão
 
