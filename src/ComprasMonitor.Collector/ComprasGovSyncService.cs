@@ -145,7 +145,7 @@ public sealed class ComprasGovSyncService(string connectionString)
                 ComprasGovClient.XVersionNumber, response.ResponseTimeMs, cancellationToken);
             syncRun.EndpointsCalled++;
 
-            var (pageNewCount, reachedKnownMessage, pageEmpty) = await ComprasGovIngestion.IngestChatPageAsync(
+            var (pageNewCount, reachedKnownMessage, pageEmpty, _) = await ComprasGovIngestion.IngestChatPageAsync(
                 db, companyId, processId, response.Body, cancellationToken);
             newCount += pageNewCount;
 
