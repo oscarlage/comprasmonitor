@@ -262,10 +262,19 @@ public static class ComprasGovIngestEndpoint
                         && int.TryParse(pageValues, out var parsedPage)
                         ? parsedPage
                         : 0;
+                    var (newCount, _, _, estruturaReconhecida) = await ComprasGovIngestion.IngestChatPageAsync(db, companyId, process.Id, captura.Body, cancellationToken);
+                    // O corpo bruto é guardado mesmo fora do formato conhecido, para reprocessar
+                    // depois de ajustar o parser — mas com outro nome de endpoint, para a
+                    // cobertura (prefixo "chat?page=") não dar o chat como capturado.
                     await ComprasGovIngestion.RecordApiRequestAsync(
-                        db, process.Id, "comprasnet-mensagem", $"chat?page={page}", ApiRequestSource.Extensao,
+                        db, process.Id, "comprasnet-mensagem",
+                        estruturaReconhecida ? $"chat?page={page}" : $"chat-estrutura-desconhecida?page={page}", ApiRequestSource.Extensao,
                         captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
-                    var (newCount, _, _) = await ComprasGovIngestion.IngestChatPageAsync(db, companyId, process.Id, captura.Body, cancellationToken);
+                    if (!estruturaReconhecida)
+                    {
+                        resultados.Add(new IngestResultado(captura.Url, "ChatEstruturaDesconhecida", false, null));
+                        continue;
+                    }
                     novos = newCount;
                     if (newCount > 0) process.LastMessageAt = DateTimeOffset.UtcNow;
                     break;

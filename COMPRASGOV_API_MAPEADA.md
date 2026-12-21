@@ -361,6 +361,10 @@ O segmento `itens-grupo` apareceu em certame por grupo.
 
 ### 4.5 Chat / mensagens
 
+> **Atualização (dez/2026):** a SPA passou a chamar
+> `GET /comprasnet-mensagem/api/v2/chat/{comprasgov_id}?page=N` (capturado em produção pela
+> extensão, HTTP 206). O backend aceita as duas rotas — ver `docs/ingest-chat-api-v2.md`.
+
 ```
 GET /comprasnet-mensagem/v2/chat/{comprasgov_id}
     ?size=10&page=0&legadoAsp=false

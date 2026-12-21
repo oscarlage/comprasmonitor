@@ -25,17 +25,23 @@ public static class ComprasGovIngestion
     /// Classifica uma URL capturada em um dos tipos de dado conhecidos (ver
     /// COMPRASGOV_API_MAPEADA.md §4). A ordem importa: os padrões mais específicos de
     /// "itens/{numero}/..." precisam ser checados antes do "itens" genérico.
+    /// O prefixo <c>(?:^|/)</c> aceita URL absoluta, relativa à raiz ("/comprasnet-...") e
+    /// relativa sem barra inicial ("comprasnet-..."), que é como a SPA às vezes chama fetch.
+    /// Chat: o portal passou a servir as mensagens em <c>/comprasnet-mensagem/api/v2/chat/{id}</c>
+    /// (capturado em produção, HTTP 206, ver docs/ingest-chat-api-v2.md); a rota antiga
+    /// <c>/comprasnet-mensagem/v2/chat/{id}</c> continua aceita para reprocessar capturas
+    /// anteriores. Sem a variante "api/", toda página do chat voltava "Desconhecido".
     /// </summary>
     public static readonly (Regex Pattern, string Kind)[] Classifiers =
     [
-        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
-        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
-        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
-        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
-        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
-        (new Regex(@"/comprasnet-fase-externa/public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
-        (new Regex(@"/comprasnet-mensagem/v2/chat/[^/?]+"), "ChatPage"),
-        (new Regex(@"/comprasnet-fase-externa/v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/informativos"), "Informativos"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
+        (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v2/chat/[^/?]+/?(?:\?|$)"), "ChatPage"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
     ];
 
     /// <summary>Classifica uma URL capturada; retorna null quando nada bate.</summary>
@@ -170,31 +176,43 @@ public static class ComprasGovIngestion
     /// Ingere uma página do chat. <c>PageEmpty</c> distingue "página sem nenhuma mensagem"
     /// de "página com mensagens, mas nenhuma nova/conhecida" (ex.: chave malformada) — o
     /// caminho ao vivo (<see cref="ComprasGovSyncService"/>) usa essa distinção para decidir
-    /// quando parar de paginar, igual ao comportamento original.
+    /// quando parar de paginar, igual ao comportamento original. <c>EstruturaReconhecida</c>
+    /// falso (corpo não-JSON ou JSON fora do formato conhecido, ver <see cref="ChatPageParse"/>)
+    /// também sinaliza <c>PageEmpty</c>, e o endpoint da extensão o reporta em vez de contar a
+    /// página como capturada.
     /// </summary>
-    public static async Task<(int NewCount, bool ReachedKnownMessage, bool PageEmpty)> IngestChatPageAsync(
+    public static async Task<(int NewCount, bool ReachedKnownMessage, bool PageEmpty, bool EstruturaReconhecida)> IngestChatPageAsync(
         ComprasMonitorDbContext db, Guid companyId, Guid processId, string rawBody, CancellationToken cancellationToken = default)
     {
-        List<ParsedMessage> parsedMessages;
+        ChatPageParse pagina;
         try
         {
-            parsedMessages = ChatParser.Parse(rawBody).ToList();
+            pagina = ChatParser.Analisar(rawBody);
         }
         catch (JsonException)
         {
-            return (0, false, true);
+            return (0, false, true, false);
         }
 
+        if (!pagina.EstruturaReconhecida)
+            return (0, false, true, false);
+
+        var parsedMessages = pagina.Mensagens;
         if (parsedMessages.Count == 0)
-            return (0, false, true);
+            return (0, false, true, true);
 
         var newCount = 0;
         var reachedKnownMessage = false;
         var novasMensagens = new List<Message>();
+        // A consulta ao banco não enxerga o que foi adicionado nesta página e ainda não salvo:
+        // a mesma chave repetida no corpo violaria o índice único (ProcessId, ChaveMensagemOrigem).
+        var chavesDestaPagina = new HashSet<Guid>();
 
         foreach (var parsed in parsedMessages)
         {
             if (!Guid.TryParse(parsed.ChaveMensagemOrigem, out var chave))
+                continue;
+            if (!chavesDestaPagina.Add(chave))
                 continue;
 
             var alreadyKnown = await db.Messages.AnyAsync(
@@ -228,7 +246,7 @@ public static class ComprasGovIngestion
         await Alerting.AlertEngine.EvaluateNovasMensagensAsync(db, companyId, processId, novasMensagens, cancellationToken);
         await Alerting.AgendaEngine.EvaluateNovasMensagensAsync(db, processId, novasMensagens, cancellationToken);
 
-        return (newCount, reachedKnownMessage, false);
+        return (newCount, reachedKnownMessage, false, true);
     }
 
     public static async Task<int> IngestInformativosAsync(
