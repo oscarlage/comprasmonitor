@@ -85,9 +85,7 @@ public class FortesModel(
 
     /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera).</summary>
     public IEnumerable<(string Titulo, List<Opportunity> Itens)> PorEsfera =>
-        Pendentes.GroupBy(o => o.Sphere)
-            .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
-            .Select(g => (OpportunityFilters.SphereLabel(g.Key), g.ToList()));
+        OpportunityFilters.PorEsfera(Pendentes);
     public List<Opportunity> Pendentes { get; set; } = [];
     public int TotalPendentes { get; set; }
     public int TotalEmAnalise { get; set; }

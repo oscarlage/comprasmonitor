@@ -85,6 +85,14 @@ public static class OpportunityFilters
     public static IQueryable<Opportunity> ByCity(this IQueryable<Opportunity> query, IReadOnlyCollection<string>? cities) =>
         cities is not { Count: > 0 } ? query : query.Where(o => o.City != null && cities.Contains(o.City));
 
+    /// <summary>Agrupa por esfera na ordem Federal, Estadual, Municipal, Distrital e, por último,
+    /// as sem esfera (murais) — a mesma nas telas e no resumo por e-mail. Mantém a ordem de
+    /// <paramref name="items"/> dentro de cada grupo.</summary>
+    public static IEnumerable<(string Titulo, List<Opportunity> Itens)> PorEsfera(IEnumerable<Opportunity> items) =>
+        items.GroupBy(o => o.Sphere)
+            .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
+            .Select(g => (SphereLabel(g.Key), g.ToList()));
+
     public static string SphereLabel(OpportunitySphere? sphere) => sphere switch
     {
         OpportunitySphere.Federal => "Federal",

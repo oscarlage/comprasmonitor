@@ -44,11 +44,7 @@ public class IndexModel(
     /// <summary>Grupos exibidos: por dia de coleta (padrão) ou por esfera (Federal, Estadual,
     /// Municipal, Distrital e, por último, os murais sem esfera).</summary>
     public IEnumerable<(string Titulo, List<Opportunity> Itens)> Grupos => AgruparEsfera
-        ? Oportunidades
-            .OrderByDescending(o => o.RelevanceScore).ThenByDescending(o => o.LastSeenAt)
-            .GroupBy(o => o.Sphere)
-            .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
-            .Select(g => (OpportunityFilters.SphereLabel(g.Key), g.ToList()))
+        ? OpportunityFilters.PorEsfera(Oportunidades.OrderByDescending(o => o.RelevanceScore).ThenByDescending(o => o.LastSeenAt))
         : PorDataDeColeta.Select(g => ($"Coletadas em {g.Key:dd/MM/yyyy}", g.ToList()));
 
     public string? Portal { get; set; }
