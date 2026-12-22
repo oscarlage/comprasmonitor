@@ -1,4 +1,4 @@
-# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.5.2)
+# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.6.0)
 
 Objetivo: reduzir os cliques para capturar um certame **sem** automatizar o portal. A extensão
 continua só observando o que a SPA recebe (COMPRASGOV_API_MAPEADA.md, adendos 3 e 4): não faz
@@ -12,6 +12,12 @@ requisição ao portal, e cada navegação é resposta a um clique real, um item
 - **Próximo pendente** (painel e popup): envia o que está na fila, consulta a cobertura e leva a
   aba ao próximo item. Percorre só os itens sem propostas: a página do item não
   carrega o detalhamento, que aparece à parte no popup, como opcional.
+- **Meus itens**: o usuário indica no painel os itens de que participou ("1-10, 15, 22"), gravados
+  em `Process.MeusItens`. Item já capturado com proposta do CNPJ da empresa entra sozinho; a lista
+  do portal não diz quem participou, por isso a indicação manual. Com itens definidos, o "Próximo
+  pendente" percorre só esses e, com todos capturados, reabre o de captura mais antiga (mais de
+  30 min) para atualizá-lo. "Percorrer todos os itens" volta ao modo geral (preferência do
+  navegador, por certame). Grupos ("G1") não são aceitos na indicação.
 - **Falta no chat**: trechos sem captura, por data e hora, com a página aproximada.
 - **Lista de itens incompleta**: compara a *quantidade* de itens conhecidos com a da API oficial.
   Os itens não são casados um a um (ver `ItemOficial`); abra a lista de itens no portal.

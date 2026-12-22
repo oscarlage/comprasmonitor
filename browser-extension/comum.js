@@ -31,13 +31,47 @@ var ComprasMonitorComum = (() => {
     return itens.filter((i) => i.faltaPropostas);
   }
 
+  // Página reaberta antes disso não traria novidade; também é o que encerra a rodada.
+  const REABRIR_APOS_MS = 30 * 60 * 1000;
+
+  /** Percorre só os itens da empresa, salvo sem nenhum indicado ou com "todos" marcado. */
+  function soMeus(cobertura, todos) {
+    return !todos && cobertura.meusItens.length > 0;
+  }
+
+  /** Itens a abrir pela primeira vez, conforme o modo. Inclui item indicado ainda desconhecido. */
+  function itensQueFaltam(cobertura, todos) {
+    const conhecidos = semPropostas(cobertura.itensPendentes);
+    if (!soMeus(cobertura, todos)) return conhecidos;
+    return cobertura.meusItens.filter((i) => !i.propostasCapturadasEm)
+      .map(({ numero }) => conhecidos.find((c) => c.numero === numero) ?? { numero, identificador: String(numero), descricao: null });
+  }
+
   /**
    * Próximo item a abrir, seguindo a numeração a partir do atual. O atual nunca volta — se a
-   * página dele não carregou, reabri-la em sequência prenderia o usuário nele.
+   * página dele não carregou, reabri-la em sequência prenderia o usuário nele. Com todos os
+   * itens da empresa já capturados, volta ao de captura mais antiga, para atualizá-lo.
    */
-  function proximoPendente(itens, atual) {
-    const candidatos = semPropostas(itens).filter((i) => i.numero !== atual).sort((a, b) => a.numero - b.numero);
-    return candidatos.find((i) => atual === null || i.numero > atual) ?? candidatos[0] ?? null;
+  function proximoPendente(cobertura, atual, todos, agora = Date.now()) {
+    const faltam = itensQueFaltam(cobertura, todos).filter((i) => i.numero !== atual).sort((a, b) => a.numero - b.numero);
+    if (faltam.length > 0) return faltam.find((i) => atual === null || i.numero > atual) ?? faltam[0];
+    if (!soMeus(cobertura, todos)) return null;
+    return cobertura.meusItens
+      .filter((i) => i.numero !== atual && i.propostasCapturadasEm && agora - new Date(i.propostasCapturadasEm) > REABRIR_APOS_MS)
+      .sort((a, b) => new Date(a.propostasCapturadasEm) - new Date(b.propostasCapturadasEm))[0] ?? null;
+  }
+
+  /** Situação dos itens em uma linha, para o painel e o popup. */
+  function resumoItens(cobertura, todos) {
+    const faltam = itensQueFaltam(cobertura, todos).length;
+    if (soMeus(cobertura, todos)) {
+      const total = `Meus itens: ${cobertura.meusItens.length}`;
+      if (faltam > 0) return `${total}, ${faltam} sem propostas`;
+      const antiga = cobertura.meusItens.map((i) => i.propostasCapturadasEm).sort((a, b) => new Date(a) - new Date(b))[0];
+      return `${total}, todos capturados (o mais antigo em ${dataHora(antiga)})`;
+    }
+    if (cobertura.itensConhecidos === 0) return null;
+    return faltam > 0 ? `Itens sem propostas: ${faltam}` : `Nenhum item pendente entre os ${cobertura.itensConhecidos} conhecidos.`;
   }
 
   function dataHora(iso) {
@@ -83,7 +117,7 @@ var ComprasMonitorComum = (() => {
     return String(url).replace(/([?&](?:captcha|token|access_token|authorization|api_key|apikey)=)[^&#]*/gi, "$1[omitido]");
   }
 
-  return { semPropostas, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
+  return { itensQueFaltam, resumoItens, soMeus, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
 })();
 
 if (typeof module !== "undefined") module.exports = ComprasMonitorComum;

@@ -2349,6 +2349,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LastSyncAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("MeusItens")
+                        .HasColumnType("text");
+
                     b.Property<int>("ModalidadeCodigo")
                         .HasColumnType("integer");
 

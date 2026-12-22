@@ -3,7 +3,7 @@
 // por conta própria (ver ADENDO 3: navegação automatizada, mesmo sem CDP, arrisca
 // reativar o desafio hCaptcha).
 
-const { portalUrl, portalItemUrl, lerPagina, semPropostas, textoLacuna, avisoListaItens } = ComprasMonitorComum;
+const { portalUrl, portalItemUrl, lerPagina, itensQueFaltam, resumoItens, textoLacuna, avisoListaItens } = ComprasMonitorComum;
 
 const lista = document.getElementById("lista");
 const statusEl = document.getElementById("status");
@@ -24,7 +24,7 @@ function formatUltimaCaptura(iso) {
 async function carregarCobertura(comprasGovId, container) {
   container.textContent = "Carregando…";
   try {
-    const { erro, cobertura } = await chrome.runtime.sendMessage({ type: "COBERTURA", comprasGovId });
+    const { erro, cobertura, todos } = await chrome.runtime.sendMessage({ type: "COBERTURA", comprasGovId });
     if (erro) {
       container.textContent = erro;
       return;
@@ -55,10 +55,11 @@ async function carregarCobertura(comprasGovId, container) {
       linha.textContent = aviso;
       container.appendChild(linha);
     }
-    if (cobertura.itensConhecidos === 0) return;
+    const resumo = resumoItens(cobertura, todos);
+    if (!resumo) return;
 
-    const pendentes = semPropostas(cobertura.itensPendentes);
-    const semDetalhamento = cobertura.itensPendentes.length - pendentes.length;
+    const pendentes = itensQueFaltam(cobertura, todos);
+    const semDetalhamento = cobertura.itensPendentes.filter((i) => !i.faltaPropostas).length;
     if (semDetalhamento > 0) {
       const linha = document.createElement("div");
       linha.className = "cobertura-linha";
@@ -66,17 +67,9 @@ async function carregarCobertura(comprasGovId, container) {
       container.appendChild(linha);
     }
 
-    if (pendentes.length === 0) {
-      const ok = document.createElement("div");
-      ok.className = "cobertura-linha";
-      ok.textContent = `Nenhum item pendente entre os ${cobertura.itensConhecidos} conhecidos.`;
-      container.appendChild(ok);
-      return;
-    }
-
     const itensTitulo = document.createElement("div");
     itensTitulo.className = "cobertura-linha";
-    itensTitulo.textContent = `Itens sem propostas (${pendentes.length}):`;
+    itensTitulo.textContent = resumo;
     container.appendChild(itensTitulo);
 
     for (const item of pendentes) {
@@ -84,9 +77,7 @@ async function carregarCobertura(comprasGovId, container) {
       linha.className = "cobertura-item";
 
       const label = document.createElement("span");
-      const faltando = [item.faltaDetalhamento ? "detalhamento" : null, item.faltaPropostas ? "propostas" : null]
-        .filter(Boolean).join(" e ");
-      label.textContent = `${item.identificador} — ${item.descricao || "sem descrição"} (falta ${faltando})`;
+      label.textContent = `${item.identificador} — ${item.descricao || "sem descrição"}`;
       linha.appendChild(label);
 
       const abrirItem = document.createElement("button");
@@ -159,7 +150,7 @@ async function carregar() {
           type: "PROXIMO", comprasGovId: item.comprasGovId, itemAtual: mesma ? pagina.item : null, tabId: mesma ? aba.id : null,
         });
         proximo.disabled = false;
-        statusEl.textContent = r.erro ?? (r.item ? `Abrindo o item ${r.item}…` : r.aviso ?? "Nenhum outro item pendente.");
+        statusEl.textContent = r.erro ?? (r.atualizados ? "Seus itens estão em dia (capturados há menos de 30 min)." : r.item ? `Abrindo o item ${r.item}…` : r.aviso ?? "Nenhum outro item pendente.");
       });
       li.appendChild(proximo);
 

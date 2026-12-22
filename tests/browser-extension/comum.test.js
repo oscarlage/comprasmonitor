@@ -3,20 +3,40 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../../browser-extension/comum.js");
 
-const item = (numero, faltaPropostas = true) => ({ numero, faltaPropostas, faltaDetalhamento: true });
+const item = (numero, faltaPropostas = true) => ({ numero, faltaPropostas, faltaDetalhamento: true, identificador: String(numero) });
+const cobertura = (itensPendentes, meusItens = []) => ({ itensPendentes, meusItens, itensConhecidos: 47 });
+const meu = (numero, propostasCapturadasEm = null) => ({ numero, propostasCapturadasEm });
 
-test("proximoPendente segue a numeração e dá a volta", () => {
-  const itens = [item(10), item(2), item(5)];
-  assert.equal(C.proximoPendente(itens, null).numero, 2);
-  assert.equal(C.proximoPendente(itens, 5).numero, 10);
-  assert.equal(C.proximoPendente(itens, 10).numero, 2);
+test("sem itens indicados, percorre todos os sem propostas, em ordem e dando a volta", () => {
+  const c = cobertura([item(10), item(2), item(5)]);
+  assert.equal(C.proximoPendente(c, null, false).numero, 2);
+  assert.equal(C.proximoPendente(c, 5, false).numero, 10);
+  assert.equal(C.proximoPendente(c, 10, false).numero, 2);
 });
 
-test("proximoPendente ignora quem só não tem detalhamento e nunca repete o atual", () => {
-  assert.equal(C.proximoPendente([item(1, false), item(9)], null).numero, 9);
-  assert.equal(C.proximoPendente([item(1, false), item(9)], 9), null);
-  assert.equal(C.proximoPendente([item(9)], 9), null);
-  assert.equal(C.proximoPendente([], null), null);
+test("ignora quem só não tem detalhamento e nunca repete o atual", () => {
+  const c = cobertura([item(1, false), item(9)]);
+  assert.equal(C.proximoPendente(c, null, false).numero, 9);
+  assert.equal(C.proximoPendente(c, 9, false), null);
+  assert.equal(C.proximoPendente(cobertura([]), null, false), null);
+});
+
+test("com meus itens, percorre só eles, inclusive os ainda desconhecidos; 'todos' desliga", () => {
+  const c = cobertura([item(1), item(3), item(5)], [meu(3), meu(4, "2026-12-22T10:00:00Z"), meu(60)]);
+  assert.equal(C.proximoPendente(c, null, false).numero, 3);
+  assert.equal(C.proximoPendente(c, 3, false).numero, 60);
+  assert.equal(C.proximoPendente(c, null, true).numero, 1);
+  assert.equal(C.resumoItens(c, false), "Meus itens: 3, 2 sem propostas");
+  assert.equal(C.resumoItens(c, true), "Itens sem propostas: 3");
+});
+
+test("meus itens já capturados: reabre o mais antigo até todos ficarem recentes", () => {
+  const agora = Date.parse("2026-12-22T15:00:00Z");
+  const c = cobertura([item(1)], [meu(3, "2026-12-22T11:00:00Z"), meu(4, "2026-12-22T10:00:00Z"), meu(5, "2026-12-22T14:50:00Z")]);
+  assert.equal(C.proximoPendente(c, null, false, agora).numero, 4);
+  assert.equal(C.proximoPendente(c, 4, false, agora).numero, 3);
+  assert.equal(C.proximoPendente(cobertura([item(1)], [meu(5, "2026-12-22T14:50:00Z")]), null, false, agora), null);
+  assert.match(C.resumoItens(c, false), /^Meus itens: 3, todos capturados \(o mais antigo em 22\/12\/2026, 07:00\)$/);
 });
 
 test("lerPagina reconhece certame e item, só no portal", () => {
