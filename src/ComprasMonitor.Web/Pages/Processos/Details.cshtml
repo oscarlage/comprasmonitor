@@ -33,6 +33,12 @@
         </div>
     </div>
     <div class="page-actions">
+        <form id="form-atualizar" method="post" asp-page-handler="Atualizar" asp-route-id="@Model.Processo.Id" asp-route-SoFavoritos="@Model.RotaFavoritos"
+              asp-route-ItemId="@Model.ItemExpandido" asp-route-MensagensItem="@Model.MensagensItem" asp-route-MensagensPagina="@Model.MensagensPagina" class="m-0">
+            <button type="submit" class="btn btn-secondary" title="Consulta agora as fontes públicas do processo e recarrega a página">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span>Atualizar dados</span>
+            </button>
+        </form>
         <a asp-page="Relatorio" asp-route-id="@Model.Processo.Id" asp-route-SoFavoritos="@Model.RotaFavoritos" class="btn btn-primary">
             <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i> Relatório@(Model.SoFavoritos ? " dos favoritos" : "")
         </a>
@@ -49,6 +55,23 @@
         </div>
     </div>
 </div>
+
+@if (Model.Atualizacao is { } linhasAtualizacao)
+{
+    <div class="alert @(Model.AtualizacaoFalhou ? "alert-warning" : "alert-success") alert-dismissible" role="status" id="resultado-atualizacao">
+        <strong>@(Model.AtualizacaoFalhou ? "Dados atualizados em parte." : linhasAtualizacao.Length > 0 ? "Dados atualizados." : "Página recarregada.")</strong>
+        <ul class="mb-0 mt-1">
+            @foreach (var linha in linhasAtualizacao) { <li>@linha</li> }
+            @if (Model.Processo.ComprasGovId is not null)
+            {
+                <li>Propostas e mensagens: @(Model.UltimaCapturaExtensao is { } captura ? $"última captura da extensão em {DetailsModel.HoraBrasilia(captura.UtcDateTime)}" : "nenhuma captura da extensão até agora").
+                    Para trazer novidades, <a href="@ProcessPortalLinks.For(Model.Processo)[0].Url" target="_blank" rel="noopener noreferrer">abra o certame no portal</a> com a extensão ativa e atualize de novo.</li>
+            }
+            else if (linhasAtualizacao.Length == 0) { <li>Este processo não tem fonte que o sistema consulte sozinho.</li> }
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+}
 
 @if (Model.Processo.PncpId is not null)
 {
@@ -668,6 +691,19 @@
         };
         abrir();
         window.addEventListener('hashchange', abrir);
+    })();
+    // "Atualizar dados" pode levar alguns segundos: mostra que está em andamento e evita clique duplo.
+    (() => {
+        const form = document.getElementById('form-atualizar');
+        const botao = form.querySelector('button');
+        const rotulo = botao.querySelector('span');
+        const ocupado = (sim) => {
+            botao.disabled = sim;
+            botao.querySelector('i').className = sim ? 'spinner-border spinner-border-sm' : 'bi bi-arrow-repeat';
+            rotulo.textContent = sim ? 'Atualizando…' : 'Atualizar dados';
+        };
+        form.addEventListener('submit', () => ocupado(true));
+        window.addEventListener('pageshow', (e) => { if (e.persisted) ocupado(false); });
     })();
 </script>
 

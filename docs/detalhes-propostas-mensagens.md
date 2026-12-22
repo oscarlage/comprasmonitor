@@ -24,3 +24,5 @@ Propostas e mensagens têm paginação independente de 25 registros. A navegaç�
 - Health público HTTP 200, banco OK.
 
 Os números refletem apenas o que já foi capturado pela extensão; não indicam que todas as páginas de propostas e chat do portal tenham sido coletadas.
+
+"Atualizar dados", no topo do detalhe, consulta na hora as fontes públicas do processo (API oficial do Compras.gov, PNCP e portal de origem) e recarrega a página mantendo item e filtros. Propostas e mensagens do Compras.gov só chegam pela extensão; o botão mostra a última captura e o que ela já enviou, sem buscar no portal.
