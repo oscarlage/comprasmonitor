@@ -157,6 +157,9 @@ public sealed class ComprasMonitorDbContext(
             b.Property(x => x.ValorFinalInformado).HasPrecision(18, 4);
             b.Property(x => x.ValorFinalUnitario).HasPrecision(18, 4);
             b.Property(x => x.ValorFinalTotal).HasPrecision(18, 4);
+            b.Property(x => x.ValorNegociadoInformado).HasPrecision(18, 4);
+            b.Property(x => x.ValorNegociadoUnitario).HasPrecision(18, 4);
+            b.Property(x => x.ValorNegociadoTotal).HasPrecision(18, 4);
         });
 
         modelBuilder.Entity<ProposalHistory>(b =>

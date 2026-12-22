@@ -78,11 +78,11 @@ public sealed record PosicaoRelatorio(Proposal Proposta, Participant Licitante, 
     public bool Desclassificada => DesclassificadaNoGrupo || SituacaoProposta.Desclassificada(Proposta);
     public bool Vencedora => !DesclassificadaNoGrupo && SituacaoProposta.Vencedora(Proposta, Proposta.ProcessItem);
     public string Situacao => SituacaoProposta.Rotulo(Proposta, Proposta.ProcessItem, DesclassificadaNoGrupo);
-    /// <summary>Valor final da proposta: total após lances; sem ele, o informado no portal.</summary>
-    public decimal? ValorFinal => Proposta.ValorFinalTotal ?? Proposta.ValorFinalInformado;
+    /// <summary>Valor final da proposta: total negociado ou após lances; sem eles, o informado no portal.</summary>
+    public decimal? ValorFinal => Proposta.TotalVigente ?? Proposta.ValorFinalInformado;
 
-    /// <summary>Redução do valor final em relação ao inicial ofertado (lances).</summary>
-    public decimal? ReducaoLances => ResumoValores.Economia(Proposta.ValorInicialTotal, Proposta.ValorFinalTotal);
+    /// <summary>Redução do valor final em relação ao inicial ofertado (lances e negociação).</summary>
+    public decimal? Reducao => ResumoValores.Economia(Proposta.ValorInicialTotal, Proposta.TotalVigente);
 }
 
 public sealed record LicitanteRelatorio(
@@ -138,18 +138,19 @@ public sealed record PropostaRanqueada(Proposal Proposta, bool DesclassificadaNo
 /// <summary>
 /// Ranking calculado pelo sistema, independente da classificação informada pelo portal:
 /// <list type="bullet">
-/// <item>Ativas por valor final crescente, numeradas 1..n — a cada desclassificação as demais sobem.</item>
-/// <item>Itens de grupo seguem a ordem do grupo (valor final total do grupo do licitante), não o
+/// <item>Ativas por valor após lances crescente, numeradas 1..n — a cada desclassificação as demais sobem.</item>
+/// <item>Itens de grupo seguem a ordem do grupo (total após lances do grupo do licitante), não o
 /// próprio preço do item — o licitante ocupa no item a mesma posição que tem no grupo.</item>
 /// <item>Desclassificadas (no item ou no grupo) vão para o fim, por valor decrescente: como a
 /// desclassificação corre de cima para baixo no ranking, a última desclassificada fica em primeiro
 /// entre as desclassificadas.</item>
+/// <item>O valor negociado não entra: a negociação é posterior à classificação e não muda a ordem.</item>
 /// </list>
 /// </summary>
 public static class RankingPropostas
 {
     /// <summary>Total após lances; sem ele, o informado no portal.</summary>
-    public static decimal? ValorFinal(Proposal p) => p.ValorFinalTotal ?? p.ValorFinalInformado;
+    public static decimal? ValorAposLances(Proposal p) => p.ValorFinalTotal ?? p.ValorFinalInformado;
 
     public static Dictionary<Guid, List<PropostaRanqueada>> PorItem(IEnumerable<Proposal> propostas, IEnumerable<ProcessItem> itens)
     {
@@ -159,7 +160,7 @@ public static class RankingPropostas
         var valorNoGrupo = lista
             .Where(p => itensPorId.GetValueOrDefault(p.ProcessItemId)?.Tipo == "G")
             .GroupBy(p => (p.ProcessItemId, p.ParticipantId))
-            .ToDictionary(g => g.Key, g => ValorFinal(g.First()));
+            .ToDictionary(g => g.Key, g => ValorAposLances(g.First()));
 
         return lista.GroupBy(p => p.ProcessItemId).ToDictionary(g => g.Key, g =>
         {
@@ -171,12 +172,12 @@ public static class RankingPropostas
 
             var ativas = candidatas.Where(r => !r.Desclassificada)
                 .OrderBy(r => ValorGrupo(r.Proposta) is null).ThenBy(r => ValorGrupo(r.Proposta))
-                .ThenBy(r => ValorFinal(r.Proposta) is null).ThenBy(r => ValorFinal(r.Proposta))
+                .ThenBy(r => ValorAposLances(r.Proposta) is null).ThenBy(r => ValorAposLances(r.Proposta))
                 .ThenBy(r => r.Proposta.Classificacao ?? int.MaxValue).ThenBy(r => r.Proposta.Participant?.Nome).ThenBy(r => r.Proposta.Id)
                 .Select((r, i) => r with { Posicao = i + 1 });
             var desclassificadas = candidatas.Where(r => r.Desclassificada)
                 .OrderBy(r => ValorGrupo(r.Proposta) is null).ThenByDescending(r => ValorGrupo(r.Proposta))
-                .ThenBy(r => ValorFinal(r.Proposta) is null).ThenByDescending(r => ValorFinal(r.Proposta))
+                .ThenBy(r => ValorAposLances(r.Proposta) is null).ThenByDescending(r => ValorAposLances(r.Proposta))
                 .ThenBy(r => r.Proposta.Participant?.Nome).ThenBy(r => r.Proposta.Id);
             return ativas.Concat(desclassificadas).ToList();
         });
@@ -259,7 +260,7 @@ public static partial class ProcessoRelatorioBuilder
                     // Conta o evento (a proposta do grupo), não cada item que herdou a desclassificação.
                     Desclassificacoes: dele.Count(p => SituacaoProposta.Desclassificada(p.Proposta)),
                     MelhorPosicao: dele.Min(p => p.Posicao),
-                    ValorVencidoPortal: dele.Where(p => p.Vencedora).Sum(p => p.Proposta.ValorFinalTotal ?? 0),
+                    ValorVencidoPortal: dele.Where(p => p.Vencedora).Sum(p => p.Proposta.TotalVigente ?? 0),
                     ItensVencidosOficial: oficiaisDele.Count,
                     ValorHomologadoOficial: oficiaisDele.Sum(o => o.ValorTotalResultado ?? 0));
             })
@@ -304,7 +305,7 @@ public static partial class ProcessoRelatorioBuilder
         var valores = new ResumoValores(
             EstimadoPortal: SomaOuNulo(processo.Items.Where(i => i.ParentItemId is not { } g || !gruposIncompletos.Contains(g))
                 .Where(i => i.Tipo != "G" || gruposIncompletos.Contains(i.Id)).Select(i => i.ValorEstimadoTotal)),
-            FinalVencedoresPortal: vencedoras.Count == 0 ? null : vencedoras.Sum(p => p!.Proposta.ValorFinalTotal ?? 0),
+            FinalVencedoresPortal: vencedoras.Count == 0 ? null : vencedoras.Sum(p => p!.Proposta.TotalVigente ?? 0),
             EstimadoOficial: SomaOuNulo(oficiais.Select(o => o.ValorTotalEstimado)),
             HomologadoOficial: SomaOuNulo(oficiais.Where(o => o.TemResultado).Select(o => o.ValorTotalResultado)),
             ItensPortal: itensFolha.Count,

@@ -82,20 +82,21 @@ public static class ProcessoRelatorioExcel
                 {
                     ItemRotulo(i.Item), i.Item.Descricao, i.Item.QuantidadeSolicitada, i.Item.UnidadeFornecimento,
                     i.Item.ValorEstimadoUnitario, estimado, SimNao(i.Item.PossuiOrcamentoSigiloso), i.Item.Fase, SimNao(i.Item.Homologado),
-                    i.Ranking.Count, venc?.Licitante.Nome, venc?.Proposta.ValorFinalTotal,
-                    ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal), i.SuaEmpresa?.Posicao,
+                    i.Ranking.Count, venc?.Licitante.Nome, venc?.Proposta.TotalVigente,
+                    ResumoValores.Economia(estimado, venc?.Proposta.TotalVigente), i.SuaEmpresa?.Posicao,
                     i.SuaEmpresa is { } sua ? i.DiferencaParaReferencia(sua) : null,
                 };
             }));
 
-        Aba(wb, "Ranking por item", ["Item", "Posição", "Licitante", "CNPJ/CPF", "UF", "ME/EPP", "Marca", "Modelo", "Qtd. ofertada", "Inicial unit.", "Inicial total", "Final unit.", "Final total", "Dif. p/ homologada (ou 1º)", "Redução nos lances", "Situação", "Motivo da desclassificação", "Anexos (código)", "Diligência (código)", "Sua empresa"],
-            [null, null, null, null, null, null, null, null, null, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoPctSinal, FormatoPct, null, null, null, null, null],
+        Aba(wb, "Ranking por item", ["Item", "Posição", "Licitante", "CNPJ/CPF", "UF", "ME/EPP", "Marca", "Modelo", "Qtd. ofertada", "Inicial unit.", "Inicial total", "Após lances unit.", "Após lances total", "Negociado unit.", "Negociado total", "Dif. p/ homologada (ou 1º)", "Redução s/ inicial", "Situação", "Motivo da desclassificação", "Anexos (código)", "Diligência (código)", "Sua empresa"],
+            [null, null, null, null, null, null, null, null, null, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoMoeda, FormatoPctSinal, FormatoPct, null, null, null, null, null],
             r.Itens.SelectMany(i => i.Ranking.Select(pos => new object?[]
             {
                 ItemRotulo(i.Item), pos.Posicao, pos.Licitante.Nome, pos.Licitante.Identificacao, pos.Licitante.Uf,
                 SimNao(pos.Proposta.DeclaracaoMeEpp), pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao, pos.Proposta.QuantidadeOfertada,
                 pos.Proposta.ValorInicialUnitario, pos.Proposta.ValorInicialTotal, pos.Proposta.ValorFinalUnitario, pos.Proposta.ValorFinalTotal,
-                i.DiferencaParaReferencia(pos), pos.ReducaoLances, pos.Situacao, pos.Proposta.MotivoDesclassificacao,
+                pos.Proposta.ValorNegociadoUnitario, pos.Proposta.ValorNegociadoTotal,
+                i.DiferencaParaReferencia(pos), pos.Reducao, pos.Situacao, pos.Proposta.MotivoDesclassificacao,
                 pos.Proposta.SituacaoUltimaSolicitacaoAnexos, pos.Proposta.SituacaoUltimaDiligencia, pos.SuaEmpresa ? "Sim" : "",
             })));
 

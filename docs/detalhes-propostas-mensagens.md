@@ -7,7 +7,7 @@ Código em `/opt/comprasmonitor-releases/detalhes-20260915-133105`, destino atua
 
 Na página de detalhes do processo, a lista de itens mostra os grupos antes dos filhos, com links para as propostas de cada item. O primeiro grupo/item é selecionado por padrão.
 
-Propostas: fornecedor, documento, UF, classificação, situação, valores unitários/totais iniciais e após lances, quantidade, marca, modelo, motivo de desclassificação e instante de coleta. Valor ausente é exibido como não informado; orçamento sigiloso é identificado explicitamente. A seleção do grupo não mistura suas propostas com as dos itens internos.
+Propostas: fornecedor, documento, UF, classificação, situação, valores unitários/totais iniciais, após lances e negociados (quando capturados; valem como valor final, sem mudar a posição), quantidade, marca, modelo, motivo de desclassificação e instante de coleta. Valor ausente é exibido como não informado; orçamento sigiloso é identificado explicitamente. A seleção do grupo não mistura suas propostas com as dos itens internos.
 
 Mensagens: ordem decrescente por instante, texto completo com escape HTML, remetente, destinatário, item e destaque para convocação. Horários UTC convertidos para America/Sao_Paulo, independentemente do fuso do VPS.
 

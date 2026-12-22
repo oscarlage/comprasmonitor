@@ -550,6 +550,14 @@ public static class ComprasGovIngestion
         existing.ValorFinalInformado = parsed.ValorFinalInformado;
         existing.ValorFinalUnitario = parsed.ValorFinalUnitario;
         existing.ValorFinalTotal = parsed.ValorFinalTotal;
+        // Ausência não apaga: não está confirmado que a página pública do item traga o negociado, e
+        // reabri-la perderia o que veio da área do fornecedor.
+        if ((parsed.ValorNegociadoTotal ?? parsed.ValorNegociadoUnitario ?? parsed.ValorNegociadoInformado) is not null)
+        {
+            existing.ValorNegociadoInformado = parsed.ValorNegociadoInformado;
+            existing.ValorNegociadoUnitario = parsed.ValorNegociadoUnitario;
+            existing.ValorNegociadoTotal = parsed.ValorNegociadoTotal;
+        }
         existing.Situacao = parsed.Situacao;
         existing.Classificacao = parsed.Classificacao;
         existing.MotivoDesclassificacao = parsed.MotivoDesclassificacao;

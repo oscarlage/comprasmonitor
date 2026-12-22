@@ -372,7 +372,9 @@ GET /comprasnet-fase-externa/api/v1/compras/{id}/em-selecao-fornecedores/partici
 GET /comprasnet-fase-externa/api/v1/compras/{id}/em-selecao-fornecedores/itens/{numero}/propostas       → propostasItem (paginada)
 ```
 
-`propostaItem.valores` pode trazer `valorNegociado` e `valorSugeridoNegociacao` (ainda não lidos).
+`propostaItem.valores` pode trazer `valorNegociado` (lido em `Proposal.ValorNegociado*`; no grupo, só
+`valorCalculado.valorTotal`) e `valorSugeridoNegociacao` (não lido: é a proposta do pregoeiro, não o
+valor aceito). Não confirmado se a rota pública (§4.3) também traz o negociado.
 **HIPÓTESE:** `.../itens-grupo/propostas` também existe sem `public/`.
 
 ### 4.5 Chat / mensagens
