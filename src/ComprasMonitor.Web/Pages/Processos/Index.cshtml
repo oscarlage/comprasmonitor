@@ -58,14 +58,14 @@ else
             <table class="table cm-table align-middle mb-0" id="cm-processos-tabela">
                 <thead>
                     <tr>
-                        <th>Portal</th>
-                        <th>Processo</th>
-                        <th>Órgão</th>
-                        <th title="Abertura da sessão; sem ela, fim do prazo de propostas">Certame</th>
-                        <th>Origem</th>
-                        <th>Status</th>
-                        @if (Model.Analises.Count > 0) { <th>Análise</th> }
-                        <th>Atualização</th>
+                        <th data-coluna="Portal"><button type="button" class="cm-ordenar">Portal</button></th>
+                        <th data-coluna="Processo"><button type="button" class="cm-ordenar">Processo</button></th>
+                        <th data-coluna="Órgão"><button type="button" class="cm-ordenar">Órgão</button></th>
+                        <th title="Abertura da sessão; sem ela, fim do prazo de propostas" data-coluna="Certame"><button type="button" class="cm-ordenar">Certame</button></th>
+                        <th data-coluna="Origem"><button type="button" class="cm-ordenar">Origem</button></th>
+                        <th data-coluna="Status"><button type="button" class="cm-ordenar">Status</button></th>
+                        @if (Model.Analises.Count > 0) { <th data-coluna="Análise"><button type="button" class="cm-ordenar">Análise</button></th> }
+                        <th data-coluna="Atualização"><button type="button" class="cm-ordenar">Atualização</button></th>
                         <th class="text-end">Ações</th>
                     </tr>
                 </thead>
@@ -86,14 +86,14 @@ else
                                     }
                                 </div>
                             </td>
-                            <td>
+                            <td data-ordem="@titulo">
                                 <a asp-page="Details" asp-route-id="@processo.Id" class="cm-row-link">
                                     <div class="cm-id-strong">@titulo</div>
                                     <div class="cm-id-muted">@identificador</div>
                                 </a>
                             </td>
-                            <td>@(processo.OrgaoNome ?? "—")</td>
-                            <td class="text-nowrap">
+                            <td data-ordem="@(processo.OrgaoNome ?? "")">@(processo.OrgaoNome ?? "—")</td>
+                            <td class="text-nowrap" data-ordem="@(ComprasMonitor.Web.Infrastructure.DataCertame.De(processo)?.ToUnixTimeSeconds().ToString() ?? "")">
                                 @if (ComprasMonitor.Web.Infrastructure.DataCertame.De(processo) is { } certame)
                                 {
                                     var passado = certame < agora;
@@ -111,7 +111,7 @@ else
                             {
                                 <td>@if (Model.Analises.TryGetValue(processo.Id, out var analise)) { <partial name="_AnaliseBadge" model="analise" /> } else { <span class="cm-meta">—</span> }</td>
                             }
-                            <td class="cm-meta">@(processo.LastSyncAt is { } ls ? IndexModel.HoraBrasilia(ls.UtcDateTime) : "Nunca sincronizado")</td>
+                            <td class="cm-meta" data-ordem="@(processo.LastSyncAt?.ToUnixTimeSeconds().ToString() ?? "")">@(processo.LastSyncAt is { } ls ? IndexModel.HoraBrasilia(ls.UtcDateTime) : "Nunca sincronizado")</td>
                             <td class="text-end">
                                 <div class="dropdown">
                                     <button class="btn btn-icon btn-ghost" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Ações do processo">
@@ -168,6 +168,56 @@ else
                 aplicar();
             });
             aplicar();
+
+            // Ordenação pelo título da coluna: crescente → decrescente → ordem original (última
+            // atualização). Vale até fechar a aba, para não se perder ao abrir um processo e voltar.
+            const tabela = document.getElementById("cm-processos-tabela");
+            if (!tabela) return;
+            const CHAVE = "cm-processos-ordem";
+            const corpo = tabela.tBodies[0];
+            const colunas = Array.from(tabela.querySelectorAll("th[data-coluna]"));
+            const comparador = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+
+            const valor = (linha, indice) => {
+                const celula = linha.cells[indice];
+                const v = (celula.dataset.ordem ?? celula.textContent).replace(/\s+/g, " ").trim();
+                return v === "—" ? "" : v;
+            };
+
+            function ordenar(nome, sentido) {
+                const coluna = colunas.find((c) => c.dataset.coluna === nome);
+                if (!coluna) sentido = null;
+                colunas.forEach((c) => {
+                    if (c === coluna && sentido) c.setAttribute("aria-sort", sentido);
+                    else c.removeAttribute("aria-sort");
+                });
+                const ordem = [...linhas];
+                if (sentido) {
+                    const fator = sentido === "ascending" ? 1 : -1;
+                    const chaves = new Map(linhas.map((l) => [l, valor(l, coluna.cellIndex)]));
+                    ordem.sort((a, b) => {
+                        const [x, y] = [chaves.get(a), chaves.get(b)];
+                        // Sem valor fica no fim nos dois sentidos.
+                        if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1);
+                        return fator * comparador.compare(x, y);
+                    });
+                }
+                corpo.append(...ordem);
+            }
+
+            colunas.forEach((coluna) => coluna.querySelector("button").addEventListener("click", () => {
+                const atual = coluna.getAttribute("aria-sort");
+                const sentido = atual === "ascending" ? "descending" : atual === "descending" ? null : "ascending";
+                ordenar(coluna.dataset.coluna, sentido);
+                try {
+                    if (sentido) sessionStorage.setItem(CHAVE, JSON.stringify([coluna.dataset.coluna, sentido]));
+                    else sessionStorage.removeItem(CHAVE);
+                } catch { /* armazenamento bloqueado: só não lembra a escolha */ }
+            }));
+            try {
+                const salva = JSON.parse(sessionStorage.getItem(CHAVE) ?? "null");
+                if (salva) ordenar(salva[0], salva[1]);
+            } catch { /* idem */ }
         })();
     </script>
 }
