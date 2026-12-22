@@ -427,7 +427,9 @@ public static class ComprasGovIngestion
 
         existing.Tipo = parsed.Tipo;
         existing.Identificador = parsed.Identificador;
-        existing.ParentItemId = parentItemId;
+        // A página do item (propostas/detalhamento) não diz a que grupo ele pertence: sem esta
+        // ressalva, reabri-la soltava o item do grupo já conhecido.
+        existing.ParentItemId = parentItemId ?? (parsed.Tipo == "S" ? existing.ParentItemId : null);
         existing.Descricao = parsed.Descricao;
         existing.DescricaoDetalhada = parsed.DescricaoDetalhada ?? existing.DescricaoDetalhada;
         existing.TipoItemCatalogo = parsed.TipoItemCatalogo;

@@ -56,6 +56,34 @@ public class IngestEndpointTests
     }
 
     [Fact]
+    public async Task CertamePorGrupo_ReabrirItemMantemGrupo_ECoberturaIncluiPaginaDoGrupo()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        const string rota = $"/comprasnet-fase-externa/api/public/v1/compras/{Compra}/itens";
+        var lista = Capture(rota, """[{"numero":-1,"tipo":"G","identificador":"G1","itensGrupo":[{"numero":1,"tipo":"S","identificador":"1"},{"numero":2,"tipo":"S","identificador":"2"}]}]""");
+        // A página do item não informa o grupo.
+        var item = Capture($"{rota}/1/propostas", """{"numero":1,"tipo":"S","identificador":"1","propostasItem":[]}""");
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [lista]), default);
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [item]), default);
+
+        var grupo = await f.Db.ProcessItems.SingleAsync(i => i.Tipo == "G");
+        Assert.Equal(grupo.Id, (await f.Db.ProcessItems.SingleAsync(i => i.Numero == 1)).ParentItemId);
+
+        await ComprasGovIngestEndpoint.HandleMeusItensAsync(f.Db, Compra, new("1"), default);
+        var c = Assert.IsType<Ok<CoberturaResponse>>(await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.Equal([-1, 2], c.ItensPendentes.Where(i => i.FaltaPropostas).Select(i => i.Numero));
+        Assert.False(c.ItensPendentes.Single(i => i.Numero == -1).FaltaDetalhamento);
+        Assert.Equal([-1, 1], c.MeusItens.Select(i => i.Numero)); // o grupo do item indicado vem junto
+        Assert.Equal(2, c.ItensConhecidos); // o grupo não conta: a comparação é com os itens oficiais
+
+        var paginaGrupo = Capture($"{rota}/-1/propostas", """{"numero":-1,"tipo":"G","identificador":"G1","propostasItem":[]}""");
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [paginaGrupo]), default);
+        c = Assert.IsType<Ok<CoberturaResponse>>(await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.DoesNotContain(c.ItensPendentes, i => i.Numero == -1);
+    }
+
+    [Fact]
     public async Task HandleCoberturaAsync_ListaItensPendentesEUltimaCapturaDeChatEInformativos()
     {
         using var f = new TestDbContextFactory(Guid.NewGuid());

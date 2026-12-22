@@ -122,12 +122,13 @@ public static class ComprasGovIngestEndpoint
         var informativosUltimaCapturaEm = UltimaCapturaQueBate(
             e => e == "informativos" || e.StartsWith("quadro-informativo/", StringComparison.Ordinal));
 
+        // Grupo também entra: a disputa é nele, e as propostas do grupo só vêm da página dele
+        // (número negativo). O detalhamento é só dos itens.
         var itensPendentes = process.Items
-            .Where(i => i.Tipo != "G")
             .Select(i => new
             {
                 Item = i,
-                FaltaDetalhamento = !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/detalhamento"),
+                FaltaDetalhamento = i.Tipo != "G" && !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/detalhamento"),
                 FaltaPropostas = !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/propostas"),
             })
             .Where(x => x.FaltaDetalhamento || x.FaltaPropostas)
@@ -154,8 +155,13 @@ public static class ComprasGovIngestEndpoint
         var comProposta = documento.Length == 0 ? [] : await db.Proposals
             .Where(p => p.ProcessId == process.Id && p.Participant!.Identificacao == documento)
             .Select(p => p.ProcessItemId).ToListAsync(cancellationToken);
-        var meusItens = process.Items.Where(i => i.Tipo != "G" && comProposta.Contains(i.Id)).Select(i => i.Numero)
-            .Union(SelecaoItens.Ler(process.MeusItens) ?? [])
+        var numerosMeus = process.Items.Where(i => comProposta.Contains(i.Id)).Select(i => i.Numero)
+            .Union(SelecaoItens.Ler(process.MeusItens) ?? []).ToHashSet();
+        // A indicação é por número de item; o grupo de um item indicado vem junto.
+        var gruposMeus = process.Items.Where(i => i.ParentItemId is not null && numerosMeus.Contains(i.Numero))
+            .Select(i => i.ParentItemId!.Value).ToHashSet();
+        numerosMeus.UnionWith(process.Items.Where(i => gruposMeus.Contains(i.Id)).Select(i => i.Numero));
+        var meusItens = numerosMeus
             .Order()
             .Select(n => new MeuItem(n, UltimaCapturaQueBate(e => e == $"itens/{n}/propostas")))
             .ToList();

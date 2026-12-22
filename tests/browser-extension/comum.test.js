@@ -14,6 +14,13 @@ test("sem itens indicados, percorre todos os sem propostas, em ordem e dando a v
   assert.equal(C.proximoPendente(c, 10, false).numero, 2);
 });
 
+test("página do grupo (número negativo) entra no percurso antes dos itens", () => {
+  const c = cobertura([item(1), item(-1), item(-2)]);
+  assert.equal(C.proximoPendente(c, null, false).numero, -2);
+  assert.equal(C.proximoPendente(c, -2, false).numero, -1);
+  assert.equal(C.proximoPendente(c, -1, false).numero, 1);
+});
+
 test("ignora quem só não tem detalhamento e nunca repete o atual", () => {
   const c = cobertura([item(1, false), item(9)]);
   assert.equal(C.proximoPendente(c, null, false).numero, 9);

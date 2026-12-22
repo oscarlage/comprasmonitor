@@ -234,18 +234,21 @@ async function salvarMeusItens({ comprasGovId, itens }) {
 
 // Resposta a UM clique do usuário (painel ou popup): leva a aba a UM item. Nunca é chamado por
 // alarme nem encadeado — a extensão não percorre os itens sozinha.
-async function abrirProximo({ comprasGovId, itemAtual, tabId }) {
+async function abrirProximo({ comprasGovId, itemAtual, naLista, tabId }) {
   // Envia antes o que está na fila, senão o item recém-capturado ainda constaria como pendente.
   await flushQueue(pendingKey(comprasGovId));
   const { erro, cobertura, todos } = await buscarCobertura(comprasGovId);
   if (erro) return { erro };
   const item = ComprasMonitorComum.proximoPendente(cobertura, itemAtual ?? null, todos);
   if (!item && ComprasMonitorComum.soMeus(cobertura, todos)) return { item: null, atualizados: true };
-  if (!item) return { item: null, aviso: ComprasMonitorComum.avisoListaItens(cobertura) };
-  const url = ComprasMonitorComum.portalItemUrl(comprasGovId, item.numero);
+  // Nada a abrir entre os conhecidos, mas a lista está incompleta: o próximo passo é a própria
+  // lista. Se a aba já está nela, só o usuário pode expandir os grupos e paginar.
+  const listaIncompleta = !item && ComprasMonitorComum.avisoListaItens(cobertura) !== null;
+  if (!item && (!listaIncompleta || naLista)) return { item: null, listaIncompleta };
+  const url = item ? ComprasMonitorComum.portalItemUrl(comprasGovId, item.numero) : ComprasMonitorComum.portalUrl(comprasGovId);
   if (tabId) await chrome.tabs.update(tabId, { url });
   else await chrome.tabs.create({ url });
-  return { item: item.numero };
+  return item ? { item: item.numero } : { item: null, abriuLista: true };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
