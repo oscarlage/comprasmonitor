@@ -24,14 +24,19 @@ var ComprasMonitorComum = (() => {
   }
 
   /**
-   * Próximo item a abrir: primeiro os que não têm propostas, depois os que só não têm
-   * detalhamento, sempre seguindo a numeração a partir do atual. O item atual nunca volta —
-   * se a página dele não carregou tudo, reabri-la em sequência prenderia o usuário nele.
+   * Itens a abrir: só os sem propostas. A página do item não pede o detalhamento ao portal
+   * (visto em 22/12/2026), então contá-lo deixaria todo item pendente para sempre.
+   */
+  function semPropostas(itens) {
+    return itens.filter((i) => i.faltaPropostas);
+  }
+
+  /**
+   * Próximo item a abrir, seguindo a numeração a partir do atual. O atual nunca volta — se a
+   * página dele não carregou, reabri-la em sequência prenderia o usuário nele.
    */
   function proximoPendente(itens, atual) {
-    const outros = itens.filter((i) => i.numero !== atual).sort((a, b) => a.numero - b.numero);
-    const semPropostas = outros.filter((i) => i.faltaPropostas);
-    const candidatos = semPropostas.length > 0 ? semPropostas : outros;
+    const candidatos = semPropostas(itens).filter((i) => i.numero !== atual).sort((a, b) => a.numero - b.numero);
     return candidatos.find((i) => atual === null || i.numero > atual) ?? candidatos[0] ?? null;
   }
 
@@ -49,9 +54,9 @@ var ComprasMonitorComum = (() => {
 
   /** Aviso quando a lista de itens conhecida é menor que a da API oficial; null se está ok. */
   function avisoListaItens({ itensConhecidos, itensOficiais }) {
-    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame.";
+    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame e passe por todas as páginas.";
     if (itensOficiais > itensConhecidos)
-      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame.`;
+      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame e passe por todas as páginas.`;
     return null;
   }
 
@@ -68,6 +73,7 @@ var ComprasMonitorComum = (() => {
     if (/\/itens\/-?\d+\/propostas/.test(caminho)) return `propostas do item ${item}`;
     if (/\/itens\/-?\d+\/detalhamento/.test(caminho)) return `detalhamento do item ${item}`;
     if (/\/(informativos|quadro-informativo\/)/.test(caminho)) return "quadro informativo";
+    if (/\/compras\/\d+\/itens\/?$/.test(caminho)) return "lista de itens (uma página)";
     if (/\/compras\/\d+\/?$/.test(caminho)) return "dados do certame";
     return null;
   }
@@ -77,7 +83,7 @@ var ComprasMonitorComum = (() => {
     return String(url).replace(/([?&](?:captcha|token|access_token|authorization|api_key|apikey)=)[^&#]*/gi, "$1[omitido]");
   }
 
-  return { removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
+  return { semPropostas, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
 })();
 
 if (typeof module !== "undefined") module.exports = ComprasMonitorComum;

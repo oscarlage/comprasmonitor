@@ -297,6 +297,9 @@ Todos exigem o parâmetro `captcha` (ver seção 7).
 
 ### 4.1 Lista de itens e grupos do certame
 
+> **Atualização (22/12/2026):** confirmada em `GET /comprasnet-fase-externa/api/public/v1/compras/{id}/itens`,
+> paginada (10 itens por página, HTTP 206). A raiz `/compras/{id}` traz só os dados da compra.
+
 ```
 GET /comprasnet-fase-externa/public/v1/compras/{comprasgov_id}/itens
 ```

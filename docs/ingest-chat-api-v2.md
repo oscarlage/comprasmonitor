@@ -102,6 +102,7 @@ Rotas que surgiram como `nao-classificado:`, com o que o corpo mostrou:
 
 | Rota | Corpo | Situação |
 | --- | --- | --- |
+| `/comprasnet-fase-externa/api/public/v1/compras/{id}/itens` | Array de itens, 10 por página, HTTP 206 | **Ingerida** como `Itens` desde 22/12/2026 (fixture `itens_lista_api_v1.json`). É a lista de itens do certame; é preciso passar por todas as páginas. |
 | `/comprasnet-mensagem/api/v2/chat/{id}/itens/{n}` | Array de mensagens, mesmo formato do chat geral + `chaveCompra` | **Ingerida** como `ChatItem` (fixture `chat_item_api_v2.json`, com fornecedor anonimizado). Grava em `ApiRequests` como `chat-item/{n}?page=N`; conta em `SyncRuns.MessagesNew`, mas não na cobertura do chat do certame. Dedup com o chat geral pela chave. |
 | `/comprasnet-fase-externa/api/public/v1/compras/{id}/itens/{n}/participacoes/{cnpj}/anexos` | Array `{dataHora, localizacao, nome, nomeOriginal, permitidoExcluir}` | Não mapeada — exige tabela nova e tela. Corpo fica em `ApiRequests`. |
 | `/comprasnet-fase-externa/api/public/v1/compras/{id}/itens/{n}/participacoes/{cnpj}/diligencias` | `[]` na amostra | Não mapeada — sem exemplo com conteúdo para definir o formato. |

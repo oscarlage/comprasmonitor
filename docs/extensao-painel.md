@@ -1,4 +1,4 @@
-# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.5.1)
+# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.5.2)
 
 Objetivo: reduzir os cliques para capturar um certame **sem** automatizar o portal. A extensão
 continua só observando o que a SPA recebe (COMPRASGOV_API_MAPEADA.md, adendos 3 e 4): não faz
@@ -10,7 +10,8 @@ requisição ao portal, e cada navegação é resposta a um clique real, um item
   aparece quando a captura já está gravada no storage da extensão — sair da página não a perde.
   Depois mostra se o ComprasMonitor recebeu ou recusou o lote.
 - **Próximo pendente** (painel e popup): envia o que está na fila, consulta a cobertura e leva a
-  aba ao próximo item. Prioriza itens sem propostas; os que só não têm detalhamento vêm depois.
+  aba ao próximo item. Percorre só os itens sem propostas: a página do item não
+  carrega o detalhamento, que aparece à parte no popup, como opcional.
 - **Falta no chat**: trechos sem captura, por data e hora, com a página aproximada.
 - **Lista de itens incompleta**: compara a *quantidade* de itens conhecidos com a da API oficial.
   Os itens não são casados um a um (ver `ItemOficial`); abra a lista de itens no portal.
