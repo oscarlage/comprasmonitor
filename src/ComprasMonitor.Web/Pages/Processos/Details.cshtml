@@ -314,7 +314,7 @@
     <summary class="cm-card-header">
         <div>
             <h2 class="cm-card-title">Mensagens do certame</h2>
-            <p class="cm-card-subtitle">Mais recentes primeiro · Horário de Brasília · @Model.TotalMensagensCertame mensagem(ns) coletada(s)@(Model.MensagensItem is not null ? $" · {Model.TotalMensagens} no filtro" : "").</p>
+            <p class="cm-card-subtitle">Agrupadas por dia, mais recentes primeiro · Horário de Brasília · @Model.TotalMensagensCertame mensagem(ns) coletada(s)@(Model.MensagensItem is not null ? $" · {Model.TotalMensagens} no filtro" : "").</p>
         </div>
     </summary>
     @if (Model.OpcoesFiltroMensagens.Count > 1 || Model.MensagensItem is not null)
@@ -349,23 +349,37 @@
     }
     else
     {
-        @foreach (var mensagem in Model.Mensagens)
+        var mensagensPorDia = Model.Mensagens.ToLookup(m => ComprasMonitor.Web.Infrastructure.MensagensPorDia.Dia(m.DataHoraPortal));
+        var ptBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        var primeiroDia = true;
+        @foreach (var dia in Model.DiasMensagens!.Dias)
         {
-            var evento = MessagePresentation.EventLabel(mensagem);
-            <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "")"><div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
-                    <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
-                    @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
-                    @if (mensagem.IdentificadorItem is { Length: > 0 } ident)
-                    {
-                        <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemExpandido" asp-route-MensagensItem="@ident" asp-fragment="mensagens" title="Ver só as mensagens deste item">Item @ident</a>
-                    }
-                    else { <span>Certame</span> }
+            <details class="mb-2 border rounded" open="@primeiroDia">
+                <summary class="px-3 py-2 fw-semibold" style="cursor: pointer;">
+                    @dia.Dia.ToString("dddd, dd/MM/yyyy", ptBr) <span class="cm-meta fw-normal">· @dia.Quantidade mensagem(ns)</span>
+                </summary>
+                <div class="px-2 pb-1">
+                @foreach (var mensagem in mensagensPorDia[dia.Dia])
+                {
+                    var evento = MessagePresentation.EventLabel(mensagem);
+                    <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "")"><div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                            <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
+                            @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
+                            @if (mensagem.IdentificadorItem is { Length: > 0 } ident)
+                            {
+                                <a asp-route-id="@Model.Processo.Id" asp-route-ItemId="@Model.ItemExpandido" asp-route-MensagensItem="@ident" asp-fragment="mensagens" title="Ver só as mensagens deste item">Item @ident</a>
+                            }
+                            else { <span>Certame</span> }
+                        </div>
+                        <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
+                            Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
+                        <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@mensagem.Texto</div>
+                    </div></article>
+                }
                 </div>
-                <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
-                    Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
-                <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@mensagem.Texto</div>
-            </div></article>
+            </details>
+            primeiroDia = false;
         }
         <nav aria-label="Páginas das mensagens" class="d-flex align-items-center gap-2 mt-3">
             <span class="cm-meta">Página @Model.MensagensPagina de @Model.PaginasMensagens</span>

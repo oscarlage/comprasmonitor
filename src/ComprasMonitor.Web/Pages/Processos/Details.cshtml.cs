@@ -62,7 +62,9 @@ public class DetailsModel(
     public int TotalPropostas { get; set; }
     public int TotalMensagens { get; set; }
     public int PaginasPropostas => Math.Max(1, (int)Math.Ceiling(TotalPropostas / 25d));
-    public int PaginasMensagens => Math.Max(1, (int)Math.Ceiling(TotalMensagens / 25d));
+    /// <summary>Página da seção de mensagens: dias inteiros, ver <see cref="ComprasMonitor.Web.Infrastructure.MensagensPorDia"/>.</summary>
+    public ComprasMonitor.Web.Infrastructure.PaginaDias? DiasMensagens { get; set; }
+    public int PaginasMensagens => DiasMensagens?.TotalPaginas ?? 1;
     public static string Moeda(decimal? value) => value?.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "Não informado";
     public static string HoraBrasilia(DateTime utc) => ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(utc, "dd/MM/yyyy HH:mm:ss");
     public string ParticipanteNome(string? document) => string.IsNullOrEmpty(document) ? "Não informado"
@@ -114,10 +116,14 @@ public class DetailsModel(
         OpcoesFiltroMensagens = ComprasMonitor.Web.Infrastructure.FiltroMensagensItem.Opcoes(quantidadePorItem, ItensOrdenados);
         if (string.IsNullOrWhiteSpace(MensagensItem)) MensagensItem = null;
         var messagesQuery = ComprasMonitor.Web.Infrastructure.FiltroMensagensItem.Aplicar(todasMensagens, MensagensItem);
-        TotalMensagens = await messagesQuery.CountAsync();
-        MensagensPagina = Math.Clamp(MensagensPagina, 1, PaginasMensagens);
-        Mensagens = await messagesQuery.OrderByDescending(m => m.DataHoraPortal).ThenByDescending(m => m.Id)
-            .Skip((MensagensPagina - 1) * 25).Take(25).ToListAsync();
+        var horarios = await messagesQuery.Select(m => m.DataHoraPortal).ToListAsync();
+        TotalMensagens = horarios.Count;
+        DiasMensagens = ComprasMonitor.Web.Infrastructure.MensagensPorDia.Paginar(horarios, MensagensPagina);
+        MensagensPagina = DiasMensagens.Pagina;
+        var (inicioUtc, fimUtc) = (DiasMensagens.InicioUtc, DiasMensagens.FimUtc);
+        Mensagens = DiasMensagens.Dias.Count == 0 ? [] : await messagesQuery
+            .Where(m => m.DataHoraPortal >= inicioUtc && m.DataHoraPortal < fimUtc)
+            .OrderByDescending(m => m.DataHoraPortal).ThenByDescending(m => m.Id).ToListAsync();
         SyncRuns = await db.SyncRuns
             .Where(s => s.ProcessId == id)
             .OrderByDescending(s => s.StartedAt)
