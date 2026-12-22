@@ -229,3 +229,12 @@ a.cm-portal:hover { filter: brightness(0.92); }
   .cm-item-body, .cm-proposal-body { padding: var(--cm-space-3); }
   .cm-fornecedor { margin-left: 0; }
 }
+
+/* Título de coluna que ordena a tabela; o sentido vem do aria-sort do th. */
+.cm-ordenar { border: 0; background: none; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.cm-ordenar::after { content: "\F127"; font-family: "bootstrap-icons"; margin-left: 4px; opacity: .45; }
+th[aria-sort] .cm-ordenar { color: var(--cm-primary); }
+th[aria-sort] .cm-ordenar::after { opacity: 1; }
+th[aria-sort="ascending"] .cm-ordenar::after { content: "\F148"; }
+th[aria-sort="descending"] .cm-ordenar::after { content: "\F128"; }
+.cm-ordenar:focus-visible { outline: 2px solid var(--cm-primary); outline-offset: 2px; }
