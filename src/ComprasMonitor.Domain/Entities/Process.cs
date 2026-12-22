@@ -80,6 +80,10 @@ public sealed class Process
     /// mensagens/informativos dispara o evento "palavra_chave_processo" — ver KeywordDetector).</summary>
     public string[] MonitoredKeywords { get; set; } = [];
 
+    /// <summary>Itens que a empresa indicou como seus, no formato de <see cref="SelecaoItens"/>
+    /// ("1-10, 15"). Nulo = não indicou. Orienta o "Próximo pendente" da extensão.</summary>
+    public string? MeusItens { get; set; }
+
     public DateTimeOffset? LastSyncAt { get; set; }
     public DateTimeOffset? LastMessageAt { get; set; }
 

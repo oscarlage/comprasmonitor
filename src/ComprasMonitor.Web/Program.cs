@@ -228,6 +228,19 @@ app.MapGet("/api/ingest/comprasgov/cobertura/{comprasGovId}", async (
     return await ComprasGovIngestEndpoint.HandleCoberturaAsync(db, comprasGovId, cancellationToken);
 });
 
+// Itens que a empresa indica como seus no certame — o "Próximo pendente" percorre só esses.
+app.MapPut("/api/ingest/comprasgov/meus-itens/{comprasGovId}", async (
+    string comprasGovId, HttpRequest request, MeusItensRequest payload, IConfiguration config, CancellationToken cancellationToken) =>
+{
+    var connectionString = config.GetConnectionString("ComprasMonitor")!;
+    var companyId = await ComprasGovIngestEndpoint.ResolveCompanyIdAsync(request, connectionString, cancellationToken);
+    if (companyId is null)
+        return Results.Unauthorized();
+
+    await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId.Value);
+    return await ComprasGovIngestEndpoint.HandleMeusItensAsync(db, comprasGovId, payload, cancellationToken);
+});
+
 // Alimentado pelo "modo diagnóstico" (opt-in) da extensão de navegador — captura bruta de
 // áreas do Compras.gov ainda não mapeadas (ex.: listagem de processos vinculados à empresa
 // via login gov.br), sem exigir Process cadastrado. Ver DiagnosticCaptureEndpoint e

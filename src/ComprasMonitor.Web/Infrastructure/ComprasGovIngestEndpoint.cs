@@ -34,7 +34,13 @@ public sealed record ItemPendente(int Numero, string Identificador, string? Desc
 /// ver <see cref="ItemOficial"/>).</summary>
 public sealed record CoberturaResponse(
     string ComprasGovId, DateTimeOffset? ChatUltimaCapturaEm, DateTimeOffset? InformativosUltimaCapturaEm, List<ItemPendente> ItensPendentes,
-    IReadOnlyList<LacunaChat> ChatLacunas, int ItensConhecidos, int ItensOficiais);
+    IReadOnlyList<LacunaChat> ChatLacunas, int ItensConhecidos, int ItensOficiais,
+    string? MeusItensTexto, List<MeuItem> MeusItens);
+
+/// <summary>Item da empresa: indicado pelo usuário ou com proposta do CNPJ dela já capturada.</summary>
+public sealed record MeuItem(int Numero, DateTimeOffset? PropostasCapturadasEm);
+
+public sealed record MeusItensRequest(string? Itens);
 
 /// <summary>
 /// Lógica do POST /api/ingest/comprasgov — alimentado pela extensão de navegador (captura
@@ -141,9 +147,39 @@ public static class ComprasGovIngestEndpoint
 
         var itensOficiais = await db.ItensOficiais.CountAsync(i => i.ProcessId == process.Id, cancellationToken);
 
+        // Mesma comparação do relatório (ProcessoRelatorio.EhSuaEmpresa). Só enxerga o que já foi
+        // capturado: a lista de itens do portal não diz quem participou, daí a indicação manual.
+        var documento = new string((await db.Companies.Where(c => c.Id == process.CompanyId)
+            .Select(c => c.Document).FirstOrDefaultAsync(cancellationToken) ?? "").Where(char.IsAsciiDigit).ToArray());
+        var comProposta = documento.Length == 0 ? [] : await db.Proposals
+            .Where(p => p.ProcessId == process.Id && p.Participant!.Identificacao == documento)
+            .Select(p => p.ProcessItemId).ToListAsync(cancellationToken);
+        var meusItens = process.Items.Where(i => i.Tipo != "G" && comProposta.Contains(i.Id)).Select(i => i.Numero)
+            .Union(SelecaoItens.Ler(process.MeusItens) ?? [])
+            .Order()
+            .Select(n => new MeuItem(n, UltimaCapturaQueBate(e => e == $"itens/{n}/propostas")))
+            .ToList();
+
         return Results.Ok(new CoberturaResponse(
             comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes,
-            chatLacunas, process.Items.Count(i => i.Tipo != "G"), itensOficiais));
+            chatLacunas, process.Items.Count(i => i.Tipo != "G"), itensOficiais,
+            process.MeusItens, meusItens));
+    }
+
+    /// <summary>Grava a indicação de itens da empresa no certame; texto vazio limpa.</summary>
+    public static async Task<IResult> HandleMeusItensAsync(
+        ComprasMonitorDbContext db, string comprasGovId, MeusItensRequest payload, CancellationToken cancellationToken)
+    {
+        if (SelecaoItens.Ler(payload.Itens) is not { } numeros)
+            return Results.BadRequest(new { error = "Informe os itens como no exemplo: 1-10, 15, 22." });
+
+        var process = await db.Processes.FirstOrDefaultAsync(p => p.ComprasGovId == comprasGovId, cancellationToken);
+        if (process is null)
+            return Results.NotFound();
+
+        process.MeusItens = SelecaoItens.Escrever(numeros);
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new { meusItensTexto = process.MeusItens });
     }
 
     /// <summary>Prefixo do Endpoint em ApiRequests das capturas sem classificador.</summary>

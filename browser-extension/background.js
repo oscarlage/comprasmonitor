@@ -195,10 +195,41 @@ async function buscarCobertura(comprasGovId) {
     const cobertura = await response.json();
     // Extensão instalada antes de o servidor ser atualizado: não dizer que "não falta nada".
     if (!Array.isArray(cobertura.chatLacunas)) return { erro: "Atualize o ComprasMonitor para ver o que falta." };
-    return { cobertura };
+    cobertura.meusItens ??= [];
+    return { cobertura, todos: await percorreTodos(comprasGovId) };
   } catch (err) {
     return { erro: `Erro ao consultar o que falta: ${err?.message ?? err}` };
   }
+}
+
+// Preferência por certame, só neste navegador: ignorar "meus itens" e percorrer todos.
+const chaveTodos = (comprasGovId) => `todosItens:${comprasGovId}`;
+
+async function percorreTodos(comprasGovId) {
+  const chave = chaveTodos(comprasGovId);
+  return !!(await chrome.storage.local.get(chave))[chave];
+}
+
+async function definirTodos({ comprasGovId, todos }) {
+  if (todos) await chrome.storage.local.set({ [chaveTodos(comprasGovId)]: true });
+  else await chrome.storage.local.remove(chaveTodos(comprasGovId));
+  return {};
+}
+
+async function salvarMeusItens({ comprasGovId, itens }) {
+  const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
+  if (!baseUrl || !apiKey) return { erro: "Configure a URL e a chave de API nas opções da extensão." };
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov/meus-itens/${encodeURIComponent(comprasGovId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
+    body: JSON.stringify({ itens }),
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.ok) return {};
+  if (response.status === 400) return { erro: "Não entendi os itens. Use como no exemplo: 1-10, 15, 22." };
+  if (response.status === 404) return { erro: "Certame não cadastrado no ComprasMonitor." };
+  return { erro: `Não foi possível salvar os itens (HTTP ${response.status}).` };
 }
 
 // Resposta a UM clique do usuário (painel ou popup): leva a aba a UM item. Nunca é chamado por
@@ -206,9 +237,10 @@ async function buscarCobertura(comprasGovId) {
 async function abrirProximo({ comprasGovId, itemAtual, tabId }) {
   // Envia antes o que está na fila, senão o item recém-capturado ainda constaria como pendente.
   await flushQueue(pendingKey(comprasGovId));
-  const { erro, cobertura } = await buscarCobertura(comprasGovId);
+  const { erro, cobertura, todos } = await buscarCobertura(comprasGovId);
   if (erro) return { erro };
-  const item = ComprasMonitorComum.proximoPendente(cobertura.itensPendentes, itemAtual ?? null);
+  const item = ComprasMonitorComum.proximoPendente(cobertura, itemAtual ?? null, todos);
+  if (!item && ComprasMonitorComum.soMeus(cobertura, todos)) return { item: null, atualizados: true };
   if (!item) return { item: null, aviso: ComprasMonitorComum.avisoListaItens(cobertura) };
   const url = ComprasMonitorComum.portalItemUrl(comprasGovId, item.numero);
   if (tabId) await chrome.tabs.update(tabId, { url });
@@ -217,11 +249,14 @@ async function abrirProximo({ comprasGovId, itemAtual, tabId }) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "COBERTURA" || message?.type === "PROXIMO") {
-    const resposta = message.type === "COBERTURA"
-      ? buscarCobertura(message.comprasGovId)
-      : abrirProximo({ ...message, tabId: "tabId" in message ? message.tabId : sender.tab?.id });
-    resposta.then(sendResponse, (err) => sendResponse({ erro: String(err?.message ?? err) }));
+  const pedido = {
+    COBERTURA: () => buscarCobertura(message.comprasGovId),
+    PROXIMO: () => abrirProximo({ ...message, tabId: "tabId" in message ? message.tabId : sender.tab?.id }),
+    MEUS_ITENS: () => salvarMeusItens(message),
+    TODOS: () => definirTodos(message),
+  }[message?.type];
+  if (pedido) {
+    pedido().then(sendResponse, (err) => sendResponse({ erro: String(err?.message ?? err) }));
     return true; // resposta assíncrona
   }
   if (message?.type === "FLUSH_PENDING") {

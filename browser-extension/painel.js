@@ -32,6 +32,11 @@
       .ok { color: #1a7f37; } .espera { color: #666; } .erro { color: #c0392b; }
       .proximo { margin-top: 8px; width: 100%; padding: 6px; cursor: pointer; font: inherit; color: #fff; background: #1f5fbf; border: 0; border-radius: 5px; }
       .proximo:disabled { opacity: .6; cursor: default; }
+      form { display: flex; gap: 6px; align-items: end; margin-top: 8px; }
+      form label { flex: 1; } form input { width: 100%; box-sizing: border-box; font: inherit; padding: 3px 6px; }
+      form button { font: inherit; padding: 3px 8px; cursor: pointer; }
+      .todos[hidden] { display: none; }
+      .todos:not([hidden]) { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
       .recolhido > :not(header) { display: none; }
     `);
     raiz.adoptedStyleSheets = [css];
@@ -57,13 +62,42 @@
       const r = await pedir({ type: "PROXIMO", comprasGovId: pagina.comprasGovId, itemAtual: pagina.item });
       proximo.disabled = false;
       if (r.erro) mostrar(envio, r.erro, "erro");
+      else if (r.atualizados) mostrar(envio, "Seus itens estão em dia (capturados há menos de 30 min).", "ok");
       else if (!r.item) mostrar(envio, r.aviso ?? "Nenhum outro item pendente.", r.aviso ? "erro" : "ok");
     });
 
-    caixa.append(topo, captura, envio, falta, proximo);
+    const formulario = criar("form");
+    const rotulo = criar("label", "Meus itens");
+    const campo = criar("input");
+    campo.placeholder = "ex.: 1-10, 15, 22";
+    campo.maxLength = 300;
+    rotulo.append(campo);
+    formulario.append(rotulo, criar("button", "Salvar"));
+    formulario.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      if (!evento.isTrusted || !pagina) return;
+      const r = await pedir({ type: "MEUS_ITENS", comprasGovId: pagina.comprasGovId, itens: campo.value });
+      mostrar(envio, r.erro ?? "Meus itens: salvo.", r.erro ? "erro" : "ok");
+      if (r.erro) return;
+      campo.blur();
+      if (pagina) atualizarFalta();
+    });
+    const opcaoTodos = criar("label", null, "todos");
+    const todos = criar("input");
+    todos.type = "checkbox";
+    todos.addEventListener("change", async () => {
+      if (!pagina) return;
+      await pedir({ type: "TODOS", comprasGovId: pagina.comprasGovId, todos: todos.checked });
+      if (pagina) atualizarFalta();
+    });
+    opcaoTodos.append(todos, "Percorrer todos os itens");
+    // O que se digita aqui não pode acionar atalhos da página do portal.
+    for (const tipo of ["keydown", "keypress", "keyup"]) host.addEventListener(tipo, (e) => e.stopPropagation());
+
+    caixa.append(topo, captura, envio, falta, formulario, opcaoTodos, proximo);
     raiz.append(caixa);
     document.documentElement.append(host);
-    return { host, captura, envio, falta };
+    return { host, raiz, captura, envio, falta, campo, todos, opcaoTodos };
   }
 
   function mostrar(el, texto, classe) {
@@ -96,9 +130,12 @@
     const c = r.cobertura;
     const aviso = C.avisoListaItens(c);
     if (aviso) ui.falta.append(criar("p", aviso, "erro"));
-    const pendentes = C.semPropostas(c.itensPendentes).length;
-    if (c.itensConhecidos > 0)
-      ui.falta.append(criar("p", pendentes > 0 ? `Itens sem propostas: ${pendentes}` : `Nenhum item pendente entre os ${c.itensConhecidos} conhecidos.`));
+    const resumo = C.resumoItens(c, r.todos);
+    if (resumo) ui.falta.append(criar("p", resumo));
+    // Não apagar o que está sendo digitado quando chega a confirmação de um envio.
+    if (ui.raiz.activeElement !== ui.campo) ui.campo.value = c.meusItensTexto ?? "";
+    ui.todos.checked = r.todos;
+    ui.opcaoTodos.hidden = c.meusItens.length === 0;
     if (!c.chatUltimaCapturaEm) ui.falta.append(criar("p", "Chat: nunca capturado."));
     else if (c.chatLacunas.length === 0) ui.falta.append(criar("p", "Chat: nenhuma página faltando até a última captura."));
     else {
@@ -127,6 +164,8 @@
     mostrar(ui.envio, "", "");
     if (mudouCertame) {
       ui.falta.textContent = "";
+      ui.campo.value = "";
+      ui.opcaoTodos.hidden = true;
       atualizarFalta();
     }
   }
