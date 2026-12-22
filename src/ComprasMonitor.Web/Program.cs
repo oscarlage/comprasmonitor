@@ -63,6 +63,7 @@ builder.Services.AddScoped<ResumoFortes>();
 builder.Services.AddScoped(sp => new ConnectorProcessSyncService(sp.GetRequiredService<IHttpClientFactory>()
     .CreateClient(ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.HttpClientName)));
 builder.Services.AddHostedService<ConnectorProcessSyncBackgroundService>();
+builder.Services.AddScoped<AtualizacaoProcesso>();
 builder.Services.AddScoped<OportunidadeAdicionar>();
 builder.Services.AddScoped<IOportunidadeAdicionar>(sp => sp.GetRequiredService<OportunidadeAdicionar>());
 

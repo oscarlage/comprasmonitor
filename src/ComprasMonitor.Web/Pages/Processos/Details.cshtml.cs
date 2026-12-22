@@ -11,6 +11,7 @@ namespace ComprasMonitor.Web.Pages.Processos;
 public class DetailsModel(
     ComprasMonitorDbContext db, ComprasGovSyncService syncService, ComprasApiSyncService apiSync,
     ConnectorProcessSyncService conectorSync, AnaliseService analiseService, CoworkOptions cowork, DriveAuthState driveAuth,
+    ComprasMonitor.Web.Infrastructure.AtualizacaoProcesso atualizacao,
     ILogger<DetailsModel> logger) : PageModel
 {
     /// <summary>Análise técnica no Cowork (null = nunca enviado) e o certame.json lido dela.</summary>
@@ -26,6 +27,11 @@ public class DetailsModel(
     public IList<User> UsuariosElegiveis { get; set; } = [];
     public string? StatusMessage { get; set; }
     public bool StatusIsError { get; set; }
+    /// <summary>Resultado do "Atualizar dados", uma linha por fonte; nulo fora desse retorno.</summary>
+    public string[]? Atualizacao { get; set; }
+    public bool AtualizacaoFalhou { get; set; }
+    /// <summary>Última captura da extensão — só ela traz propostas e mensagens do Compras.gov.</summary>
+    public DateTimeOffset? UltimaCapturaExtensao { get; set; }
     [BindProperty(SupportsGet = true)] public Guid? ItemId { get; set; }
     [BindProperty(SupportsGet = true)] public int PropostasPagina { get; set; } = 1;
     [BindProperty(SupportsGet = true)] public int MensagensPagina { get; set; } = 1;
@@ -160,6 +166,13 @@ public class DetailsModel(
 
         await CarregarResponsaveisAsync(id);
 
+        if (TempData["Atualizacao"] is string linhas)
+        {
+            Atualizacao = linhas.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            AtualizacaoFalhou = TempData["AtualizacaoFalhou"] is true;
+            UltimaCapturaExtensao = await db.SyncRuns.Where(s => s.ProcessId == id && s.Origem == SyncRunOrigens.Extensao)
+                .OrderByDescending(s => s.StartedAt).Select(s => (DateTimeOffset?)s.StartedAt).FirstOrDefaultAsync();
+        }
         if (TempData["SyncError"] is string error)
         {
             StatusMessage = error;
@@ -294,6 +307,19 @@ public class DetailsModel(
         return RedirectToPage(new { id });
     }
 
+    /// <summary>Consulta todas as fontes públicas do processo e volta à mesma visão (item, filtros).
+    /// Recarregar também mostra o que a extensão enviou desde que a página foi aberta.</summary>
+    public async Task<IActionResult> OnPostAtualizarAsync(Guid id)
+    {
+        var fontes = await atualizacao.ExecutarAsync(id, HttpContext.RequestAborted);
+        if (fontes is null)
+            return NotFound();
+
+        TempData["Atualizacao"] = string.Join('\n', fontes.Select(f => $"{f.Fonte}: {f.Mensagem}"));
+        TempData["AtualizacaoFalhou"] = fontes.Any(f => f.Falhou);
+        return RedirectToPage(new { id, SoFavoritos = RotaFavoritos, ItemId, MensagensItem, MensagensPagina = MensagensPagina > 1 ? MensagensPagina : (int?)null });
+    }
+
     /// <summary>Consulta a API oficial na hora, sem esperar o ciclo de 1h.</summary>
     public async Task<IActionResult> OnPostAtualizarOficialAsync(Guid id)
     {
@@ -333,6 +359,9 @@ public class DetailsModel(
         try
         {
             var resultado = await conectorSync.SyncAsync(db, id, ct: HttpContext.RequestAborted);
+            // Mesma regra do ciclo automático, que não veria mais esses documentos como novos.
+            if (resultado is { DocumentosNovos: > 0 } && cowork.Ativa)
+                await analiseService.DocumentosNovosAsync(id, HttpContext.RequestAborted);
             TempData["OficialStatus"] = resultado is { } r
                 ? $"Portal lido agora: {r.Itens} item(ns), {r.EsclarecimentosNovos} esclarecimento(s) novo(s), {r.DocumentosNovos} documento(s) novo(s)."
                 : "Este processo não tem vínculo com um portal lido automaticamente.";
