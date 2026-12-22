@@ -29,16 +29,24 @@
     }
 </style>
 
-<a asp-page="Details" asp-route-id="@p.Id" class="page-breadcrumb no-print"><i class="bi bi-arrow-left" aria-hidden="true"></i> Detalhes do processo</a>
+<a asp-page="Details" asp-route-id="@p.Id" asp-route-SoFavoritos="@(Model.SoFavoritos ? "true" : null)" class="page-breadcrumb no-print"><i class="bi bi-arrow-left" aria-hidden="true"></i> Detalhes do processo</a>
 <div class="page-header">
     <div>
         <h1 class="page-title">Relatório do processo</h1>
         <p class="page-subtitle">@titulo@(p.OrgaoNome is not null ? $" · {p.OrgaoNome}" : "")</p>
         <p class="cm-meta mb-0">Gerado em @RelatorioModel.Hora(r.GeradoEm) (Brasília)</p>
+        @if (r.Favoritos is not null)
+        {
+            <p class="mb-0"><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> <strong>Somente itens favoritos</strong> (@r.Favoritos.Quantidade). Totais, licitantes e resultado consideram só esses itens; avisos gerais do certame, agenda e quadro informativo foram mantidos.</p>
+        }
     </div>
     <div class="page-actions no-print">
+        <div class="btn-group" role="group" aria-label="Itens do relatório">
+            <a asp-page="Relatorio" asp-page-handler="" asp-route-id="@p.Id" class="btn @(Model.SoFavoritos ? "btn-secondary" : "btn-primary")" aria-current="@(Model.SoFavoritos ? null : "true")">Todos os itens</a>
+            <a asp-page="Relatorio" asp-page-handler="" asp-route-id="@p.Id" asp-route-SoFavoritos="true" class="btn @(Model.SoFavoritos ? "btn-primary" : "btn-secondary")" aria-current="@(Model.SoFavoritos ? "true" : null)"><i class="bi bi-star-fill" aria-hidden="true"></i> Só favoritos</a>
+        </div>
         <button type="button" class="btn btn-secondary" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir / PDF</button>
-        <a asp-page-handler="Excel" asp-route-id="@p.Id" class="btn btn-primary"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Baixar Excel</a>
+        <a asp-page-handler="Excel" asp-route-id="@p.Id" asp-route-SoFavoritos="@(Model.SoFavoritos ? "true" : null)" class="btn btn-primary"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Baixar Excel</a>
     </div>
 </div>
 
@@ -81,7 +89,7 @@
     <p class="cm-meta">Capturado no portal pela extensão. Vencedor = proposta adjudicada em item homologado; sem isso, mostra o melhor colocado não desclassificado (desclassificação no grupo vale para todos os itens do grupo).</p>
     @if (r.Itens.Count == 0)
     {
-        <p class="cm-meta">Nenhum item capturado pela extensão ainda.</p>
+        <p class="cm-meta">@(r.Favoritos is null ? "Nenhum item capturado pela extensão ainda." : "Nenhum item favorito capturado. Marque a estrela dos itens na página do processo.")</p>
     }
     else
     {
@@ -115,9 +123,13 @@
 <section class="cm-card mb-4 rel-secao">
     <h2 class="cm-card-title mb-1">3. Resultado oficial (API de dados abertos)</h2>
     <p class="cm-meta">Fonte independente da captura do portal — a numeração pode não coincidir com a da seção 2.</p>
+    @if (r.Favoritos is not null)
+    {
+        <p class="cm-meta">Itens casados com os favoritos pelo número, conferindo grupo e quantidade, mais os vencidos pela empresa.@(r.FavoritosSemOficial > 0 ? $" {r.FavoritosSemOficial} item(ns) favorito(s) sem correspondência na lista oficial." : "")</p>
+    }
     @if (r.ResultadoOficial.Count == 0)
     {
-        <p class="cm-meta">Nenhum item oficial sincronizado.</p>
+        <p class="cm-meta">@(r.Favoritos is null ? "Nenhum item oficial sincronizado." : "Nenhum item oficial corresponde aos favoritos.")</p>
     }
     else
     {
@@ -150,7 +162,7 @@
     <h2 class="cm-card-title mb-3">4. Licitantes</h2>
     @if (r.Licitantes.Count == 0)
     {
-        <p class="cm-meta">Nenhum licitante capturado ainda.</p>
+        <p class="cm-meta">@(r.Favoritos is null ? "Nenhum licitante capturado ainda." : "Nenhum licitante capturado nos itens favoritos.")</p>
     }
     else
     {

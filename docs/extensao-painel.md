@@ -23,6 +23,10 @@ requisição ao portal, e cada navegação é resposta a um clique real, um item
   pendente" percorre só esses e, com todos capturados, reabre o de captura mais antiga (mais de
   30 min) para atualizá-lo. "Percorrer todos os itens" volta ao modo geral (preferência do
   navegador, por certame). Grupos ("G1") não são aceitos na indicação.
+  **É a mesma lista dos favoritos** (estrela) da página do processo, compartilhada pela empresa:
+  marcar em um lugar vale no outro. Lá, a estrela de um grupo grava todos os itens dele, e o filtro
+  "Só favoritos" vale para itens, mensagens, participantes, resultado oficial e relatório (tela e
+  Excel). Um item favorito de um grupo traz o grupo inteiro. Regras em `ItensFavoritos`.
 - **Falta no chat**: trechos sem captura, por data e hora, com a página aproximada.
 - **Lista de itens incompleta**: compara a *quantidade* de itens conhecidos com a da API oficial.
   Os itens não são casados um a um (ver `ItemOficial`); abra a lista de itens no portal.

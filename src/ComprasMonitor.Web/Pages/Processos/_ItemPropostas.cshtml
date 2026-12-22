@@ -16,7 +16,8 @@
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
     <summary class="cm-item-heading">
-        <span><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span></span>
+        @if (item.ParentItemId is null) { <partial name="_EstrelaFavorito" model="Model" /> }
+        <span class="cm-item-nome"><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span></span>
         <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)@if (qtdDesclassificadas > 0) { <span class="text-danger ms-1" title="@qtdDesclassificadas proposta(s) desclassificada(s)@(item.ParentItemId is null ? "" : " — inclui desclassificação no grupo")"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i> @qtdDesclassificadas desclassificada(s)</span> }<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
     </summary>
     <div class="cm-item-body">

@@ -1,0 +1,9 @@
+@model ComprasMonitor.Web.Pages.Processos.FiltroFavoritosModel
+@* Mesmo filtro nas quatro seções da página; o fragmento devolve o usuário à seção em que clicou. *@
+<div class="btn-group btn-group-sm" role="group" aria-label="Filtrar por itens favoritos">
+    <a asp-page="Details" asp-route-id="@Model.ProcessoId" asp-fragment="@Model.Secao"
+       class="btn @(Model.Ativo ? "btn-secondary" : "btn-primary")" aria-current="@(Model.Ativo ? null : "true")">Todos os itens</a>
+    <a asp-page="Details" asp-route-id="@Model.ProcessoId" asp-route-SoFavoritos="true" asp-fragment="@Model.Secao"
+       class="btn @(Model.Ativo ? "btn-primary" : "btn-secondary")" aria-current="@(Model.Ativo ? "true" : null)"
+       title="Itens que a empresa disputa: marcados com a estrela, indicados na extensão ou com proposta capturada do seu CNPJ"><i class="bi bi-star-fill" aria-hidden="true"></i> Só favoritos (@Model.Quantidade)</a>
+</div>
