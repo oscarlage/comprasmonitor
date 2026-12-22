@@ -1,0 +1,152 @@
+# Uma tentativa de deploy, numa máquina do GitHub. Chamado só pelo "Deploy VPS" (deploy-vps.yml).
+#
+# Entre 21 e 22/12/2026, as 6 execuções que caíram em máquinas do GitHub na AWS não alcançaram a
+# porta SSH do VPS, e as 26 em máquinas na Azure alcançaram em até 1 s. Não dá para escolher a
+# nuvem; por isso o SSH é testado primeiro, antes do build, e sem resposta a tentativa termina
+# com alcancou=false para o deploy recomeçar em outra máquina.
+name: Deploy VPS (tentativa)
+
+on:
+  workflow_call:
+    inputs:
+      migrate:
+        description: "Aplicar migrations"
+        type: boolean
+        required: true
+      ultima:
+        description: "Sem próxima tentativa: não alcançar o VPS é erro"
+        type: boolean
+        default: false
+    outputs:
+      alcancou:
+        description: "'false' quando o VPS não respondeu na porta SSH (nada foi alterado)"
+        value: ${{ jobs.deploy.outputs.alcancou }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    outputs:
+      alcancou: ${{ steps.ssh.outputs.alcancou }}
+    steps:
+      - name: Preparar SSH
+        id: ssh
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          ULTIMA: ${{ inputs.ultima }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          porta="${VPS_PORT:-22}"
+          for tentativa in 1 2; do
+            if ssh-keyscan -T 20 -p "$porta" -H "$VPS_HOST" > /tmp/known_hosts 2>/tmp/keyscan.err && [ -s /tmp/known_hosts ]; then
+              cat /tmp/known_hosts >> ~/.ssh/known_hosts
+              echo "alcancou=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Tentativa $tentativa: o VPS não respondeu na porta SSH ($porta)."
+            [ "$tentativa" -lt 2 ] && sleep 10
+          done
+          echo "alcancou=false" >> "$GITHUB_OUTPUT"
+
+          # Diagnóstico: separa bloqueio só da porta SSH, bloqueio geral e restrição de saída da
+          # máquina do GitHub (a porta 22 do github.com serve de controle).
+          testar() { if timeout 10 bash -c '</dev/tcp/$0/$1' "$1" "$2" 2>/dev/null; then echo "responde"; else echo "não responde"; fi; }
+          {
+            echo "### O VPS não respondeu na porta SSH"
+            echo "- Horário (UTC): $(date -u '+%d/%m/%Y %H:%M:%S')"
+            echo "- IP desta máquina do GitHub: $(curl -s -m 10 https://checkip.amazonaws.com || echo 'não obtido') (nuvem e região: passo \"Set up job\")"
+            echo "- VPS, porta $porta: $(testar "$VPS_HOST" "$porta")"
+            echo "- VPS, porta 443: $(testar "$VPS_HOST" 443)"
+            echo "- github.com, porta 22 (controle): $(testar github.com 22)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          sed 's/^/ssh-keyscan: /' /tmp/keyscan.err | grep -v '^ssh-keyscan: #' || true
+
+          if [ "$ULTIMA" = "true" ]; then
+            echo "::error::Nenhuma das 3 máquinas do GitHub alcançou o VPS na porta SSH. A produção não foi alterada. Verifique se ele está no ar (ssh vps) e reexecute o deploy, se este ainda for o mais recente."
+            exit 1
+          fi
+          echo "::warning::O VPS não respondeu na porta SSH. A produção não foi alterada; o deploy recomeça em outra máquina."
+
+      - uses: actions/checkout@v4
+        if: steps.ssh.outputs.alcancou == 'true'
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.ssh.outputs.alcancou == 'true'
+        with:
+          global-json-file: global.json
+
+      - name: Build e testes
+        if: steps.ssh.outputs.alcancou == 'true'
+        run: |
+          dotnet build -c Release
+          dotnet test tests/ComprasMonitor.UnitTests -c Release --no-build
+
+      - name: Gerar script de migration (idempotente)
+        if: steps.ssh.outputs.alcancou == 'true' && inputs.migrate
+        run: |
+          dotnet tool restore
+          dotnet ef migrations script --idempotent \
+            --project src/ComprasMonitor.Persistence --startup-project src/ComprasMonitor.Persistence \
+            -o migration.sql
+
+      - name: Release, backup e troca de container
+        if: steps.ssh.outputs.alcancou == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -p ${VPS_PORT:-22} $VPS_USER@$VPS_HOST"
+          T="gh-$(git rev-parse --short HEAD)-$(TZ=America/Sao_Paulo date +%Y%m%d-%H%M%S)"
+          R="/opt/comprasmonitor-releases/$T"
+          echo "Release: $T"
+
+          # 1. Código commitado + imagem
+          $SSH "mkdir -p $R"
+          git archive HEAD | $SSH "tar -x -C $R && cd $R && docker build -q -t comprasmonitor-web:$T ."
+          [ -f migration.sql ] && scp -i ~/.ssh/deploy_key -P "${VPS_PORT:-22}" migration.sql "$VPS_USER@$VPS_HOST:$R/"
+
+          $SSH "T='$T' R='$R' bash -s" <<'REMOTE'
+          set -euo pipefail
+          P=$(readlink /opt/comprasmonitor-src)
+
+          # 2. Backup do banco e do estado atual
+          docker exec comprasmonitor-postgres pg_dump -U comprasmonitor -d comprasmonitor -Fc > "$R/database-before-$T.dump"
+          docker inspect comprasmonitor-web > "$R/previous-container.json"
+          cp "$P/web.env" "$R/web.env" && chmod 600 "$R/web.env"
+
+          # 3. Migrations (depois do backup, antes da troca)
+          if [ -f "$R/migration.sql" ]; then
+            docker exec -i comprasmonitor-postgres psql -U comprasmonitor -d comprasmonitor -v ON_ERROR_STOP=1 < "$R/migration.sql"
+          fi
+
+          # 4. Troca do container
+          docker rename comprasmonitor-web "comprasmonitor-web-before-$T"
+          docker stop "comprasmonitor-web-before-$T"
+          docker run -d --name comprasmonitor-web --network comprasmonitor-net --restart unless-stopped \
+            -p 127.0.0.1:5200:8080 -v comprasmonitor_web_keys:/root/.aspnet/DataProtection-Keys \
+            --env-file "$R/web.env" "comprasmonitor-web:$T"
+
+          # 5. Validação (até 90 s) — rollback automático se não responder 200
+          ok=0
+          for i in $(seq 1 18); do
+            sleep 5
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5200/health/db || true)
+            [ "$code" = "200" ] && { ok=1; break; }
+          done
+          if [ "$ok" != "1" ]; then
+            echo "Health check falhou — voltando o container anterior"
+            docker logs --tail 80 comprasmonitor-web 2>&1 | grep -v libgssapi || true
+            docker rm -f comprasmonitor-web
+            docker rename "comprasmonitor-web-before-$T" comprasmonitor-web
+            docker start comprasmonitor-web
+            [ -f "$R/migration.sql" ] && echo "ATENÇÃO: houve migration; se preciso, pg_restore de $R/database-before-$T.dump"
+            exit 1
+          fi
+
+          ln -sfn "$R" /opt/comprasmonitor-src
+          echo "Release $T em produção. Rollback: comprasmonitor-web-before-$T (parado) e $P"
+          REMOTE

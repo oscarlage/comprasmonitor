@@ -22,6 +22,13 @@ rodar sem merge: Actions → "Deploy VPS" → Run workflow (migrations só com a
 Depois de um merge, **não repita o deploy à mão**: confira a execução em Actions e, no VPS,
 `readlink /opt/comprasmonitor-src` deve apontar para a release `gh-<commit do merge>`.
 
+Se a máquina do GitHub não alcançar a porta SSH do VPS, o deploy recomeça sozinho em outra, até 3
+no total (`deploy-vps-tentativa.yml`). Isso ocorreu em 21 e 22/12/2026 em todas as execuções que
+caíram na AWS, e em nenhuma na Azure; a causa não foi confirmada. O resumo da execução mostra o IP
+da máquina e quais portas responderam. A produção só é tocada depois que o SSH responde, e as
+demais falhas não são repetidas. Ao reexecutar um deploy à mão, confira antes que ele é o mais
+recente: reexecutar um antigo publica o código antigo.
+
 O workflow **não** faz a limpeza de "Manter só um ponto de rollback" (abaixo): ela continua
 manual, depois de validar o deploy.
 
