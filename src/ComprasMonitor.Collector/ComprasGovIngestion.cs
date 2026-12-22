@@ -45,7 +45,10 @@ public static class ComprasGovIngestion
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/informativos"), "Informativos"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+(?:\?|$)"), "Itens"),
+        // ".../compras/{id}/itens" é a lista paginada (array de 10 por página, HTTP 206) que a SPA
+        // passou a usar, confirmada em 22/12/2026 (fixture itens_lista_api_v1.json); a raiz
+        // ".../compras/{id}" hoje só traz os dados da compra.
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+(?:/itens/?)?(?:\?|$)"), "Itens"),
         (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v2/chat/[^/?]+/?(?:\?|$)"), "ChatPage"),
         // Chat filtrado por item (aba do item no portal): mesmo formato do chat geral, mais
         // "chaveCompra" (confirmado em 21/12/2026, fixture chat_item_api_v2.json). A dedup por
@@ -390,7 +393,16 @@ public static class ComprasGovIngestion
         var existing = await db.ProcessItems.FirstOrDefaultAsync(
             x => x.ProcessId == processId && x.Numero == parsed.Numero, cancellationToken);
         var isNew = existing is null;
-        var previousContentHash = existing?.ContentHash;
+        // Lista de itens e página de propostas descrevem o mesmo item com conjuntos de campos
+        // diferentes, então o hash muda só por trocar de fonte. Alteração de verdade é mudança nos
+        // campos que as duas trazem, ou de valor estimado quando os dois lados o informam — sem
+        // isso, reabrir a lista alertaria "mudança" em cada item já aberto.
+        var wasChanged = existing is not null && (
+            existing.Situacao != parsed.Situacao || existing.Fase != parsed.Fase
+            || existing.Homologado != parsed.Homologado || existing.JulgHabEncerrada != parsed.JulgHabEncerrada
+            || existing.QuantidadeSolicitada != parsed.QuantidadeSolicitada
+            || Difere(existing.ValorEstimadoUnitario, parsed.ValorEstimadoUnitario)
+            || Difere(existing.ValorEstimadoTotal, parsed.ValorEstimadoTotal));
 
         var contentHash = JsonHelpers.Sha256Hex(JsonSerializer.Serialize(parsed));
         Guid? parentItemId = parsed.GrupoIdentificadorPai is { } pai && itemIdByIdentificador.TryGetValue(pai, out var id)
@@ -422,7 +434,7 @@ public static class ComprasGovIngestion
         existing.Situacao = parsed.Situacao;
         existing.Fase = parsed.Fase;
         existing.Homologado = parsed.Homologado;
-        existing.SituacaoEnvioResultado = parsed.SituacaoEnvioResultado;
+        existing.SituacaoEnvioResultado = parsed.SituacaoEnvioResultado ?? existing.SituacaoEnvioResultado;
         existing.JulgHabEncerrada = parsed.JulgHabEncerrada;
         existing.NumeroSessaoJulgHab = parsed.NumeroSessaoJulgHab;
         existing.PossuiDiligenciaFinalizada = parsed.PossuiDiligenciaFinalizada;
@@ -436,9 +448,10 @@ public static class ComprasGovIngestion
         existing.QtdeItensDoGrupo = parsed.QtdeItensDoGrupo;
         existing.QuantidadeSolicitada = parsed.QuantidadeSolicitada;
         existing.UnidadeFornecimento = parsed.UnidadeFornecimento ?? existing.UnidadeFornecimento;
-        existing.ValorEstimado = parsed.ValorEstimado;
-        existing.ValorEstimadoUnitario = parsed.ValorEstimadoUnitario;
-        existing.ValorEstimadoTotal = parsed.ValorEstimadoTotal;
+        // A página de propostas não traz o valor estimado: não apagar o que veio da lista.
+        existing.ValorEstimado = parsed.ValorEstimado ?? existing.ValorEstimado;
+        existing.ValorEstimadoUnitario = parsed.ValorEstimadoUnitario ?? existing.ValorEstimadoUnitario;
+        existing.ValorEstimadoTotal = parsed.ValorEstimadoTotal ?? existing.ValorEstimadoTotal;
         existing.TipoVariacaoMinimaEntreLances = parsed.TipoVariacaoMinimaEntreLances ?? existing.TipoVariacaoMinimaEntreLances;
         existing.VariacaoMinimaEntreLances = parsed.VariacaoMinimaEntreLances ?? existing.VariacaoMinimaEntreLances;
         existing.ContentHash = contentHash;
@@ -446,9 +459,10 @@ public static class ComprasGovIngestion
         existing.CollectedAt = DateTimeOffset.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
-        var wasChanged = !isNew && previousContentHash != contentHash;
         return (existing.Id, isNew, wasChanged);
     }
+
+    private static bool Difere(decimal? antes, decimal? agora) => antes is not null && agora is not null && antes != agora;
 
     internal static async Task<Guid> UpsertParticipantAsync(
         ComprasMonitorDbContext db, Guid processId, ParsedProposal parsed, CancellationToken cancellationToken)

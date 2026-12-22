@@ -323,4 +323,59 @@ public class IngestChatItemTests
         Assert.Equal(0, Assert.Single(reenvio.Resultados).Novos);
         Assert.Equal(2, await f.Db.Messages.CountAsync());
     }
+
+    /// <summary>
+    /// Lista paginada de itens vista em 22/12/2026: sem o classificador, só ficavam conhecidos
+    /// os itens abertos um a um (6 de 47 no certame observado).
+    /// </summary>
+    [Fact]
+    public async Task ListaDeItensPaginada_CadastraItensEEntraNaCobertura()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var corpo = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "itens_lista_api_v1.json"));
+        var rota = $"/comprasnet-fase-externa/api/public/v1/compras/{Compra}/itens";
+        var propostas = Capture($"{rota}/2/propostas", "[]", 200);
+        IngestCaptura[] lote = [Capture($"{rota}?tamanhoPagina=10&pagina=0&captcha=segredo", corpo, 206), propostas];
+
+        var resposta = Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [.. lote]), default)).Value!;
+
+        Assert.Equal("Itens", resposta.Resultados[0].ClassificadoComo);
+        Assert.Equal(10, resposta.Resultados[0].Novos);
+        Assert.Equal(10, await f.Db.ProcessItems.CountAsync());
+        var item2 = await f.Db.ProcessItems.SingleAsync(i => i.Numero == 2);
+        Assert.Equal(("I", "Equipamento Wireless", true, 120000m), (item2.Tipo, item2.Descricao, item2.Homologado, item2.ValorEstimadoTotal));
+
+        var cobertura = Assert.IsType<Ok<CoberturaResponse>>(
+            await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        Assert.Equal(10, cobertura.ItensConhecidos);
+        Assert.Equal([1, 3, 4, 5, 6, 7, 8, 9, 10], cobertura.ItensPendentes.Where(i => i.FaltaPropostas).Select(i => i.Numero));
+
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [.. lote]), default);
+        Assert.Equal(10, await f.Db.ProcessItems.CountAsync());
+    }
+
+    /// <summary>
+    /// A página de propostas repete o item sem valor estimado nem situação de envio: alternar
+    /// entre ela e a lista não apaga dado nem conta como alteração; mudar a fase, sim.
+    /// </summary>
+    [Fact]
+    public async Task ListaEPropostasAlternadas_NaoApagamValorNemAcusamAlteracao()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        var id = (await f.Db.Processes.SingleAsync()).Id;
+        const string lista = """[{"numero":2,"tipo":"I","identificador":"2","descricao":"Rede","fase":"AE","situacao":"1","homologado":true,"julgHabEncerrada":true,"quantidadeSolicitada":15,"priorizarAbertura":false,"situacaoEnvioResultado":"SP","valorEstimado":8000.0,"valorEstimadoUnitario":8000.0,"valorEstimadoTotal":120000.0}]""";
+        const string propostas = """{"numero":2,"tipo":"I","identificador":"2","descricao":"Rede","fase":"AE","situacao":"1","homologado":true,"julgHabEncerrada":true,"quantidadeSolicitada":15,"possuiDiligenciaFinalizada":true,"propostasItem":[]}""";
+
+        await ComprasGovIngestion.IngestItensAsync(f.Db, id, lista);
+        Assert.False(Assert.Single(await ComprasGovIngestion.IngestItensAsync(f.Db, id, propostas)).WasChanged);
+        var item = await f.Db.ProcessItems.SingleAsync();
+        Assert.Equal((120000m, "SP"), (item.ValorEstimadoTotal, item.SituacaoEnvioResultado));
+        Assert.False(Assert.Single(await ComprasGovIngestion.IngestItensAsync(f.Db, id, lista)).WasChanged);
+
+        Assert.True(Assert.Single(await ComprasGovIngestion.IngestItensAsync(f.Db, id, lista.Replace("\"AE\"", "\"HE\""))).WasChanged);
+        Assert.True(Assert.Single(await ComprasGovIngestion.IngestItensAsync(f.Db, id, lista.Replace("\"AE\"", "\"HE\"").Replace("120000.0", "110000.0"))).WasChanged);
+    }
 }

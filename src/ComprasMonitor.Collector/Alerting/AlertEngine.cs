@@ -101,8 +101,7 @@ public static class AlertEngine
 
     /// <summary>
     /// Detecção de alteração em item/grupo já conhecido (situação, fase, valores etc. —
-    /// ver ComprasGovIngestion.UpsertItemAsync, que já compara o ContentHash anterior contra
-    /// o novo). Reaproveita o evento `mudanca_fase` do catálogo em vez de criar um novo —
+    /// ver ComprasGovIngestion.UpsertItemAsync, que compara o item anterior com o novo). Reaproveita o evento `mudanca_fase` do catálogo em vez de criar um novo —
     /// dedup inclui o ContentHash para permitir um alerta por alteração real, não só a primeira.
     /// </summary>
     public static async Task EvaluateItensAlteradosAsync(

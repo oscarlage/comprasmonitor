@@ -3,7 +3,7 @@
 // por conta própria (ver ADENDO 3: navegação automatizada, mesmo sem CDP, arrisca
 // reativar o desafio hCaptcha).
 
-const { portalUrl, portalItemUrl, lerPagina, textoLacuna, avisoListaItens } = ComprasMonitorComum;
+const { portalUrl, portalItemUrl, lerPagina, semPropostas, textoLacuna, avisoListaItens } = ComprasMonitorComum;
 
 const lista = document.getElementById("lista");
 const statusEl = document.getElementById("status");
@@ -57,7 +57,16 @@ async function carregarCobertura(comprasGovId, container) {
     }
     if (cobertura.itensConhecidos === 0) return;
 
-    if (cobertura.itensPendentes.length === 0) {
+    const pendentes = semPropostas(cobertura.itensPendentes);
+    const semDetalhamento = cobertura.itensPendentes.length - pendentes.length;
+    if (semDetalhamento > 0) {
+      const linha = document.createElement("div");
+      linha.className = "cobertura-linha";
+      linha.textContent = `${semDetalhamento} item(ns) com propostas, sem o detalhamento (opcional).`;
+      container.appendChild(linha);
+    }
+
+    if (pendentes.length === 0) {
       const ok = document.createElement("div");
       ok.className = "cobertura-linha";
       ok.textContent = `Nenhum item pendente entre os ${cobertura.itensConhecidos} conhecidos.`;
@@ -67,10 +76,10 @@ async function carregarCobertura(comprasGovId, container) {
 
     const itensTitulo = document.createElement("div");
     itensTitulo.className = "cobertura-linha";
-    itensTitulo.textContent = `Itens pendentes (${cobertura.itensPendentes.length}):`;
+    itensTitulo.textContent = `Itens sem propostas (${pendentes.length}):`;
     container.appendChild(itensTitulo);
 
-    for (const item of cobertura.itensPendentes) {
+    for (const item of pendentes) {
       const linha = document.createElement("div");
       linha.className = "cobertura-item";
 

@@ -12,9 +12,9 @@ test("proximoPendente segue a numeração e dá a volta", () => {
   assert.equal(C.proximoPendente(itens, 10).numero, 2);
 });
 
-test("proximoPendente prioriza quem não tem propostas e nunca repete o atual", () => {
+test("proximoPendente ignora quem só não tem detalhamento e nunca repete o atual", () => {
   assert.equal(C.proximoPendente([item(1, false), item(9)], null).numero, 9);
-  assert.equal(C.proximoPendente([item(1, false), item(9)], 9).numero, 1);
+  assert.equal(C.proximoPendente([item(1, false), item(9)], 9), null);
   assert.equal(C.proximoPendente([item(9)], 9), null);
   assert.equal(C.proximoPendente([], null), null);
 });
@@ -32,6 +32,8 @@ test("descreverCaptura", () => {
   assert.equal(C.descreverCaptura(`${f}/itens/11/propostas?captcha=x`), "propostas do item 11");
   assert.equal(C.descreverCaptura(`${f}/itens/11/detalhamento`), "detalhamento do item 11");
   assert.equal(C.descreverCaptura(`${f}/em-selecao-fornecedores/participacoes/1/itens/-1/itens-grupo/propostas?pagina=0`), "propostas do fornecedor no grupo -1");
+  assert.equal(C.descreverCaptura(`${f}/itens?tamanhoPagina=10&pagina=1`), "lista de itens (uma página)");
+  assert.equal(C.descreverCaptura(f), "dados do certame");
   assert.equal(C.descreverCaptura("/comprasnet-mensagem/api/v2/chat/15812205004492026?size=10&page=6"), "chat, página 7");
   assert.equal(C.descreverCaptura("/comprasnet-mensagem/api/v2/chat/15812205004492026/itens/11"), "chat do item 11");
   assert.equal(C.descreverCaptura(`${f}/outra-coisa`), null);
