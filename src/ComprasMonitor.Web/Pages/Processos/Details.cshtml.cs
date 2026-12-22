@@ -34,6 +34,17 @@ public class DetailsModel(
     public IReadOnlyList<ComprasMonitor.Web.Infrastructure.OpcaoFiltroMensagens> OpcoesFiltroMensagens { get; set; } = [];
     /// <summary>Total do certame, sem filtro — <see cref="TotalMensagens"/> é o total do filtro.</summary>
     public int TotalMensagensCertame { get; set; }
+    /// <summary>Total antes do seletor de item: igual ao do certame, menos o que o filtro de favoritos tira.</summary>
+    public int TotalMensagensSelecionaveis { get; set; }
+    /// <summary>Filtro de favoritos: vale para itens, mensagens, participantes e resultado oficial,
+    /// e segue para o relatório.</summary>
+    [BindProperty(SupportsGet = true)] public bool SoFavoritos { get; set; }
+    /// <summary>Valor do filtro para links e formulários; nulo não aparece na URL.</summary>
+    public string? RotaFavoritos => SoFavoritos ? "true" : null;
+    public ComprasMonitor.Web.Infrastructure.ItensFavoritos Favoritos { get; set; } = null!;
+    public IEnumerable<ProcessItem> ItensVisiveis => SoFavoritos ? ItensOrdenados.Where(Favoritos.Contem) : ItensOrdenados;
+    public IReadOnlyList<Participant> ParticipantesVisiveis { get; set; } = [];
+    public IReadOnlyList<ItemOficial> OficiaisVisiveis { get; set; } = [];
     public IList<ProcessItem> ItensOrdenados { get; set; } = [];
     public ProcessItem? ItemSelecionado { get; set; }
     /// <summary>Item pedido explicitamente na URL (?ItemId=) — só ele abre; sem isso, tudo recolhido.</summary>
@@ -103,6 +114,8 @@ public class DetailsModel(
         TodasPropostasPorItem = allProposals.GroupBy(p => p.ProcessItemId).ToDictionary(g => g.Key, g => g.ToList());
         PropostasPorItem = TodasPropostasPorItem.ToDictionary(g => g.Key, g => g.Value.Count);
         RankingPorItem = ComprasMonitor.Web.Infrastructure.Relatorio.RankingPropostas.PorItem(allProposals, processo.Items);
+        var documentoEmpresa = await db.Companies.AsNoTracking().Where(c => c.Id == processo.CompanyId).Select(c => c.Document).FirstOrDefaultAsync();
+        Favoritos = ComprasMonitor.Web.Infrastructure.ItensFavoritos.De(processo, documentoEmpresa, allProposals);
         if (ItemId.HasValue)
         {
             TotalPropostas = PropostasPorItem.GetValueOrDefault(ItemId.Value);
@@ -110,9 +123,11 @@ public class DetailsModel(
             Propostas = TodasPropostasPorItem.GetValueOrDefault(ItemId.Value) ?? [];
         }
         var todasMensagens = db.Messages.AsNoTracking().Where(m => m.ProcessId == id);
+        TotalMensagensCertame = await todasMensagens.CountAsync();
+        if (SoFavoritos) todasMensagens = Favoritos.Filtrar(todasMensagens);
         var quantidadePorItem = await todasMensagens.GroupBy(m => m.IdentificadorItem ?? "")
             .Select(g => new { g.Key, Quantidade = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Quantidade);
-        TotalMensagensCertame = quantidadePorItem.Values.Sum();
+        TotalMensagensSelecionaveis = quantidadePorItem.Values.Sum();
         OpcoesFiltroMensagens = ComprasMonitor.Web.Infrastructure.FiltroMensagensItem.Opcoes(quantidadePorItem, ItensOrdenados);
         if (string.IsNullOrWhiteSpace(MensagensItem)) MensagensItem = null;
         var messagesQuery = ComprasMonitor.Web.Infrastructure.FiltroMensagensItem.Aplicar(todasMensagens, MensagensItem);
@@ -134,6 +149,8 @@ public class DetailsModel(
             .OrderByDescending(s => s.StartedAt).FirstOrDefaultAsync();
         ItensOficiais = await db.ItensOficiais.AsNoTracking().Where(i => i.ProcessId == id)
             .OrderBy(i => i.NumeroGrupo).ThenBy(i => i.NumeroItemCompra).ToListAsync();
+        OficiaisVisiveis = SoFavoritos ? Favoritos.Filtrar(ItensOficiais) : [.. ItensOficiais];
+        ParticipantesVisiveis = SoFavoritos ? Favoritos.Filtrar(processo.Participants, allProposals, OficiaisVisiveis) : [.. processo.Participants];
         Informativos = await db.Informativos.AsNoTracking().Where(i => i.ProcessId == id)
             .OrderByDescending(i => i.DataHoraInclusao).ToListAsync();
         Documentos = await db.ProcessDocuments.AsNoTracking().Where(d => d.ProcessId == id)
@@ -160,6 +177,31 @@ public class DetailsModel(
         }
 
         return Page();
+    }
+
+    /// <summary>Marca ou desmarca um grupo/item avulso como favorito — mesma lista do "Meus itens" da
+    /// extensão (<see cref="Process.MeusItens"/>), compartilhada pela empresa.</summary>
+    public async Task<IActionResult> OnPostFavoritoAsync(Guid id, Guid? marcar, Guid? desmarcar)
+    {
+        var processo = await db.Processes.Include(p => p.Items).FirstOrDefaultAsync(p => p.Id == id);
+        var item = processo?.Items.FirstOrDefault(i => i.Id == (marcar ?? desmarcar));
+        if (processo is null || item is null)
+            return NotFound();
+
+        if (ComprasMonitor.Web.Infrastructure.ItensFavoritos.TentarAlternar(processo.MeusItens, item, processo.Items, marcar is not null, out var novo))
+        {
+            processo.MeusItens = novo;
+            await db.SaveChangesAsync();
+        }
+        else
+        {
+            TempData["OficialStatus"] = "Os itens deste grupo ainda não foram capturados. Abra o grupo no portal com a extensão ativa e tente de novo.";
+            TempData["OficialErro"] = true;
+        }
+
+        // Filtrando por favoritos, o item desmarcado some da lista: volta ao início da seção.
+        var ancora = SoFavoritos && marcar is null ? "propostas" : $"favorito-{item.Id}";
+        return RedirectToPage(null, null, new { id, SoFavoritos = RotaFavoritos }, ancora);
     }
 
     public async Task<IActionResult> OnPostAtribuirAsync(Guid id)
@@ -262,7 +304,7 @@ public class DetailsModel(
         {
             TempData["OficialStatus"] = "Processo sem identificador Compras.gov — edite o processo e informe UASG, modalidade, número e ano.";
             TempData["OficialErro"] = true;
-            return RedirectToPage(null, null, new { id }, "oficial");
+            return RedirectToPage(null, null, new { id, SoFavoritos = RotaFavoritos }, "oficial");
         }
 
         try
@@ -279,7 +321,7 @@ public class DetailsModel(
             TempData["OficialStatus"] = "A API oficial não respondeu agora. Tente de novo em alguns minutos — o ciclo automático também tenta a cada hora.";
             TempData["OficialErro"] = true;
         }
-        return RedirectToPage(null, null, new { id }, "oficial");
+        return RedirectToPage(null, null, new { id, SoFavoritos = RotaFavoritos }, "oficial");
     }
 
     /// <summary>Lê a página pública do portal de origem (FIEB) na hora, sem esperar o ciclo de 30min.</summary>
@@ -326,3 +368,6 @@ public class DetailsModel(
 }
 
 public sealed record ItemPropostasModel(DetailsModel Page, ProcessItem Item);
+
+/// <param name="Secao">Id da seção em que o filtro aparece — âncora do link.</param>
+public sealed record FiltroFavoritosModel(Guid ProcessoId, bool Ativo, int Quantidade, string Secao);

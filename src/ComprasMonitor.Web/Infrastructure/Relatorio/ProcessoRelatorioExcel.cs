@@ -57,6 +57,7 @@ public static class ProcessoRelatorioExcel
             ("Propostas", v.Propostas, null),
             ("Desclassificações", v.Desclassificacoes, null),
             ("", null, null),
+            ("Itens considerados", r.Favoritos is { } f ? $"Somente favoritos ({f.Quantidade})" : "Todos", null),
             ("Relatório gerado em (Brasília)", BrasiliaTime.Format(r.GeradoEm), null),
         };
         for (var i = 0; i < linhas.Length; i++)

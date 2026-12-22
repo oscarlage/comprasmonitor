@@ -1,0 +1,13 @@
+@model ComprasMonitor.Web.Pages.Processos.ItemPropostasModel
+@{
+    // Só em grupo ou item avulso: a disputa é pelo grupo inteiro (ver ItensFavoritos).
+    var item = Model.Item;
+    var favorito = Model.Page.Favoritos.Contem(item);
+    var automatico = Model.Page.Favoritos.TemPropostaDaEmpresa(item);
+    var semItens = item.Tipo == "G" && !Model.Page.ItensOrdenados.Any(i => i.ParentItemId == item.Id);
+    var rotulo = automatico ? "Favorito automático: há proposta da sua empresa"
+        : semItens ? "Capture os itens deste grupo para poder marcá-lo como favorito"
+        : favorito ? "Remover dos favoritos" : "Marcar como favorito (item que disputamos)";
+}
+<button type="submit" form="form-favorito" id="favorito-@item.Id" name="@(favorito ? "desmarcar" : "marcar")" value="@item.Id"
+        class="btn btn-sm btn-ghost p-1" title="@rotulo" aria-label="@rotulo" aria-pressed="@(favorito ? "true" : "false")" disabled="@(automatico || semItens)"><i class="bi @(favorito ? "bi-star-fill text-warning" : "bi-star")" aria-hidden="true"></i></button>

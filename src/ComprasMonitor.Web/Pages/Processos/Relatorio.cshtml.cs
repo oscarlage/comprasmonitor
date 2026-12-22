@@ -16,9 +16,12 @@ public class RelatorioModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor 
 
     public ProcessoRelatorio Relatorio { get; private set; } = null!;
 
+    /// <summary>Só os itens que a empresa disputa (<see cref="ItensFavoritos"/>) — página e Excel.</summary>
+    [BindProperty(SupportsGet = true)] public bool SoFavoritos { get; set; }
+
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
-        var relatorio = await ProcessoRelatorioBuilder.BuildAsync(db, id, currentCompany.CompanyId, ct);
+        var relatorio = await ProcessoRelatorioBuilder.BuildAsync(db, id, currentCompany.CompanyId, SoFavoritos, ct);
         if (relatorio is null) return NotFound();
         Relatorio = relatorio;
         return Page();
@@ -26,12 +29,12 @@ public class RelatorioModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor 
 
     public async Task<IActionResult> OnGetExcelAsync(Guid id, CancellationToken ct)
     {
-        var relatorio = await ProcessoRelatorioBuilder.BuildAsync(db, id, currentCompany.CompanyId, ct);
+        var relatorio = await ProcessoRelatorioBuilder.BuildAsync(db, id, currentCompany.CompanyId, SoFavoritos, ct);
         if (relatorio is null) return NotFound();
         var bytes = ProcessoRelatorioExcel.Gerar(relatorio);
         var p = relatorio.Processo;
         var nome = p.ComprasGovId is not null ? $"{p.Numero}-{p.Ano}-uasg{p.Uasg}" : p.Id.ToString("N")[..8];
-        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"relatorio-{nome}.xlsx");
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"relatorio-{nome}{(SoFavoritos ? "-favoritos" : "")}.xlsx");
     }
 
     public static string Moeda(decimal? v) => v?.ToString("C2", PtBr) ?? "—";

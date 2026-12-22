@@ -203,7 +203,7 @@ a.cm-portal:hover { filter: brightness(0.92); }
 .cm-item > summary:focus-visible, .cm-fornecedor > summary:focus-visible { outline: 2px solid var(--cm-primary); outline-offset: 2px; }
 .cm-item-heading { background: var(--cm-surface-secondary); border-radius: var(--cm-radius) var(--cm-radius) 0 0; }
 .cm-item[open] > .cm-item-heading { border-radius: var(--cm-radius) var(--cm-radius) 0 0; }
-.cm-item-heading > span:first-child { flex: 1; font-weight: 600; }
+.cm-item-heading > .cm-item-nome { flex: 1; font-weight: 600; }
 /* Seções recolhíveis da tela de detalhes (mensagens, quadro informativo, participantes...):
    mesmo comportamento visual dos grupos/itens — começam fechadas, seta à direita. */
 .cm-secao > summary { cursor: pointer; list-style: none; align-items: center; }

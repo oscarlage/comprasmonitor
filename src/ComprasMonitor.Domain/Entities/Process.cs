@@ -81,7 +81,8 @@ public sealed class Process
     public string[] MonitoredKeywords { get; set; } = [];
 
     /// <summary>Itens que a empresa indicou como seus, no formato de <see cref="SelecaoItens"/>
-    /// ("1-10, 15"). Nulo = não indicou. Orienta o "Próximo pendente" da extensão.</summary>
+    /// ("1-10, 15"). Nulo = não indicou. Orienta o "Próximo pendente" da extensão e é a
+    /// base dos favoritos da página do processo e do relatório.</summary>
     public string? MeusItens { get; set; }
 
     public DateTimeOffset? LastSyncAt { get; set; }

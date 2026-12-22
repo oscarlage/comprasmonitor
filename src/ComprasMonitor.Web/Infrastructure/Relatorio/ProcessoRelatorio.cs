@@ -31,7 +31,14 @@ public sealed record ProcessoRelatorio(
     IReadOnlyList<EventoRelatorio> MencoesRecurso,
     IReadOnlyList<Informativo> Informativos,
     IReadOnlyList<EventoRelatorio> LinhaDoTempo,
-    OrigemDados Origem);
+    OrigemDados Origem)
+{
+    /// <summary>Preenchido quando o relatório foi restrito aos itens favoritos.</summary>
+    public ItensFavoritos? Favoritos { get; init; }
+
+    /// <summary>Favoritos sem par na lista oficial (<see cref="ItensFavoritos.SemCorrespondenciaOficial"/>).</summary>
+    public int FavoritosSemOficial { get; init; }
+}
 
 /// <summary>Estimado/final pela extensão e estimado/homologado pela API oficial, lado a lado.</summary>
 public sealed record ResumoValores(
@@ -178,8 +185,10 @@ public static class RankingPropostas
 
 public static partial class ProcessoRelatorioBuilder
 {
+    /// <param name="soFavoritos">Restringe itens, propostas, licitantes, resultado oficial e mensagens
+    /// aos favoritos (<see cref="ItensFavoritos"/>) antes de calcular, para os totais acompanharem.</param>
     public static async Task<ProcessoRelatorio?> BuildAsync(
-        ComprasMonitorDbContext db, Guid processId, Guid companyId, CancellationToken ct = default)
+        ComprasMonitorDbContext db, Guid processId, Guid companyId, bool soFavoritos = false, CancellationToken ct = default)
     {
         var processo = await db.Processes.AsNoTracking().AsSplitQuery()
             .Include(p => p.Items).Include(p => p.Participants)
@@ -193,7 +202,23 @@ public static partial class ProcessoRelatorioBuilder
         var propostas = await db.Proposals.AsNoTracking().Where(p => p.ProcessId == processId).ToListAsync(ct);
         var oficiais = await db.ItensOficiais.AsNoTracking().Where(i => i.ProcessId == processId)
             .OrderBy(i => i.NumeroGrupo).ThenBy(i => i.NumeroItemCompra).ToListAsync(ct);
-        var mensagens = await db.Messages.AsNoTracking().Where(m => m.ProcessId == processId)
+        // As mensagens citam qualquer licitante, inclusive os que o filtro de favoritos tira do quadro.
+        var todosParticipantes = processo.Participants;
+        var consultaMensagens = db.Messages.AsNoTracking().Where(m => m.ProcessId == processId);
+        ItensFavoritos? favoritos = null;
+        var favoritosSemOficial = 0;
+        if (soFavoritos)
+        {
+            favoritos = ItensFavoritos.De(processo, empresa?.Document, propostas);
+            favoritosSemOficial = favoritos.SemCorrespondenciaOficial(oficiais);
+            oficiais = [.. favoritos.Filtrar(oficiais)];
+            processo.Participants = [.. favoritos.Filtrar(processo.Participants, propostas, oficiais)];
+            processo.Items = processo.Items.Where(favoritos.Contem).ToList();
+            var idsFavoritos = processo.Items.Select(i => i.Id).ToHashSet();
+            propostas = propostas.Where(p => idsFavoritos.Contains(p.ProcessItemId)).ToList();
+            consultaMensagens = favoritos.Filtrar(consultaMensagens);
+        }
+        var mensagens = await consultaMensagens
             .OrderBy(m => m.DataHoraPortal).ThenBy(m => m.Id).ToListAsync(ct);
         var informativos = await db.Informativos.AsNoTracking().Where(i => i.ProcessId == processId)
             .OrderBy(i => i.DataHoraInclusao).ToListAsync(ct);
@@ -253,7 +278,7 @@ public static partial class ProcessoRelatorioBuilder
             .ToList();
 
         string? NomeParticipante(string? documento) => string.IsNullOrEmpty(documento) ? null
-            : processo.Participants.FirstOrDefault(p => Digitos(p.Identificacao) == Digitos(documento))?.Nome ?? documento;
+            : todosParticipantes.FirstOrDefault(p => Digitos(p.Identificacao) == Digitos(documento))?.Nome ?? documento;
 
         var eventosMensagem = mensagens.Select(m => new EventoRelatorio(
             m.DataHoraPortal, true, FonteMensagem(m), m.IdentificadorItem,
@@ -297,7 +322,11 @@ public static partial class ProcessoRelatorioBuilder
             processo,
             ModalidadesCompra.Conhecidas.FirstOrDefault(m => m.Codigo == processo.ModalidadeCodigo)?.Nome,
             DateTimeOffset.UtcNow, valores, itens, licitantes, oficiais, desclassificacoes, habilitacao,
-            mencoesRecurso, informativos, linhaDoTempo, origem);
+            mencoesRecurso, informativos, linhaDoTempo, origem)
+        {
+            Favoritos = favoritos,
+            FavoritosSemOficial = favoritosSemOficial,
+        };
     }
 
     /// <summary>Recurso, recursal, contrarrazões, "intenção de recorrer"... sem acento e sem
