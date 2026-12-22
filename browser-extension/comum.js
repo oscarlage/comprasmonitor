@@ -72,7 +72,12 @@ var ComprasMonitorComum = (() => {
     return null;
   }
 
-  return { portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
+  /** Tira tokens de autenticação da URL, preservando paginação e o caminho. */
+  function removerTokens(url) {
+    return String(url).replace(/([?&](?:captcha|token|access_token|authorization|api_key|apikey)=)[^&#]*/gi, "$1[omitido]");
+  }
+
+  return { removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
 })();
 
 if (typeof module !== "undefined") module.exports = ComprasMonitorComum;

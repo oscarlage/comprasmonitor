@@ -11,8 +11,11 @@
 
     const { url, httpStatus, body, diagnostic, capturedAt } = event.data;
     try {
-      chrome.runtime.sendMessage({ type: "CAPTURE", url, httpStatus, body, diagnostic, capturedAt });
-      console.debug("[ComprasMonitor] repassada ao background:", url);
+      chrome.runtime.sendMessage({ type: "CAPTURE", url, httpStatus, body, diagnostic, capturedAt })
+        .then((result) => {
+          if (!result?.ok) console.warn("[ComprasMonitor] captura não confirmada no armazenamento local");
+        })
+        .catch(() => console.warn("[ComprasMonitor] não foi possível comunicar com a extensão; recarregue a página."));
     } catch (err) {
       // Contexto da extensão pode ter sido invalidado (ex.: extensão recarregada) —
       // não há nada a fazer além de descartar esta captura.

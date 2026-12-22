@@ -25,7 +25,7 @@
     <input id="baseUrl" type="text" placeholder="https://monitor.3ipcloud.com.br" />
 
     <label for="apiKey">Chave de API</label>
-    <input id="apiKey" type="text" placeholder="cme_..." />
+    <input id="apiKey" type="password" placeholder="cme_..." />
 
     <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
       <input id="diagnosticMode" type="checkbox" style="width: auto; margin: 0;" />
@@ -41,7 +41,9 @@
 
     <button id="save">Salvar</button>
 
-    <div id="status"></div>
+    <button id="retry">Enviar pendências agora</button>
+    <button id="test">Testar conexão</button>
+    <div id="status" style="white-space: pre-wrap"></div>
 
     <script src="options.js"></script>
   </body>

@@ -60,7 +60,7 @@ async function carregarCobertura(comprasGovId, container) {
     if (cobertura.itensPendentes.length === 0) {
       const ok = document.createElement("div");
       ok.className = "cobertura-linha";
-      ok.textContent = "Todos os itens conhecidos já têm detalhamento e propostas capturados.";
+      ok.textContent = `Nenhum item pendente entre os ${cobertura.itensConhecidos} conhecidos.`;
       container.appendChild(ok);
       return;
     }

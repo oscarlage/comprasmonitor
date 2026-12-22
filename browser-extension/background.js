@@ -37,109 +37,141 @@ function extractComprasGovId(url) {
   return match ? match[1] : null;
 }
 
-// Serializa as escritas em chrome.storage.local dentro desta instância do service worker
-// — sem isso, duas capturas chegando quase juntas (comum: itens + detalhamento +
-// informativos no carregamento de uma página) fariam um "get" ler o mesmo estado antes do
-// outro "set" gravar, e uma sobrescreveria a outra.
+// Serializa só as operações de storage — sem isso, duas capturas quase juntas leriam o mesmo
+// estado e uma sobrescreveria a outra. O POST fica de fora: não bloqueia novas capturas.
 let writeChain = Promise.resolve();
+const RECOVERY_ALARM = "recuperar-filas";
+const RETRY_MINUTES = 1;
+// Servidor respondeu e recusou (ex.: certame não cadastrado): insistir a cada minuto não
+// adianta, mas o lote fica guardado — cadastrado o certame, ele é aceito.
+const RECUSA_RETRY_MINUTES = 60;
 
-/** Resolve true quando a captura está gravada no storage. */
-function enqueue(comprasGovId, captura) {
-  const gravacao = writeChain.then(async () => {
-    const key = pendingKey(comprasGovId);
-    const stored = await chrome.storage.local.get(key);
-    const capturas = stored[key] || [];
-    capturas.push(captura);
-    await chrome.storage.local.set({ [key]: capturas });
-    await chrome.alarms.create(FLUSH_ALARM_PREFIX + comprasGovId, { delayInMinutes: FLUSH_DELAY_MINUTES });
-    return true;
-  }).catch((err) => {
-    console.debug("[ComprasMonitor] falha ao enfileirar captura:", err);
-    return false;
-  });
-  writeChain = gravacao;
-  return gravacao;
+function serialized(fn) {
+  const result = writeChain.then(fn);
+  writeChain = result.catch(() => {});
+  return result;
 }
 
-// Retira o lote da fila dentro da mesma cadeia de escritas do enqueue — fora dela, uma
-// captura chegando entre o "get" e o "remove" seria apagada sem envio.
-function retirarLote(comprasGovId) {
-  const key = pendingKey(comprasGovId);
-  const retirada = writeChain.then(async () => {
-    const stored = await chrome.storage.local.get(key);
-    await chrome.storage.local.remove(key);
-    return stored[key] || [];
-  });
-  writeChain = retirada.then(() => {}, () => {});
-  return retirada;
+// Preserva parâmetros de paginação e classificação, nunca os tokens de autenticação.
+const safeUrl = ComprasMonitorComum.removerTokens;
+
+async function recordError(message, queue) {
+  console.warn("[ComprasMonitor]", queue, message);
+  await chrome.storage.local.set({ lastError: { message, queue, at: new Date().toISOString() } });
 }
 
-// Falha passageira (rede, ComprasMonitor reiniciando no deploy): o painel já disse ao usuário
-// "pode seguir", então o lote volta para a fila e é reenviado mais tarde.
-const REENVIO_DELAY_MINUTES = 5;
-const MAX_PENDENTES_CERTAME = 500;
-
-function devolverLote(comprasGovId, lote) {
-  const key = pendingKey(comprasGovId);
-  writeChain = writeChain
-    .then(async () => {
-      const stored = await chrome.storage.local.get(key);
-      const capturas = [...lote, ...(stored[key] || [])].slice(-MAX_PENDENTES_CERTAME);
-      await chrome.storage.local.set({ [key]: capturas });
-      await chrome.alarms.create(FLUSH_ALARM_PREFIX + comprasGovId, { delayInMinutes: REENVIO_DELAY_MINUTES });
-    })
-    .catch((err) => console.debug("[ComprasMonitor] falha ao devolver lote à fila:", err));
-  return writeChain;
+async function ensureAlarm(name, delay = FLUSH_DELAY_MINUTES) {
+  if (!(await chrome.alarms.get(name))) await chrome.alarms.create(name, { delayInMinutes: delay });
 }
 
-async function registrarErro(comprasGovId, message) {
-  await chrome.storage.local.set({ lastError: { message, at: new Date().toISOString() } });
-  await avisarAbas(comprasGovId, { type: "ENVIO", comprasGovId, erro: message });
-}
-
-async function flush(comprasGovId) {
-  const capturas = await retirarLote(comprasGovId);
-  if (capturas.length === 0) return;
-
-  console.debug("[ComprasMonitor] enviando lote:", comprasGovId, capturas.length, "captura(s)");
-
-  const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
-  if (!baseUrl || !apiKey) {
-    console.debug("[ComprasMonitor] extensão não configurada — baseUrl/apiKey ausentes");
-    await registrarErro(comprasGovId, "Extensão não configurada (base URL / chave de API ausentes).");
-    return;
-  }
-
-  let response, responseBody;
+/** Resolve true só quando a captura está gravada no storage. */
+async function enqueueQueue(key, alarmName, captura, maxPendentes = Infinity) {
   try {
-    response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov`, {
+    await serialized(async () => {
+      const stored = await chrome.storage.local.get(key);
+      const capturas = stored[key] || [];
+      if (capturas.length >= maxPendentes)
+        throw new Error("Fila local cheia; nova captura não armazenada. Envie as pendências.");
+      capturas.push({ ...captura, url: safeUrl(captura.url) });
+      await chrome.storage.local.set({ [key]: capturas });
+      // Um reenvio distante (recusa) não pode segurar a captura nova.
+      const alarme = await chrome.alarms.get(alarmName);
+      if (!alarme || alarme.scheduledTime > Date.now() + FLUSH_DELAY_MINUTES * 60000)
+        await chrome.alarms.create(alarmName, { delayInMinutes: FLUSH_DELAY_MINUTES });
+    });
+    return true;
+  } catch (err) {
+    await recordError("Falha ao registrar captura: " + String(err?.message ?? err), key);
+    return false;
+  }
+}
+
+function queueTarget(key) {
+  if (key === DIAG_KEY) return { endpoint: "/api/ingest/comprasgov/diagnostico" };
+  if (key === PARTICIPACOES_KEY) return { endpoint: "/api/ingest/comprasgov/participacoes" };
+  const comprasGovId = key.slice("pending:".length);
+  return /^\d{10,17}$/.test(comprasGovId) ? { endpoint: "/api/ingest/comprasgov", comprasGovId } : null;
+}
+
+// Um envio por fila de cada vez; quem pedir durante o envio aguarda o que está em curso.
+const inFlight = new Map();
+
+function flushQueue(key) {
+  const target = queueTarget(key);
+  if (!target) return Promise.resolve();
+  if (!inFlight.has(key)) inFlight.set(key, enviarFila(key, target).finally(() => inFlight.delete(key)));
+  return inFlight.get(key);
+}
+
+async function enviarFila(key, target) {
+  const { comprasGovId } = target;
+  let proximoEnvio = FLUSH_DELAY_MINUTES;
+  try {
+    const stored = await serialized(() => chrome.storage.local.get([key, "baseUrl", "apiKey"]));
+    const capturas = stored[key] || [];
+    if (!capturas.length) return;
+    const { baseUrl, apiKey } = stored;
+    if (!baseUrl || !apiKey) throw new Error("Extensão não configurada (URL/chave de API ausentes).");
+
+    console.debug("[ComprasMonitor] enviando lote:", key, capturas.length);
+    const response = await fetch(baseUrl.replace(/\/$/, "") + target.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
-      body: JSON.stringify({ comprasGovId, capturas }),
+      body: JSON.stringify({
+        ...(comprasGovId ? { comprasGovId } : {}),
+        capturas: capturas.map((c) => ({ ...c, url: safeUrl(c.url) })),
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(25000),
     });
-    responseBody = await response.text();
-  } catch (err) {
-    console.debug("[ComprasMonitor] erro de rede ao enviar lote:", err);
-    await devolverLote(comprasGovId, capturas);
-    await registrarErro(comprasGovId, `Falha de rede no envio, nova tentativa em ${REENVIO_DELAY_MINUTES} min: ${err?.message ?? err}`);
-    return;
-  }
-
-  console.debug("[ComprasMonitor] resposta do backend:", response.status, responseBody);
-
-  if (!response.ok) {
-    // 500 não é reenviado: costuma ser conteúdo que o parser rejeita, e falharia para sempre.
-    if ([429, 502, 503, 504].includes(response.status)) {
-      await devolverLote(comprasGovId, capturas);
-      await registrarErro(comprasGovId, `ComprasMonitor indisponível (HTTP ${response.status}), nova tentativa em ${REENVIO_DELAY_MINUTES} min.`);
-    } else {
-      await registrarErro(comprasGovId, `Envio recusado, captura não gravada (HTTP ${response.status}): ${responseBody.slice(0, 200)}`);
+    console.debug("[ComprasMonitor] resposta HTTP:", key, response.status);
+    if (!response.ok) {
+      const err = new Error(comprasGovId && response.status === 404
+        ? "Certame não cadastrado no ComprasMonitor. Cadastre-o para a captura ser gravada."
+        : `HTTP ${response.status} ao enviar captura.`);
+      err.recusa = response.status < 502 && response.status !== 429;
+      throw err;
     }
-    return;
-  }
+    if ((response.headers.get("content-type") || "").includes("text/html"))
+      throw new Error("Servidor retornou HTML em vez da resposta da API.");
 
-  await chrome.storage.local.set({ lastSuccess: { comprasGovId, at: new Date().toISOString(), resposta: responseBody } });
-  await avisarAbas(comprasGovId, { type: "ENVIO", comprasGovId });
+    // Só depois da confirmação HTTP remove o prefixo enviado. Capturas acrescentadas durante
+    // o POST continuam na fila, e uma suspensão do worker no meio não perde nada.
+    await serialized(async () => {
+      const latest = await chrome.storage.local.get([key, "lastError"]);
+      await chrome.storage.local.set({
+        [key]: (latest[key] || []).slice(capturas.length),
+        lastSuccess: {
+          comprasGovId: comprasGovId || key.slice("pending:".length), at: new Date().toISOString(),
+          quantidade: capturas.length, httpStatus: response.status,
+        },
+      });
+      if (latest.lastError?.queue === key) await chrome.storage.local.remove("lastError");
+    });
+    if (comprasGovId) await avisarAbas(comprasGovId, { type: "ENVIO", comprasGovId });
+  } catch (err) {
+    proximoEnvio = err?.recusa ? RECUSA_RETRY_MINUTES : RETRY_MINUTES;
+    const message = String(err?.message ?? err);
+    await recordError(message, key);
+    if (comprasGovId)
+      await avisarAbas(comprasGovId, { type: "ENVIO", comprasGovId, erro: `${message} A captura continua guardada para reenvio.` });
+  } finally {
+    await serialized(async () => {
+      const stored = await chrome.storage.local.get(key);
+      if (stored[key]?.length)
+        await chrome.alarms.create(FLUSH_ALARM_PREFIX + key.slice("pending:".length), { delayInMinutes: proximoEnvio });
+    }).catch((err) => console.warn("[ComprasMonitor] falha ao reagendar:", err?.message));
+  }
+}
+
+// Garante alarme para lotes deixados por uma interrupção do worker ou do navegador.
+async function recoverQueues(sendNow = false) {
+  const stored = await chrome.storage.local.get(null);
+  const keys = Object.keys(stored).filter((key) => key.startsWith("pending:") && queueTarget(key) && stored[key]?.length);
+  for (const key of keys) {
+    if (sendNow) await flushQueue(key);
+    else await ensureAlarm(FLUSH_ALARM_PREFIX + key.slice("pending:".length));
+  }
 }
 
 // Painel (painel.js) das abas do portal que mostram este certame.
@@ -173,7 +205,7 @@ async function buscarCobertura(comprasGovId) {
 // alarme nem encadeado — a extensão não percorre os itens sozinha.
 async function abrirProximo({ comprasGovId, itemAtual, tabId }) {
   // Envia antes o que está na fila, senão o item recém-capturado ainda constaria como pendente.
-  await flush(comprasGovId);
+  await flushQueue(pendingKey(comprasGovId));
   const { erro, cobertura } = await buscarCobertura(comprasGovId);
   if (erro) return { erro };
   const item = ComprasMonitorComum.proximoPendente(cobertura.itensPendentes, itemAtual ?? null);
@@ -184,46 +216,6 @@ async function abrirProximo({ comprasGovId, itemAtual, tabId }) {
   return { item: item.numero };
 }
 
-// Par genérico usado pelas duas filas "achatadas" (sem comprasGovId): diagnóstico e
-// participações. Cada uma tem sua própria storage key, alarme e endpoint — nunca misturadas.
-function enqueueFlat(storageKey, alarmName, captura, maxPendentes) {
-  writeChain = writeChain
-    .then(async () => {
-      const stored = await chrome.storage.local.get(storageKey);
-      const capturas = stored[storageKey] || [];
-      capturas.push(captura);
-      // Descarta as mais antigas em vez de crescer sem limite.
-      while (capturas.length > maxPendentes) capturas.shift();
-      await chrome.storage.local.set({ [storageKey]: capturas });
-      await chrome.alarms.create(alarmName, { delayInMinutes: FLUSH_DELAY_MINUTES });
-    })
-    .catch((err) => console.debug(`[ComprasMonitor] falha ao enfileirar captura (${storageKey}):`, err));
-  return writeChain;
-}
-
-async function flushFlat(storageKey, endpointPath, logLabel) {
-  const stored = await chrome.storage.local.get(storageKey);
-  const capturas = stored[storageKey];
-  if (!capturas || capturas.length === 0) return;
-  await chrome.storage.local.remove(storageKey);
-
-  console.debug(`[ComprasMonitor] enviando lote (${logLabel}):`, capturas.length, "captura(s)");
-
-  const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
-  if (!baseUrl || !apiKey) return;
-
-  try {
-    const response = await fetch(`${baseUrl.replace(/\/$/, "")}${endpointPath}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
-      body: JSON.stringify({ capturas }),
-    });
-    console.debug(`[ComprasMonitor] resposta do backend (${logLabel}):`, response.status, await response.text());
-  } catch (err) {
-    console.debug(`[ComprasMonitor] erro de rede ao enviar lote (${logLabel}):`, err);
-  }
-}
-
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "COBERTURA" || message?.type === "PROXIMO") {
     const resposta = message.type === "COBERTURA"
@@ -232,7 +224,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     resposta.then(sendResponse, (err) => sendResponse({ erro: String(err?.message ?? err) }));
     return true; // resposta assíncrona
   }
-  if (message?.type !== "CAPTURE") return;
+  if (message?.type === "FLUSH_PENDING") {
+    recoverQueues(true).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type !== "CAPTURE" || typeof message.url !== "string" || typeof message.body !== "string") return;
 
   // Tenta sempre o caminho por certame primeiro, mesmo vindo do prefiltro "conhecida" — uma
   // URL pode bater num dos dois serviços já mapeados (comprasnet-fase-externa/
@@ -242,42 +238,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // pra rotear por certame, sempre vai para o diagnóstico (com ou sem o modo diagnóstico
   // ligado, já que só chegou até aqui porque passou pelo prefiltro de relevância do
   // page-hook).
-  const comprasGovId = extractComprasGovId(message.url);
-  if (comprasGovId) {
-    console.debug("[ComprasMonitor] captura recebida para certame", comprasGovId, ":", message.url);
-    enqueue(comprasGovId, {
-      url: message.url,
-      httpStatus: message.httpStatus,
-      body: message.body,
-      capturedAt: message.capturedAt,
-    }).then((gravada) => {
-      // Só depois de gravada no storage: a partir daqui sair da página não perde a captura.
-      const descricao = ComprasMonitorComum.descreverCaptura(message.url);
-      const temDados = message.httpStatus >= 200 && message.httpStatus < 300 && message.httpStatus !== 204;
-      if (gravada && temDados && descricao && sender.tab?.id)
-        chrome.tabs.sendMessage(sender.tab.id, { type: "CAPTURADO", comprasGovId, descricao }, { frameId: 0 }).catch(() => {});
-    });
-    return;
-  }
+  const { url, httpStatus, body, capturedAt } = message;
+  const captura = { url, httpStatus, body, capturedAt };
+  const comprasGovId = extractComprasGovId(url);
+  const gravacao = comprasGovId
+    ? enqueueQueue(pendingKey(comprasGovId), FLUSH_ALARM_PREFIX + comprasGovId, captura)
+    : PARTICIPACOES_URL_PATTERN.test(url)
+      ? enqueueQueue(PARTICIPACOES_KEY, PARTICIPACOES_ALARM, captura, DIAG_MAX_PENDENTES)
+      : enqueueQueue(DIAG_KEY, DIAG_ALARM, captura, DIAG_MAX_PENDENTES);
 
-  if (PARTICIPACOES_URL_PATTERN.test(message.url)) {
-    console.debug("[ComprasMonitor] captura da listagem de participações:", message.url);
-    enqueueFlat(PARTICIPACOES_KEY, PARTICIPACOES_ALARM, {
-      url: message.url,
-      httpStatus: message.httpStatus,
-      body: message.body,
-      capturedAt: message.capturedAt,
-    }, DIAG_MAX_PENDENTES);
-    return;
-  }
-
-  console.debug("[ComprasMonitor] captura sem comprasGovId reconhecível, indo para diagnóstico:", message.url);
-  enqueueFlat(DIAG_KEY, DIAG_ALARM, {
-    url: message.url,
-    httpStatus: message.httpStatus,
-    body: message.body,
-    capturedAt: message.capturedAt,
-  }, DIAG_MAX_PENDENTES);
+  gravacao.then((ok) => {
+    sendResponse({ ok });
+    // Só depois de gravada no storage: a partir daqui sair da página não perde a captura.
+    const descricao = ComprasMonitorComum.descreverCaptura(url);
+    const temDados = httpStatus >= 200 && httpStatus < 300 && httpStatus !== 204;
+    if (ok && comprasGovId && temDados && descricao && sender.tab?.id)
+      chrome.tabs.sendMessage(sender.tab.id, { type: "CAPTURADO", comprasGovId, descricao }, { frameId: 0 }).catch(() => {});
+  }, () => sendResponse({ ok: false }));
+  return true;
 });
 
 // Badge com a contagem de certames desatualizados (>2 dias sem captura, ou nunca
@@ -307,23 +285,19 @@ async function atualizarBadge() {
   }
 }
 
-chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 30 });
+async function initialize() {
+  if (!(await chrome.alarms.get(BADGE_ALARM_NAME))) await chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 30 });
+  if (!(await chrome.alarms.get(RECOVERY_ALARM))) await chrome.alarms.create(RECOVERY_ALARM, { periodInMinutes: 1 });
+  await recoverQueues();
+}
+
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === BADGE_ALARM_NAME) {
-    atualizarBadge();
-    return;
-  }
-  if (alarm.name === DIAG_ALARM) {
-    flushFlat(DIAG_KEY, "/api/ingest/comprasgov/diagnostico", "diagnóstico");
-    return;
-  }
-  if (alarm.name === PARTICIPACOES_ALARM) {
-    flushFlat(PARTICIPACOES_KEY, "/api/ingest/comprasgov/participacoes", "participações");
-    return;
-  }
-  if (alarm.name.startsWith(FLUSH_ALARM_PREFIX)) {
-    flush(alarm.name.slice(FLUSH_ALARM_PREFIX.length));
-  }
+  if (alarm.name === BADGE_ALARM_NAME) return void atualizarBadge();
+  if (alarm.name === RECOVERY_ALARM) return void recoverQueues().catch(console.warn);
+  if (alarm.name.startsWith(FLUSH_ALARM_PREFIX))
+    void flushQueue("pending:" + alarm.name.slice(FLUSH_ALARM_PREFIX.length)).catch(console.warn);
 });
-chrome.runtime.onStartup.addListener(atualizarBadge);
-chrome.runtime.onInstalled.addListener(atualizarBadge);
+chrome.runtime.onStartup.addListener(() => void atualizarBadge());
+chrome.runtime.onInstalled.addListener(() => void atualizarBadge());
+// Roda a cada partida do worker (inclui instalação e abertura do navegador).
+void initialize().catch(console.warn);

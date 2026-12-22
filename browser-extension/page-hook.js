@@ -35,7 +35,7 @@
 
   function relay(url, httpStatus, body, tipo) {
     try {
-      console.debug("[ComprasMonitor] captura", tipo, ":", httpStatus, url);
+      console.debug("[ComprasMonitor] captura", tipo, ":", httpStatus, String(url).split("?")[0]);
       window.postMessage(
         {
           source: MARKER,
