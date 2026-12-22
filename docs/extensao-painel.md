@@ -1,0 +1,40 @@
+# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.5.0)
+
+Objetivo: reduzir os cliques para capturar um certame **sem** automatizar o portal. A extensão
+continua só observando o que a SPA recebe (COMPRASGOV_API_MAPEADA.md, adendos 3 e 4): não faz
+requisição ao portal, e cada navegação é resposta a um clique real, um item por clique.
+
+## O que há
+
+- **Painel na página do certame** (`painel.js`): "Capturado: propostas do item 11. Pode seguir."
+  aparece quando a captura já está gravada no storage da extensão — sair da página não a perde.
+  Depois mostra se o ComprasMonitor recebeu ou recusou o lote.
+- **Próximo pendente** (painel e popup): envia o que está na fila, consulta a cobertura e leva a
+  aba ao próximo item. Prioriza itens sem propostas; os que só não têm detalhamento vêm depois.
+- **Falta no chat**: trechos sem captura, por data e hora, com a página aproximada.
+- **Lista de itens incompleta**: compara a *quantidade* de itens conhecidos com a da API oficial.
+  Os itens não são casados um a um (ver `ItemOficial`); abra a lista de itens no portal.
+- **Reenvio**: falha de rede ou HTTP 429/502/503/504 devolve o lote à fila (nova tentativa em
+  5 min). Antes o lote era perdido.
+
+## Como as lacunas do chat são calculadas
+
+`CoberturaChat` usa os corpos já gravados em `ApiRequests` (sem migration). Número de página não
+serve: a página 0 é a mais recente, e cada mensagem nova empurra as demais. As páginas são unidas
+em blocos por mensagem em comum ou por paginação seguida (N, depois N+1, em até 10 min); o que
+sobra entre os blocos é lacuna. O início do chat só é confirmado por página vazia ou com menos de
+10 mensagens.
+
+Limites: percorra o chat da mensagem mais recente para a mais antiga (no sentido inverso pode
+aparecer lacuna que não existe); chat filtrado por participante não é distinguido do geral; e
+mensagens publicadas depois da última captura só aparecem ao abrir o chat de novo.
+
+## Instalar e testar
+
+Publique o servidor antes: a extensão nova depende dos campos novos de
+`GET /api/ingest/comprasgov/cobertura/{id}`. Depois, em `chrome://extensions`, recarregue a
+extensão e atualize as abas do portal.
+
+```bash
+node --test tests/browser-extension/*.test.js
+```

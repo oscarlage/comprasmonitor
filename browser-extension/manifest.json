@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ComprasMonitor - Captura Passiva",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Observa, sem automação, os dados que a sua navegação normal no Compras.gov.br já recebe, e envia para o ComprasMonitor.",
   "icons": {
     "16": "icons/icon16.png",
@@ -24,6 +24,11 @@
       "js": ["bridge.js"],
       "run_at": "document_start",
       "all_frames": true
+    },
+    {
+      "matches": ["https://cnetmobile.estaleiro.serpro.gov.br/*"],
+      "js": ["comum.js", "painel.js"],
+      "run_at": "document_idle"
     }
   ],
   "permissions": ["storage", "tabs", "alarms"],

@@ -3,6 +3,8 @@
 // por conta própria (ver ADENDO 3: navegação automatizada, mesmo sem CDP, arrisca
 // reativar o desafio hCaptcha).
 
+const { portalUrl, portalItemUrl, lerPagina, textoLacuna, avisoListaItens } = ComprasMonitorComum;
+
 const lista = document.getElementById("lista");
 const statusEl = document.getElementById("status");
 
@@ -15,31 +17,18 @@ function formatRelative(iso) {
   return `capturado há ${dias} dias`;
 }
 
-function portalUrl(comprasGovId) {
-  return `https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras/acompanhamento-compra?compra=${encodeURIComponent(comprasGovId)}`;
-}
-
-// Rota documentada em COMPRASGOV_API_MAPEADA.md §1 — página pública de um item específico,
-// mesmo princípio da página principal (navegação real do usuário, nunca automática).
-function portalItemUrl(comprasGovId, numero) {
-  return `https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras/acompanhamento-compra/item/${encodeURIComponent(numero)}?compra=${encodeURIComponent(comprasGovId)}`;
-}
-
 function formatUltimaCaptura(iso) {
   return iso ? `última captura: ${formatRelative(iso)}` : "nunca capturado";
 }
 
-async function carregarCobertura(comprasGovId, container, baseUrl, apiKey) {
+async function carregarCobertura(comprasGovId, container) {
   container.textContent = "Carregando…";
   try {
-    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/ingest/comprasgov/cobertura/${encodeURIComponent(comprasGovId)}`, {
-      headers: { "X-Api-Key": apiKey },
-    });
-    if (!response.ok) {
-      container.textContent = `Não foi possível carregar (HTTP ${response.status}).`;
+    const { erro, cobertura } = await chrome.runtime.sendMessage({ type: "COBERTURA", comprasGovId });
+    if (erro) {
+      container.textContent = erro;
       return;
     }
-    const cobertura = await response.json();
     container.textContent = "";
 
     const chatLinha = document.createElement("div");
@@ -47,15 +36,31 @@ async function carregarCobertura(comprasGovId, container, baseUrl, apiKey) {
     chatLinha.textContent = `Chat — ${formatUltimaCaptura(cobertura.chatUltimaCapturaEm)}`;
     container.appendChild(chatLinha);
 
+    for (const lacuna of cobertura.chatLacunas) {
+      const linha = document.createElement("div");
+      linha.className = "cobertura-linha lacuna";
+      linha.textContent = `Falta no chat: ${textoLacuna(lacuna)}`;
+      container.appendChild(linha);
+    }
+
     const informativosLinha = document.createElement("div");
     informativosLinha.className = "cobertura-linha";
     informativosLinha.textContent = `Quadro informativo — ${formatUltimaCaptura(cobertura.informativosUltimaCapturaEm)}`;
     container.appendChild(informativosLinha);
 
+    const aviso = avisoListaItens(cobertura);
+    if (aviso) {
+      const linha = document.createElement("div");
+      linha.className = "cobertura-linha lacuna";
+      linha.textContent = aviso;
+      container.appendChild(linha);
+    }
+    if (cobertura.itensConhecidos === 0) return;
+
     if (cobertura.itensPendentes.length === 0) {
       const ok = document.createElement("div");
       ok.className = "cobertura-linha";
-      ok.textContent = "Todos os itens já têm detalhamento e propostas capturados.";
+      ok.textContent = "Todos os itens conhecidos já têm detalhamento e propostas capturados.";
       container.appendChild(ok);
       return;
     }
@@ -132,6 +137,23 @@ async function carregar() {
       });
       li.appendChild(botao);
 
+      const proximo = document.createElement("button");
+      proximo.className = "detalhes";
+      proximo.textContent = "Próximo pendente";
+      proximo.addEventListener("click", async () => {
+        proximo.disabled = true;
+        // Reaproveita a aba atual se ela já está neste certame; senão abre uma nova.
+        const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
+        const pagina = lerPagina(aba?.url ?? "");
+        const mesma = pagina?.comprasGovId === item.comprasGovId;
+        const r = await chrome.runtime.sendMessage({
+          type: "PROXIMO", comprasGovId: item.comprasGovId, itemAtual: mesma ? pagina.item : null, tabId: mesma ? aba.id : null,
+        });
+        proximo.disabled = false;
+        statusEl.textContent = r.erro ?? (r.item ? `Abrindo o item ${r.item}…` : r.aviso ?? "Nenhum outro item pendente.");
+      });
+      li.appendChild(proximo);
+
       const coberturaContainer = document.createElement("div");
       coberturaContainer.className = "cobertura";
 
@@ -144,7 +166,7 @@ async function carregar() {
         coberturaContainer.classList.toggle("aberta", abrindo);
         if (abrindo && !carregado) {
           carregado = true;
-          carregarCobertura(item.comprasGovId, coberturaContainer, baseUrl, apiKey);
+          carregarCobertura(item.comprasGovId, coberturaContainer);
         }
       });
       li.appendChild(botaoCobertura);
