@@ -114,6 +114,15 @@ public class IngestEndpointTests
         Assert.Equal([("G1", 1, 1767920m), ("G2", 2, 1094148m)],
             propostas.OrderBy(p => p.ProcessItem!.Identificador).Select(p => (p.ProcessItem!.Identificador, p.Classificacao!.Value, p.ValorFinalTotal!.Value)));
         Assert.All(propostas, p => Assert.Equal(cnpj, p.Participant!.Identificacao));
+        // Só o G1 foi negociado. O valor vale como final e não se perde numa captura sem ele.
+        Assert.Equal([1698480m, null], propostas.OrderBy(p => p.ProcessItem!.Identificador).Select(p => p.ValorNegociadoTotal));
+        Assert.Equal([1698480m, 1094148m], propostas.OrderBy(p => p.ProcessItem!.Identificador).Select(p => p.TotalVigente));
+        var semNegociado = System.Text.RegularExpressions.Regex.Replace(Fixture("fornecedor_proposta_g1.json"),
+            "\"valorNegociado\":\\{\"valorCalculado\":\\{[^}]*\\}\\},", "");
+        Assert.DoesNotContain("valorNegociado", semNegociado);
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra,
+            [Capture($"{logada}/em-selecao-fornecedores/participacoes/{cnpj}/itens/propostas", semNegociado, 206)]), default);
+        Assert.Equal(1698480m, (await f.Db.Proposals.AsNoTracking().SingleAsync(p => p.ProcessItem!.Identificador == "G1")).ValorNegociadoTotal);
         Assert.All(await f.Db.ProcessItems.ToListAsync(), i => Assert.Null(i.ParentItemId));
         // A página pública do grupo, com todos os licitantes, continua por abrir.
         Assert.Contains((await Cobertura()).ItensPendentes, i => i.Numero == -2 && i.FaltaPropostas);

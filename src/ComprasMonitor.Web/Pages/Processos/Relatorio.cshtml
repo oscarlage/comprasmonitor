@@ -108,8 +108,8 @@
                         <td>@(i.Item.Homologado ? "Sim" : "Não")</td>
                         <td class="text-end">@i.Ranking.Count</td>
                         <td>@(venc is null ? "—" : $"{venc.Licitante.Nome}{(venc.Vencedora ? "" : " (melhor colocado)")}")</td>
-                        <td class="text-end text-nowrap">@RelatorioModel.Moeda(venc?.Proposta.ValorFinalTotal)</td>
-                        <td class="text-end">@RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(estimado, venc?.Proposta.ValorFinalTotal))</td>
+                        <td class="text-end text-nowrap">@RelatorioModel.Moeda(venc?.Proposta.TotalVigente)</td>
+                        <td class="text-end">@RelatorioModel.Pct(ComprasMonitor.Web.Infrastructure.Relatorio.ResumoValores.Economia(estimado, venc?.Proposta.TotalVigente))</td>
                         <td class="text-end">@(i.SuaEmpresa is { } s ? (s.Posicao is { } c ? $"{c}º" : s.Situacao) : "—")</td>
                         <td class="text-end">@(i.SuaEmpresa is { } sua ? RelatorioModel.Diferenca(i.DiferencaParaReferencia(sua)) : "—")</td>
                     </tr>
@@ -192,7 +192,7 @@
 @* 5. Ranking por item *@
 <section class="cm-card mb-4 rel-secao rel-quebra">
     <h2 class="cm-card-title mb-1">5. Posição de cada licitante por item / lote</h2>
-    <p class="cm-meta">Ordenado por valor final crescente (itens de grupo seguem a posição do licitante no grupo); desclassificadas por último, em valor decrescente, e as demais renumeradas. <strong>Dif. p/ homologada</strong> = quanto o valor final ficou acima da proposta homologada (que é 0%); em item ainda não homologado, a referência é o melhor colocado não desclassificado. <strong>Redução</strong> = valor final frente ao inicial ofertado.</p>
+    <p class="cm-meta">Ordenado por valor após lances crescente (itens de grupo seguem a posição do licitante no grupo); desclassificadas por último, em valor decrescente, e as demais renumeradas. <strong>Final</strong> = valor negociado com o pregoeiro, quando capturado, ou o de após os lances; a negociação não muda a posição. <strong>Dif. p/ homologada</strong> = quanto o valor final ficou acima da proposta homologada (que é 0%); em item ainda não homologado, a referência é o melhor colocado não desclassificado. <strong>Redução</strong> = valor final frente ao inicial ofertado.</p>
     @foreach (var i in r.Itens.Where(i => i.Ranking.Count > 0))
     {
         <div class="rel-item">
@@ -209,9 +209,9 @@
                             <td>@(pos.Proposta.DeclaracaoMeEpp ? "Sim" : "Não")</td>
                             <td>@(string.Join(" / ", new[] { pos.Proposta.MarcaFabricante, pos.Proposta.ModeloVersao }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } mm ? mm : "—")</td>
                             <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.Proposta.ValorInicialTotal ?? pos.Proposta.ValorInicialInformado)</td>
-                            <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.Proposta.ValorFinalTotal ?? pos.Proposta.ValorFinalInformado)</td>
+                            <td class="text-end text-nowrap">@RelatorioModel.Moeda(pos.ValorFinal)@if (pos.Proposta.ValorNegociadoTotal is not null) { <div class="cm-meta">negociado · lances @RelatorioModel.Moeda(pos.Proposta.ValorFinalTotal)</div> }</td>
                             <td class="text-end">@RelatorioModel.Diferenca(i.DiferencaParaReferencia(pos))</td>
-                            <td class="text-end">@RelatorioModel.Pct(pos.ReducaoLances)</td>
+                            <td class="text-end">@RelatorioModel.Pct(pos.Reducao)</td>
                             <td class="@(pos.Desclassificada ? "text-danger" : "")">@if (pos.Desclassificada) { <i class="bi bi-x-octagon-fill me-1" aria-hidden="true"></i> }@pos.Situacao</td>
                         </tr>
                         @if (!string.IsNullOrWhiteSpace(pos.Proposta.MotivoDesclassificacao))

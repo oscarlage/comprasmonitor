@@ -31,6 +31,15 @@ public sealed class Proposal
     public decimal? ValorFinalUnitario { get; set; }
     public decimal? ValorFinalTotal { get; set; }
 
+    /// <summary>Negociação com o pregoeiro, posterior aos lances. Nulo = sem negociação conhecida: só
+    /// foi visto na área logada do fornecedor (COMPRASGOV_API_MAPEADA.md §4.4).</summary>
+    public decimal? ValorNegociadoInformado { get; set; }
+    public decimal? ValorNegociadoUnitario { get; set; }
+    public decimal? ValorNegociadoTotal { get; set; }
+
+    /// <summary>Total que vale para a proposta: o negociado; sem negociação, o de após os lances.</summary>
+    public decimal? TotalVigente => ValorNegociadoTotal ?? ValorFinalTotal;
+
     /// <summary>Código bruto do portal. Nunca enum — ver seção 6.3. Nulo = proposta ativa.</summary>
     public string? Situacao { get; set; }
 

@@ -17,6 +17,9 @@ public sealed record ParsedProposal(
     decimal? ValorFinalInformado,
     decimal? ValorFinalUnitario,
     decimal? ValorFinalTotal,
+    decimal? ValorNegociadoInformado,
+    decimal? ValorNegociadoUnitario,
+    decimal? ValorNegociadoTotal,
     string? Situacao,
     int? Classificacao,
     string? MotivoDesclassificacao,
@@ -50,8 +53,10 @@ public static class PropostasParser
             var participante = p.GetObject("participante");
             var valorInicial = p.GetObject("valores")?.GetObject("valorPropostaInicial");
             var valorFinal = p.GetObject("valores")?.GetObject("valorPropostaInicialOuLances");
+            var valorNegociado = p.GetObject("valores")?.GetObject("valorNegociado");
             var calculadoInicial = valorInicial?.GetObject("valorCalculado");
             var calculadoFinal = valorFinal?.GetObject("valorCalculado");
+            var calculadoNegociado = valorNegociado?.GetObject("valorCalculado");
 
             if (participante is not { } part || part.GetString("identificacao") is not { } identificacao)
                 continue;
@@ -70,6 +75,9 @@ public static class PropostasParser
                 ValorFinalInformado: valorFinal?.GetDecimal("valorInformado"),
                 ValorFinalUnitario: calculadoFinal?.GetDecimal("valorUnitario"),
                 ValorFinalTotal: calculadoFinal?.GetDecimal("valorTotal"),
+                ValorNegociadoInformado: valorNegociado?.GetDecimal("valorInformado"),
+                ValorNegociadoUnitario: calculadoNegociado?.GetDecimal("valorUnitario"),
+                ValorNegociadoTotal: calculadoNegociado?.GetDecimal("valorTotal"),
                 Situacao: p.GetString("situacao"),
                 Classificacao: p.GetInt("classificacao"),
                 MotivoDesclassificacao: p.GetString("motivoDesclassificacao"),

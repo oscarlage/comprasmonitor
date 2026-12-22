@@ -59,23 +59,24 @@
         {
             var proposta = ranqueada.Proposta;
             var desclassificada = ranqueada.Desclassificada;
+            var negociada = proposta.ValorNegociadoInformado is not null || proposta.ValorNegociadoUnitario is not null || proposta.ValorNegociadoTotal is not null;
             var situacao = SituacaoProposta.Rotulo(proposta, item, ranqueada.DesclassificadaNoGrupo);
             <details class="cm-fornecedor">
                 <summary>
                     <span class="cm-supplier-name"><strong>@if (desclassificada) { <i class="bi bi-x-octagon-fill text-danger me-1" title="@situacao" aria-label="@situacao"></i> }@proposta.Participant?.Nome</strong><small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
                     <span><span class="badge @(desclassificada ? "bg-danger" : "bg-secondary")">@situacao</span><small>Posição: @(ranqueada.Posicao is { } pos ? $"{pos}º" : "—")@(proposta.Classificacao is { } c && c != ranqueada.Posicao ? $" · portal: {c}º" : "")</small></span>
-                    <span class="cm-summary-value"><strong>@DetailsModel.Moeda(proposta.ValorFinalTotal ?? proposta.ValorFinalInformado)</strong><small>@(proposta.ValorFinalTotal.HasValue ? "Total após lances" : "Valor informado após lances")</small></span>
+                    <span class="cm-summary-value"><strong>@DetailsModel.Moeda(proposta.TotalVigente ?? proposta.ValorFinalInformado)</strong><small>@(proposta.ValorNegociadoTotal.HasValue ? $"Total negociado · após lances {DetailsModel.Moeda(proposta.ValorFinalTotal)}" : proposta.ValorFinalTotal.HasValue ? "Total após lances" : "Valor informado após lances")</small></span>
                 </summary>
                 <div class="cm-proposal-body">
                     @if (!string.IsNullOrWhiteSpace(proposta.MotivoDesclassificacao))
                     { <div class="alert alert-danger"><strong>Motivo da desclassificação:</strong> @proposta.MotivoDesclassificacao</div> }
                     <div class="table-responsive"><table class="table table-sm">
                         <caption class="visually-hidden">Valores de @proposta.Participant?.Nome no item @item.Identificador</caption>
-                        <thead><tr><th>Valor</th><th>Inicial</th><th>Após lances</th></tr></thead>
+                        <thead><tr><th>Valor</th><th>Inicial</th><th>Após lances</th>@if (negociada) { <th>Negociado</th> }</tr></thead>
                         <tbody>
-                            <tr><th>Unitário</th><td>@DetailsModel.Moeda(proposta.ValorInicialUnitario)</td><td>@DetailsModel.Moeda(proposta.ValorFinalUnitario)</td></tr>
-                            <tr><th>Total</th><td>@DetailsModel.Moeda(proposta.ValorInicialTotal)</td><td>@DetailsModel.Moeda(proposta.ValorFinalTotal)</td></tr>
-                            <tr><th>Informado no portal</th><td>@DetailsModel.Moeda(proposta.ValorInicialInformado)</td><td>@DetailsModel.Moeda(proposta.ValorFinalInformado)</td></tr>
+                            <tr><th>Unitário</th><td>@DetailsModel.Moeda(proposta.ValorInicialUnitario)</td><td>@DetailsModel.Moeda(proposta.ValorFinalUnitario)</td>@if (negociada) { <td>@DetailsModel.Moeda(proposta.ValorNegociadoUnitario)</td> }</tr>
+                            <tr><th>Total</th><td>@DetailsModel.Moeda(proposta.ValorInicialTotal)</td><td>@DetailsModel.Moeda(proposta.ValorFinalTotal)</td>@if (negociada) { <td>@DetailsModel.Moeda(proposta.ValorNegociadoTotal)</td> }</tr>
+                            <tr><th>Informado no portal</th><td>@DetailsModel.Moeda(proposta.ValorInicialInformado)</td><td>@DetailsModel.Moeda(proposta.ValorFinalInformado)</td>@if (negociada) { <td>@DetailsModel.Moeda(proposta.ValorNegociadoInformado)</td> }</tr>
                         </tbody>
                     </table></div>
                     <p>Quantidade ofertada: @(proposta.QuantidadeOfertada?.ToString() ?? "Não informada")<br />Marca: @(proposta.MarcaFabricante ?? "Não informada") · Modelo: @(proposta.ModeloVersao ?? "Não informado")</p>

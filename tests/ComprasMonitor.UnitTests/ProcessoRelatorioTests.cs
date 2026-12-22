@@ -176,5 +176,15 @@ public class ProcessoRelatorioTests
         Assert.Equal("C1 D2 Bx Ax", Linha(filho.Id));
         Assert.True(r[filho.Id].Single(x => x.Proposta.ParticipantId == a.Id).DesclassificadaNoGrupo);
         Assert.Equal("C1 B2 Ax", Linha(avulso.Id));
+
+        // B negociou abaixo do 1º colocado: o valor final muda, a posição não.
+        var negociada = propostas.Single(p => p.ProcessItemId == avulso.Id && p.ParticipantId == b.Id);
+        negociada.ValorInicialTotal = 40m;
+        negociada.ValorNegociadoTotal = 8m;
+        r = RankingPropostas.PorItem(propostas, [grupo, filho, avulso]);
+        Assert.Equal("C1 B2 Ax", Linha(avulso.Id));
+        var posicao = new PosicaoRelatorio(negociada, b, false, Posicao: 2);
+        Assert.Equal(8m, posicao.ValorFinal);
+        Assert.Equal(0.8m, posicao.Reducao);
     }
 }
