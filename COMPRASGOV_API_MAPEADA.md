@@ -577,6 +577,8 @@ oficialmente.
 ausente  proposta ativa, em disputa (amostra A)
 "1"      desclassificada — observado com motivo "itens do grupo sem proposta"
 "2"      desclassificada — observado com motivo técnico do pregoeiro
+"3"      aceita — confirmado pela interface ("Aceita") em 22/12/2026, com o grupo em
+         "Aguardando habilitação"; os itens do grupo trazem o mesmo código
 "6"      vencedora / adjudicada — sempre com classificacao=1 e homologado=true
 ```
 

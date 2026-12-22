@@ -143,6 +143,14 @@ public class ProcessoRelatorioTests
         Assert.Single(r.Desclassificacoes);
     }
 
+    [Theory]
+    [InlineData(null, false, "Ativa")]
+    [InlineData("3", false, "Aceita")]
+    [InlineData("3", true, "Desclassificada no grupo")]
+    [InlineData("99", false, "Situação 99")] // código ainda não confirmado continua à vista
+    public void SituacaoProposta_Rotulo(string? situacao, bool desclassificadaNoGrupo, string esperado) =>
+        Assert.Equal(esperado, SituacaoProposta.Rotulo(new Proposal { Situacao = situacao, ContentHash = "h", ParserVersion = "t" }, null, desclassificadaNoGrupo));
+
     /// <summary>Grupo por valor total crescente; itens do grupo repetem a posição do grupo (não o
     /// preço do item); desclassificadas no fim por valor decrescente e as demais renumeradas.</summary>
     [Fact]
