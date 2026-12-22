@@ -70,11 +70,14 @@
     proximo.addEventListener("click", async (evento) => {
       if (!evento.isTrusted || !pagina) return;
       proximo.disabled = true;
-      const r = await pedir({ type: "PROXIMO", comprasGovId: pagina.comprasGovId, itemAtual: pagina.item });
+      const r = await pedir({ type: "PROXIMO", comprasGovId: pagina.comprasGovId, itemAtual: pagina.item, naLista: pagina.item === null });
       proximo.disabled = false;
       if (r.erro) mostrar(envio, r.erro, "erro");
       else if (r.atualizados) mostrar(envio, "Seus itens estão em dia (capturados há menos de 30 min).", "ok");
-      else if (!r.item) mostrar(envio, r.aviso ?? "Nenhum outro item pendente.", r.aviso ? "erro" : "ok");
+      else if (r.abriuLista) mostrar(envio, "Abrindo a lista de itens…", "espera");
+      // O aviso da lista já está no painel (atualizarFalta); aqui só o que fazer nesta tela.
+      else if (r.listaIncompleta) mostrar(envio, "Expanda os grupos e passe as páginas da lista nesta tela.", "erro");
+      else if (!r.item) mostrar(envio, "Nenhum outro item pendente.", "ok");
     });
 
     const formulario = criar("form");

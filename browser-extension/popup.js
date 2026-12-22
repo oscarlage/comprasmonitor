@@ -147,10 +147,13 @@ async function carregar() {
         const pagina = lerPagina(aba?.url ?? "");
         const mesma = pagina?.comprasGovId === item.comprasGovId;
         const r = await chrome.runtime.sendMessage({
-          type: "PROXIMO", comprasGovId: item.comprasGovId, itemAtual: mesma ? pagina.item : null, tabId: mesma ? aba.id : null,
+          type: "PROXIMO", comprasGovId: item.comprasGovId, itemAtual: mesma ? pagina.item : null, naLista: mesma && pagina.item === null, tabId: mesma ? aba.id : null,
         });
         proximo.disabled = false;
-        statusEl.textContent = r.erro ?? (r.atualizados ? "Seus itens estão em dia (capturados há menos de 30 min)." : r.item ? `Abrindo o item ${r.item}…` : r.aviso ?? "Nenhum outro item pendente.");
+        statusEl.textContent = r.erro ?? (r.atualizados ? "Seus itens estão em dia (capturados há menos de 30 min)." : r.item ? `Abrindo o item ${r.item}…`
+          : r.abriuLista ? "Abrindo a lista de itens…"
+          : r.listaIncompleta ? "Expanda os grupos e passe as páginas da lista na aba do certame."
+          : "Nenhum outro item pendente.");
       });
       li.appendChild(proximo);
 

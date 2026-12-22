@@ -71,7 +71,7 @@ var ComprasMonitorComum = (() => {
       return `${total}, todos capturados (o mais antigo em ${dataHora(antiga)})`;
     }
     if (cobertura.itensConhecidos === 0) return null;
-    return faltam > 0 ? `Itens sem propostas: ${faltam}` : `Nenhum item pendente entre os ${cobertura.itensConhecidos} conhecidos.`;
+    return faltam > 0 ? `Itens sem propostas: ${faltam}` : `Nada pendente nos itens conhecidos (${cobertura.itensConhecidos}).`;
   }
 
   function dataHora(iso) {
@@ -88,9 +88,9 @@ var ComprasMonitorComum = (() => {
 
   /** Aviso quando a lista de itens conhecida é menor que a da API oficial; null se está ok. */
   function avisoListaItens({ itensConhecidos, itensOficiais }) {
-    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame e passe por todas as páginas.";
+    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame, expanda os grupos e passe por todas as páginas.";
     if (itensOficiais > itensConhecidos)
-      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame e passe por todas as páginas.`;
+      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame, expanda os grupos e passe por todas as páginas.`;
     return null;
   }
 
