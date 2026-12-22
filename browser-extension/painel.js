@@ -1,5 +1,8 @@
 // Aviso no canto da página do certame: o que já foi capturado nesta tela, o que falta e o
-// botão "Próximo pendente". Só fala com o service worker da extensão — não requisita nada ao
+// botão "Próximo pendente". Abre no canto superior direito — no inferior cobria a paginação
+// do chat do portal — e pode ser arrastado pelo título; posição e estado recolhido ficam em
+// chrome.storage.local. Um painel de página não pode ir para a barra do navegador: lá a
+// extensão só tem o ícone/popup, que fecha ao clicar fora. Só fala com o service worker da extensão — não requisita nada ao
 // portal nem mexe na página dele (vive num shadow DOM próprio). A navegação acontece apenas
 // num clique real do usuário (isTrusted), um item por clique: ver ADENDO 3/4 de
 // COMPRASGOV_API_MAPEADA.md.
@@ -23,10 +26,10 @@
     const raiz = host.attachShadow({ mode: "open" });
     const css = new CSSStyleSheet();
     css.replaceSync(`
-      :host { all: initial; position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; }
+      :host { all: initial; position: fixed; right: 16px; top: 16px; z-index: 2147483647; }
       section { font: 13px/1.4 system-ui, sans-serif; width: 270px; max-height: 60vh; overflow-y: auto; box-sizing: border-box;
         color: #222; background: #fff; border: 1px solid #bbb; border-radius: 8px; padding: 10px 12px; box-shadow: 0 2px 10px #0003; }
-      header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+      header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; cursor: move; user-select: none; touch-action: none; }
       header button { border: 0; background: none; font-size: 16px; cursor: pointer; padding: 0 4px; }
       p { margin: 6px 0 0; } ul { margin: 4px 0 0; padding-left: 18px; }
       .ok { color: #1a7f37; } .espera { color: #666; } .erro { color: #c0392b; }
@@ -46,10 +49,18 @@
     const topo = criar("header");
     const recolher = criar("button", "–");
     recolher.setAttribute("aria-label", "Recolher ou expandir");
+    const aplicarRecolhido = (sim) => {
+      caixa.classList.toggle("recolhido", sim);
+      recolher.textContent = sim ? "+" : "–";
+    };
     recolher.addEventListener("click", () => {
-      recolher.textContent = caixa.classList.toggle("recolhido") ? "+" : "–";
+      const sim = !caixa.classList.contains("recolhido");
+      aplicarRecolhido(sim);
+      chrome.storage.local.set({ [CHAVE_RECOLHIDO]: sim }).catch(() => {});
     });
-    topo.append(criar("span", "ComprasMonitor"), recolher);
+    const titulo = criar("span", "ComprasMonitor");
+    titulo.title = "Arraste para mover · duplo clique volta ao canto";
+    topo.append(titulo, recolher);
 
     const captura = criar("p");
     captura.setAttribute("role", "status");
@@ -97,7 +108,57 @@
     caixa.append(topo, captura, envio, falta, formulario, opcaoTodos, proximo);
     raiz.append(caixa);
     document.documentElement.append(host);
+    arrastavel(host, topo, recolher);
+    chrome.storage.local.get([CHAVE_POSICAO, CHAVE_RECOLHIDO]).then((salvo) => {
+      if (salvo[CHAVE_POSICAO]) posicionar(host, salvo[CHAVE_POSICAO].left, salvo[CHAVE_POSICAO].top);
+      if (salvo[CHAVE_RECOLHIDO]) aplicarRecolhido(true);
+    }).catch(() => {});
     return { host, raiz, captura, envio, falta, campo, todos, opcaoTodos };
+  }
+
+  const CHAVE_POSICAO = "painelPosicao";
+  const CHAVE_RECOLHIDO = "painelRecolhido";
+
+  // Mantém ao menos o título visível: uma posição salva numa janela maior não pode deixar o
+  // painel fora da tela numa menor.
+  function posicionar(host, left, top) {
+    const largura = host.offsetWidth || 270;
+    const x = Math.min(Math.max(0, left), Math.max(0, innerWidth - largura));
+    const y = Math.min(Math.max(0, top), Math.max(0, innerHeight - 32));
+    host.style.setProperty("left", `${x}px`);
+    host.style.setProperty("top", `${y}px`);
+    host.style.setProperty("right", "auto");
+    return { left: x, top: y };
+  }
+
+  function arrastavel(host, alca, ignorar) {
+    let inicio = null;
+    alca.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.composedPath().includes(ignorar)) return;
+      const r = host.getBoundingClientRect();
+      inicio = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      alca.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    alca.addEventListener("pointermove", (e) => {
+      if (inicio) posicionar(host, e.clientX - inicio.dx, e.clientY - inicio.dy);
+    });
+    const soltar = () => {
+      if (!inicio) return;
+      inicio = null;
+      const r = host.getBoundingClientRect();
+      chrome.storage.local.set({ [CHAVE_POSICAO]: { left: r.left, top: r.top } }).catch(() => {});
+    };
+    alca.addEventListener("pointerup", soltar);
+    alca.addEventListener("pointercancel", soltar);
+    alca.addEventListener("dblclick", (e) => {
+      if (e.composedPath().includes(ignorar)) return;
+      for (const p of ["left", "top", "right"]) host.style.removeProperty(p);
+      chrome.storage.local.remove(CHAVE_POSICAO).catch(() => {});
+    });
+    addEventListener("resize", () => {
+      if (host.style.left) posicionar(host, parseFloat(host.style.left), parseFloat(host.style.top));
+    });
   }
 
   function mostrar(el, texto, classe) {
