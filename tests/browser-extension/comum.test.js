@@ -44,6 +44,11 @@ test("textoLacuna usa horário de Brasília", () => {
   assert.match(C.textoLacuna({ de: null, ate, paginaAproximada: 9 }), /^antes de 15\/12.*início do chat/);
 });
 
+test("removerTokens tira o token e mantém a paginação", () => {
+  assert.equal(C.removerTokens("/chat/1?size=10&captcha=abc.def&page=6"), "/chat/1?size=10&captcha=[omitido]&page=6");
+  assert.equal(C.removerTokens("/chat/1?page=6"), "/chat/1?page=6");
+});
+
 test("avisoListaItens", () => {
   assert.match(C.avisoListaItens({ itensConhecidos: 0, itensOficiais: 0 }), /ainda não foi capturada/);
   assert.match(C.avisoListaItens({ itensConhecidos: 1, itensOficiais: 30 }), /1 de 30/);

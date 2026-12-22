@@ -97,7 +97,7 @@
     const aviso = C.avisoListaItens(c);
     if (aviso) ui.falta.append(criar("p", aviso, "erro"));
     if (c.itensConhecidos > 0)
-      ui.falta.append(criar("p", c.itensPendentes.length > 0 ? `Itens pendentes: ${c.itensPendentes.length}` : "Itens conhecidos: todos capturados."));
+      ui.falta.append(criar("p", c.itensPendentes.length > 0 ? `Itens pendentes: ${c.itensPendentes.length}` : `Nenhum item pendente entre os ${c.itensConhecidos} conhecidos.`));
     if (!c.chatUltimaCapturaEm) ui.falta.append(criar("p", "Chat: nunca capturado."));
     else if (c.chatLacunas.length === 0) ui.falta.append(criar("p", "Chat: nenhuma página faltando até a última captura."));
     else {

@@ -1,4 +1,4 @@
-# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.5.0)
+# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.5.1)
 
 Objetivo: reduzir os cliques para capturar um certame **sem** automatizar o portal. A extensão
 continua só observando o que a SPA recebe (COMPRASGOV_API_MAPEADA.md, adendos 3 e 4): não faz
@@ -14,8 +14,14 @@ requisição ao portal, e cada navegação é resposta a um clique real, um item
 - **Falta no chat**: trechos sem captura, por data e hora, com a página aproximada.
 - **Lista de itens incompleta**: compara a *quantidade* de itens conhecidos com a da API oficial.
   Os itens não são casados um a um (ver `ItemOficial`); abra a lista de itens no portal.
-- **Reenvio**: falha de rede ou HTTP 429/502/503/504 devolve o lote à fila (nova tentativa em
-  5 min). Antes o lote era perdido.
+- **Reenvio** (v1.5.1): o lote só sai da fila depois que o servidor confirma. Falha de rede ou
+  servidor fora do ar: nova tentativa em 1 min. Lote recusado (ex.: certame não cadastrado): em
+  1 h, ou quando houver captura nova. Limite conhecido: um lote que o servidor sempre recusa
+  segura as capturas seguintes do mesmo certame.
+- **Configuração e diagnóstico**: capturas pendentes por certame, "Enviar pendências agora" e
+  "Testar conexão". O token `captcha` é retirado da URL antes de gravar no computador.
+
+A v1.5.1 incorpora a 1.4.1, que existia só numa cópia local (`comprasmonitor-extensao`), fora do Git.
 
 ## Como as lacunas do chat são calculadas
 
