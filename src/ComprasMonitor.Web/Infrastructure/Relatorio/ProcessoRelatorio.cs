@@ -126,6 +126,7 @@ public static class SituacaoProposta
         : desclassificadaNoGrupo ? "Desclassificada no grupo"
         : Vencedora(p, item) ? "Vencedora / adjudicada"
         : p.Situacao is null ? "Ativa"
+        : p.Situacao == "3" ? "Aceita"
         : $"Situação {p.Situacao}";
 }
 
