@@ -362,6 +362,19 @@ terceiros. Não há noção de "minha" participação nesta rota.
 O segmento `itens-grupo` apareceu em certame por grupo.
 **HIPÓTESE:** certame por item avulso usa path sem esse segmento.
 
+**Área logada do fornecedor (confirmado em 22/12/2026, HTTP 200/206).** Sem `public/`; cada resposta
+é um array de grupos/itens avulsos:
+
+```
+GET /comprasnet-fase-externa/api/v1/compras/{id}/itens/em-selecao-fornecedores                          → propostaItem
+GET /comprasnet-fase-externa/api/v1/compras/{id}/em-selecao-fornecedores/participacoes/{cnpj}/itens/propostas          → propostaItem
+GET /comprasnet-fase-externa/api/v1/compras/{id}/em-selecao-fornecedores/participacoes/{cnpj}/itens/{numero}/propostas → propostaItem
+GET /comprasnet-fase-externa/api/v1/compras/{id}/em-selecao-fornecedores/itens/{numero}/propostas       → propostasItem (paginada)
+```
+
+`propostaItem.valores` pode trazer `valorNegociado` e `valorSugeridoNegociacao` (ainda não lidos).
+**HIPÓTESE:** `.../itens-grupo/propostas` também existe sem `public/`.
+
 ### 4.5 Chat / mensagens
 
 > **Atualização (dez/2026):** a SPA passou a chamar

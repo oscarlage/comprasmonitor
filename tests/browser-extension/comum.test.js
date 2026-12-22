@@ -78,6 +78,16 @@ test("removerTokens tira o token e mantém a paginação", () => {
   assert.equal(C.removerTokens("/chat/1?page=6"), "/chat/1?page=6");
 });
 
+test("certame por grupo: rotas do fornecedor logado e itens por capturar", () => {
+  const f = "/comprasnet-fase-externa/api/v1/compras/15640305000272026";
+  for (const r of ["itens/em-selecao-fornecedores", "em-selecao-fornecedores/participacoes/1/itens/propostas", "em-selecao-fornecedores/participacoes/1/itens/-2/propostas"])
+    assert.equal(C.descreverCaptura(`${f}/${r}?captcha=x`), "propostas da sua empresa");
+  assert.equal(C.descreverCaptura(`${f}/em-selecao-fornecedores/itens/-2/propostas`), "propostas do grupo (nº -2)");
+  assert.match(C.avisoGrupos({ gruposIncompletos: [{ identificador: "G1", capturados: 0, total: 5 }] }), /G1 \(0 de 5\)/);
+  assert.equal(C.avisoGrupos({ gruposIncompletos: [] }), null);
+  assert.equal(C.avisoGrupos({}), null); // servidor anterior à v1.7.2
+});
+
 test("avisoListaItens", () => {
   assert.match(C.avisoListaItens({ itensConhecidos: 0, itensOficiais: 0 }), /ainda não foi capturada/);
   assert.match(C.avisoListaItens({ itensConhecidos: 1, itensOficiais: 30 }), /1 de 30/);

@@ -35,7 +35,11 @@ public sealed record ItemPendente(int Numero, string Identificador, string? Desc
 public sealed record CoberturaResponse(
     string ComprasGovId, DateTimeOffset? ChatUltimaCapturaEm, DateTimeOffset? InformativosUltimaCapturaEm, List<ItemPendente> ItensPendentes,
     IReadOnlyList<LacunaChat> ChatLacunas, int ItensConhecidos, int ItensOficiais,
-    string? MeusItensTexto, List<MeuItem> MeusItens);
+    string? MeusItensTexto, List<MeuItem> MeusItens, List<GrupoIncompleto> GruposIncompletos);
+
+/// <summary>Grupo cujos itens não foram todos capturados. A lista do portal traz só a linha do
+/// grupo; os itens vêm ao abrir a proposta de um fornecedor na página do grupo.</summary>
+public sealed record GrupoIncompleto(int Numero, string Identificador, int Capturados, int Total);
 
 /// <summary>Item da empresa: indicado pelo usuário ou com proposta do CNPJ dela já capturada.</summary>
 public sealed record MeuItem(int Numero, DateTimeOffset? PropostasCapturadasEm);
@@ -122,14 +126,15 @@ public static class ComprasGovIngestEndpoint
         var informativosUltimaCapturaEm = UltimaCapturaQueBate(
             e => e == "informativos" || e.StartsWith("quadro-informativo/", StringComparison.Ordinal));
 
-        // Grupo também entra: a disputa é nele, e as propostas do grupo só vêm da página dele
-        // (número negativo). O detalhamento é só dos itens.
+        // A disputa é no grupo: as propostas vêm da página dele (número negativo), e as de cada item
+        // vêm junto, ao abrir um fornecedor. Por isso o item de grupo conhecido não conta como
+        // página a abrir. O detalhamento é só dos itens.
         var itensPendentes = process.Items
             .Select(i => new
             {
                 Item = i,
                 FaltaDetalhamento = i.Tipo != "G" && !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/detalhamento"),
-                FaltaPropostas = !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/propostas"),
+                FaltaPropostas = i.ParentItemId is null && !endpoints.Any(e => e.Endpoint == $"itens/{i.Numero}/propostas"),
             })
             .Where(x => x.FaltaDetalhamento || x.FaltaPropostas)
             // Ordem estável: o "Próximo pendente" da extensão percorre a lista em sequência.
@@ -157,19 +162,26 @@ public static class ComprasGovIngestEndpoint
             .Select(p => p.ProcessItemId).ToListAsync(cancellationToken);
         var numerosMeus = process.Items.Where(i => comProposta.Contains(i.Id)).Select(i => i.Numero)
             .Union(SelecaoItens.Ler(process.MeusItens) ?? []).ToHashSet();
-        // A indicação é por número de item; o grupo de um item indicado vem junto.
+        // A indicação é por número de item, mas a página a abrir é a do grupo dele.
         var gruposMeus = process.Items.Where(i => i.ParentItemId is not null && numerosMeus.Contains(i.Numero))
             .Select(i => i.ParentItemId!.Value).ToHashSet();
+        numerosMeus.ExceptWith(process.Items.Where(i => i.ParentItemId is not null).Select(i => i.Numero));
         numerosMeus.UnionWith(process.Items.Where(i => gruposMeus.Contains(i.Id)).Select(i => i.Numero));
         var meusItens = numerosMeus
             .Order()
             .Select(n => new MeuItem(n, UltimaCapturaQueBate(e => e == $"itens/{n}/propostas")))
             .ToList();
 
+        var grupos = process.Items.Where(i => i.Tipo == "G").OrderBy(i => i.Numero)
+            .Select(g => new GrupoIncompleto(g.Numero, g.Identificador, process.Items.Count(i => i.ParentItemId == g.Id), g.QtdeItensDoGrupo ?? 0))
+            .ToList();
+        // O portal declara quantos itens cada grupo tem: a lista está completa mesmo sem eles.
+        var itensConhecidos = process.Items.Count(i => i.Tipo != "G") + grupos.Sum(g => Math.Max(0, g.Total - g.Capturados));
+
         return Results.Ok(new CoberturaResponse(
             comprasGovId, chatUltimaCapturaEm, informativosUltimaCapturaEm, itensPendentes,
-            chatLacunas, process.Items.Count(i => i.Tipo != "G"), itensOficiais,
-            process.MeusItens, meusItens));
+            chatLacunas, itensConhecidos, itensOficiais,
+            process.MeusItens, meusItens, grupos.Where(g => g.Capturados < g.Total).ToList()));
     }
 
     /// <summary>Grava a indicação de itens da empresa no certame; texto vazio limpa.</summary>
@@ -326,6 +338,13 @@ public static class ComprasGovIngestEndpoint
                     break;
                 }
 
+                case "PropostasFornecedor":
+                    // Nome próprio: não conta como a página pública do item capturada, que traz todos os licitantes.
+                    await ComprasGovIngestion.RecordApiRequestAsync(db, process.Id, "comprasnet-fase-externa",
+                        "fornecedor/propostas", ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                    novos = await ComprasGovIngestion.IngestPropostasFornecedorAsync(db, process.Id, captura.Body, cancellationToken);
+                    break;
+
                 case "PropostasParticipante":
                     novos = await ComprasGovIngestion.IngestPropostasParticipanteAsync(db, process.Id,
                         int.Parse(match.Groups["numero"].Value), match.Groups["participante"].Value, captura.Body, cancellationToken);
@@ -395,7 +414,7 @@ public static class ComprasGovIngestEndpoint
                 Origem = SyncRunOrigens.Extensao,
                 EndpointsCalled = resultados.Count(r => r.Processado),
                 ItemsFound = Novos("Itens"),
-                ProposalsFound = Novos("Propostas", "PropostasParticipante"),
+                ProposalsFound = Novos("Propostas", "PropostasParticipante", "PropostasFornecedor"),
                 MessagesNew = Novos("ChatPage", "ChatItem"),
                 InformativosNew = Novos("Informativos"),
             });

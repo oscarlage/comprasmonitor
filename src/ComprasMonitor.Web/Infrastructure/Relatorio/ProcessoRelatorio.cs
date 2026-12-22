@@ -293,12 +293,17 @@ public static partial class ProcessoRelatorioBuilder
         var mencoesRecurso = eventosMensagem.Concat(eventosInformativo).Where(e => MencionaRecurso(e.Texto)).OrderBy(e => e.Quando).ToList();
         var linhaDoTempo = eventosMensagem.Concat(eventosInformativo).Concat(eventosAgenda).OrderBy(e => e.Quando).ToList();
 
-        // Estimado pela extensão: só itens (avulsos ou dentro de grupo), nunca a linha do grupo —
-        // senão o valor do grupo seria somado junto com o dos seus próprios itens.
+        // Estimado pela extensão: só itens (avulsos ou dentro de grupo). A linha do grupo vale apenas
+        // enquanto faltar algum item dele — senão seria somada junto com os seus próprios itens.
         var itensFolha = processo.Items.Where(i => i.Tipo != "G").ToList();
+        var gruposIncompletos = processo.Items
+            .Where(g => g.Tipo == "G" && g.ValorEstimadoTotal is not null
+                && processo.Items.Count(i => i.ParentItemId == g.Id && i.ValorEstimadoTotal is not null) < Math.Max(1, g.QtdeItensDoGrupo ?? 0))
+            .Select(g => g.Id).ToHashSet();
         var vencedoras = itens.Select(i => i.Ranking.FirstOrDefault(p => p.Vencedora)).Where(p => p is not null).ToList();
         var valores = new ResumoValores(
-            EstimadoPortal: SomaOuNulo(itensFolha.Select(i => i.ValorEstimadoTotal)),
+            EstimadoPortal: SomaOuNulo(processo.Items.Where(i => i.ParentItemId is not { } g || !gruposIncompletos.Contains(g))
+                .Where(i => i.Tipo != "G" || gruposIncompletos.Contains(i.Id)).Select(i => i.ValorEstimadoTotal)),
             FinalVencedoresPortal: vencedoras.Count == 0 ? null : vencedoras.Sum(p => p!.Proposta.ValorFinalTotal ?? 0),
             EstimadoOficial: SomaOuNulo(oficiais.Select(o => o.ValorTotalEstimado)),
             HomologadoOficial: SomaOuNulo(oficiais.Where(o => o.TemResultado).Select(o => o.ValorTotalResultado)),

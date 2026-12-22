@@ -76,7 +76,7 @@
       else if (r.atualizados) mostrar(envio, "Seus itens estão em dia (capturados há menos de 30 min).", "ok");
       else if (r.abriuLista) mostrar(envio, "Abrindo a lista de itens…", "espera");
       // O aviso da lista já está no painel (atualizarFalta); aqui só o que fazer nesta tela.
-      else if (r.listaIncompleta) mostrar(envio, "Expanda os grupos e passe as páginas da lista nesta tela.", "erro");
+      else if (r.listaIncompleta) mostrar(envio, "Passe por todas as páginas da lista nesta tela.", "erro");
       else if (!r.item) mostrar(envio, "Nenhum outro item pendente.", "ok");
     });
 
@@ -196,6 +196,8 @@
     if (aviso) ui.falta.append(criar("p", aviso, "erro"));
     const resumo = C.resumoItens(c, r.todos);
     if (resumo) ui.falta.append(criar("p", resumo));
+    const grupos = C.avisoGrupos(c);
+    if (grupos) ui.falta.append(criar("p", grupos));
     // Não apagar o que está sendo digitado quando chega a confirmação de um envio.
     if (ui.raiz.activeElement !== ui.campo) ui.campo.value = c.meusItensTexto ?? "";
     ui.todos.checked = r.todos;

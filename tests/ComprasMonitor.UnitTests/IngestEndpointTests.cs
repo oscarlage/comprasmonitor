@@ -72,9 +72,9 @@ public class IngestEndpointTests
 
         await ComprasGovIngestEndpoint.HandleMeusItensAsync(f.Db, Compra, new("1"), default);
         var c = Assert.IsType<Ok<CoberturaResponse>>(await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
-        Assert.Equal([-1, 2], c.ItensPendentes.Where(i => i.FaltaPropostas).Select(i => i.Numero));
+        Assert.Equal([-1], c.ItensPendentes.Where(i => i.FaltaPropostas).Select(i => i.Numero));
         Assert.False(c.ItensPendentes.Single(i => i.Numero == -1).FaltaDetalhamento);
-        Assert.Equal([-1, 1], c.MeusItens.Select(i => i.Numero)); // o grupo do item indicado vem junto
+        Assert.Equal([-1], c.MeusItens.Select(i => i.Numero)); // a página a abrir é a do grupo
         Assert.Equal(2, c.ItensConhecidos); // o grupo não conta: a comparação é com os itens oficiais
 
         var paginaGrupo = Capture($"{rota}/-1/propostas", """{"numero":-1,"tipo":"G","identificador":"G1","propostasItem":[]}""");
@@ -82,6 +82,56 @@ public class IngestEndpointTests
         c = Assert.IsType<Ok<CoberturaResponse>>(await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
         Assert.DoesNotContain(c.ItensPendentes, i => i.Numero == -1);
     }
+
+    /// <summary>Respostas reais do certame 15640305000272026 (22/12/2026): G1 com 5 itens, G2 com 2 e o item 8.</summary>
+    [Fact]
+    public async Task CertamePorGrupo_ListaSoTrazGrupos_ELePropostasDaAreaDoFornecedor()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        static string Fixture(string nome) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", nome));
+        const string publica = $"/comprasnet-fase-externa/api/public/v1/compras/{Compra}";
+        const string logada = $"/comprasnet-fase-externa/api/v1/compras/{Compra}";
+        await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [Capture($"{publica}/itens", Fixture("itens_lista_por_grupo.json"))]), default);
+
+        async Task<CoberturaResponse> Cobertura() =>
+            Assert.IsType<Ok<CoberturaResponse>>(await ComprasGovIngestEndpoint.HandleCoberturaAsync(f.Db, Compra, default)).Value!;
+        var c = await Cobertura();
+        Assert.Equal(8, c.ItensConhecidos);
+        Assert.Equal([("G1", 0, 5), ("G2", 0, 2)], c.GruposIncompletos.Select(g => (g.Identificador, g.Capturados, g.Total)));
+        Assert.Equal([-2, -1, 8], c.ItensPendentes.Where(i => i.FaltaPropostas).Select(i => i.Numero));
+
+        const string cnpj = "04287754000125";
+        var resposta = Assert.IsType<Ok<IngestResponse>>(await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra,
+        [
+            Capture($"{logada}/em-selecao-fornecedores/participacoes/{cnpj}/itens/propostas", Fixture("fornecedor_proposta_g1.json"), 206),
+            Capture($"{logada}/em-selecao-fornecedores/participacoes/{cnpj}/itens/-1/propostas", Fixture("fornecedor_proposta_g2.json"), 206),
+            Capture($"{logada}/itens/em-selecao-fornecedores", "[]"),
+        ]), default)).Value!;
+        Assert.All(resposta.Resultados, r => Assert.Equal("PropostasFornecedor", r.ClassificadoComo));
+
+        var propostas = await f.Db.Proposals.Include(p => p.ProcessItem).Include(p => p.Participant).ToListAsync();
+        Assert.Equal([("G1", 1, 1767920m), ("G2", 2, 1094148m)],
+            propostas.OrderBy(p => p.ProcessItem!.Identificador).Select(p => (p.ProcessItem!.Identificador, p.Classificacao!.Value, p.ValorFinalTotal!.Value)));
+        Assert.All(propostas, p => Assert.Equal(cnpj, p.Participant!.Identificacao));
+        Assert.All(await f.Db.ProcessItems.ToListAsync(), i => Assert.Null(i.ParentItemId));
+        // A página pública do grupo, com todos os licitantes, continua por abrir.
+        Assert.Contains((await Cobertura()).ItensPendentes, i => i.Numero == -2 && i.FaltaPropostas);
+
+        // Sem os itens dos grupos, o estimado do relatório usa o total do grupo.
+        var pid = (await f.Db.Processes.SingleAsync()).Id;
+        f.Db.ChangeTracker.Clear();
+        var r = (await ComprasMonitor.Web.Infrastructure.Relatorio.ProcessoRelatorioBuilder.BuildAsync(f.Db, pid, f.CompanyId))!;
+        Assert.Equal(1888503.28m + 1271444.04m + 16259.78m, r.Valores.EstimadoPortal);
+    }
+
+    [Theory]
+    [InlineData("api/v1/compras/1/itens/em-selecao-fornecedores", "PropostasFornecedor")]
+    [InlineData("api/v1/compras/1/em-selecao-fornecedores/itens/-2/propostas", "PropostasFornecedor")]
+    [InlineData("api/v1/compras/1/em-selecao-fornecedores/participacoes/2/itens/-2/itens-grupo/propostas", "PropostasParticipante")]
+    [InlineData("api/public/v1/compras/1/itens/-2/propostas", "Propostas")]
+    public void ClassifyUrl_AreaDoFornecedor(string rota, string esperado) =>
+        Assert.Equal(esperado, ComprasMonitor.Collector.ComprasGovIngestion.ClassifyUrl("/comprasnet-fase-externa/" + rota)?.Kind);
 
     [Fact]
     public async Task HandleCoberturaAsync_ListaItensPendentesEUltimaCapturaDeChatEInformativos()
