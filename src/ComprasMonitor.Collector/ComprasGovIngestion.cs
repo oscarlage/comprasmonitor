@@ -40,7 +40,12 @@ public static class ComprasGovIngestion
     /// </summary>
     public static readonly (Regex Pattern, string Kind)[] Classifiers =
     [
-        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?(?:public/)?v1/compras/[^/?]+/em-selecao-fornecedores/participacoes/(?<participante>\d+)/itens/(?<numero>-?\d+)/itens-grupo/propostas(?:\?|$)"), "PropostasParticipante"),
+        // Área logada do fornecedor (sem "public/"), confirmadas em 22/12/2026 (fixtures
+        // fornecedor_*.json): lista de itens/grupos, cada um com a proposta da própria empresa
+        // ("propostaItem") ou com as dos licitantes ("propostasItem", paginada).
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/itens/em-selecao-fornecedores/?(?:\?|$)"), "PropostasFornecedor"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/em-selecao-fornecedores/(?:participacoes/\d+/itens(?:/-?\d+)?|itens/-?\d+)/propostas/?(?:\?|$)"), "PropostasFornecedor"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/informativos"), "Informativos"),
@@ -97,6 +102,25 @@ public static class ComprasGovIngestion
             }
         }
         await db.SaveChangesAsync(ct);
+        return novos;
+    }
+
+    /// <summary>Área logada do fornecedor: array de itens/grupos com "propostaItem" ou "propostasItem".
+    /// Diferente de <see cref="IngestPropostasParticipanteAsync"/>, as entradas são os próprios
+    /// grupos e itens avulsos, não os itens de um grupo — nenhum vínculo é alterado.</summary>
+    public static async Task<int> IngestPropostasFornecedorAsync(
+        ComprasMonitorDbContext db, Guid processId, string body, CancellationToken ct = default)
+    {
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException("Lista de itens esperada.");
+        var novos = 0;
+        foreach (var entry in document.RootElement.EnumerateArray())
+        {
+            if (entry.GetInt("numero") is not { } numero) throw new JsonException("Número do item ausente.");
+            await IngestItensAsync(db, processId, entry.GetRawText(), ct);
+            var propostas = entry.GetObject("propostaItem") is { } propria ? "[" + propria.GetRawText() + "]" : entry.GetRawText();
+            novos += (await IngestPropostasAsync(db, processId, numero, propostas, ct)).NewCount;
+        }
         return novos;
     }
 
@@ -447,7 +471,7 @@ public static class ComprasGovIngestion
         existing.UtilizaMargemPreferencia = parsed.UtilizaMargemPreferencia;
         existing.PriorizarAbertura = parsed.PriorizarAbertura;
         existing.DisputaPorValorUnitario = parsed.DisputaPorValorUnitario;
-        existing.QtdeItensDoGrupo = parsed.QtdeItensDoGrupo;
+        existing.QtdeItensDoGrupo = parsed.QtdeItensDoGrupo ?? existing.QtdeItensDoGrupo;
         existing.QuantidadeSolicitada = parsed.QuantidadeSolicitada;
         existing.UnidadeFornecimento = parsed.UnidadeFornecimento ?? existing.UnidadeFornecimento;
         // A página de propostas não traz o valor estimado: não apagar o que veio da lista.

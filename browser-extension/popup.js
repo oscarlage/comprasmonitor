@@ -3,7 +3,7 @@
 // por conta própria (ver ADENDO 3: navegação automatizada, mesmo sem CDP, arrisca
 // reativar o desafio hCaptcha).
 
-const { portalUrl, portalItemUrl, lerPagina, itensQueFaltam, resumoItens, textoLacuna, avisoListaItens } = ComprasMonitorComum;
+const { portalUrl, portalItemUrl, lerPagina, itensQueFaltam, resumoItens, textoLacuna, avisoListaItens, avisoGrupos } = ComprasMonitorComum;
 
 const lista = document.getElementById("lista");
 const statusEl = document.getElementById("status");
@@ -53,6 +53,13 @@ async function carregarCobertura(comprasGovId, container) {
       const linha = document.createElement("div");
       linha.className = "cobertura-linha lacuna";
       linha.textContent = aviso;
+      container.appendChild(linha);
+    }
+    const grupos = avisoGrupos(cobertura);
+    if (grupos) {
+      const linha = document.createElement("div");
+      linha.className = "cobertura-linha";
+      linha.textContent = grupos;
       container.appendChild(linha);
     }
     const resumo = resumoItens(cobertura, todos);
@@ -152,7 +159,7 @@ async function carregar() {
         proximo.disabled = false;
         statusEl.textContent = r.erro ?? (r.atualizados ? "Seus itens estão em dia (capturados há menos de 30 min)." : r.item ? `Abrindo o item ${r.item}…`
           : r.abriuLista ? "Abrindo a lista de itens…"
-          : r.listaIncompleta ? "Expanda os grupos e passe as páginas da lista na aba do certame."
+          : r.listaIncompleta ? "Passe por todas as páginas da lista na aba do certame."
           : "Nenhum outro item pendente.");
       });
       li.appendChild(proximo);

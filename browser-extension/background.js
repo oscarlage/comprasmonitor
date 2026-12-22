@@ -242,7 +242,7 @@ async function abrirProximo({ comprasGovId, itemAtual, naLista, tabId }) {
   const item = ComprasMonitorComum.proximoPendente(cobertura, itemAtual ?? null, todos);
   if (!item && ComprasMonitorComum.soMeus(cobertura, todos)) return { item: null, atualizados: true };
   // Nada a abrir entre os conhecidos, mas a lista está incompleta: o próximo passo é a própria
-  // lista. Se a aba já está nela, só o usuário pode expandir os grupos e paginar.
+  // lista. Se a aba já está nela, só o usuário pode paginar.
   const listaIncompleta = !item && ComprasMonitorComum.avisoListaItens(cobertura) !== null;
   if (!item && (!listaIncompleta || naLista)) return { item: null, listaIncompleta };
   const url = item ? ComprasMonitorComum.portalItemUrl(comprasGovId, item.numero) : ComprasMonitorComum.portalUrl(comprasGovId);

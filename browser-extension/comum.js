@@ -88,10 +88,17 @@ var ComprasMonitorComum = (() => {
 
   /** Aviso quando a lista de itens conhecida é menor que a da API oficial; null se está ok. */
   function avisoListaItens({ itensConhecidos, itensOficiais }) {
-    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame, expanda os grupos e passe por todas as páginas.";
+    if (itensConhecidos === 0) return "A lista de itens ainda não foi capturada — abra a lista de itens do certame e passe por todas as páginas.";
     if (itensOficiais > itensConhecidos)
-      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame, expanda os grupos e passe por todas as páginas.`;
+      return `Só ${itensConhecidos} de ${itensOficiais} itens são conhecidos — abra a lista de itens do certame e passe por todas as páginas.`;
     return null;
+  }
+
+  /** Grupos com itens por capturar: a lista do portal só traz a linha do grupo. */
+  function avisoGrupos({ gruposIncompletos }) {
+    if (!gruposIncompletos?.length) return null;
+    const grupos = gruposIncompletos.map((g) => `${g.identificador} (${g.capturados} de ${g.total})`).join(", ");
+    return `Itens de grupo capturados: ${grupos}. Na página do grupo, abra a proposta de um fornecedor para trazê-los.`;
   }
 
   /** Nome legível do que foi capturado, para o painel; null para o que não interessa ao usuário. */
@@ -103,8 +110,10 @@ var ComprasMonitorComum = (() => {
       const pagina = Number(url.match(/[?&]page=(\d+)/)?.[1] ?? 0);
       return `chat, página ${pagina + 1}`;
     }
+    if (/\/itens\/em-selecao-fornecedores\/?$|\/em-selecao-fornecedores\/participacoes\/\d+\/itens(\/-?\d+)?\/propostas$/.test(caminho))
+      return "propostas da sua empresa";
     if (/\/itens-grupo\/propostas$/.test(caminho)) return `propostas do fornecedor no grupo ${item}`;
-    if (/\/itens\/-?\d+\/propostas/.test(caminho)) return `propostas do item ${item}`;
+    if (/\/itens\/-?\d+\/propostas/.test(caminho)) return item.startsWith("-") ? `propostas do grupo (nº ${item})` : `propostas do item ${item}`;
     if (/\/itens\/-?\d+\/detalhamento/.test(caminho)) return `detalhamento do item ${item}`;
     if (/\/(informativos|quadro-informativo\/)/.test(caminho)) return "quadro informativo";
     if (/\/compras\/\d+\/itens\/?$/.test(caminho)) return "lista de itens (uma página)";
@@ -117,7 +126,7 @@ var ComprasMonitorComum = (() => {
     return String(url).replace(/([?&](?:captcha|token|access_token|authorization|api_key|apikey)=)[^&#]*/gi, "$1[omitido]");
   }
 
-  return { itensQueFaltam, resumoItens, soMeus, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, descreverCaptura };
+  return { itensQueFaltam, resumoItens, soMeus, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, avisoGrupos, descreverCaptura };
 })();
 
 if (typeof module !== "undefined") module.exports = ComprasMonitorComum;
