@@ -3,10 +3,42 @@
 // por conta própria (ver ADENDO 3: navegação automatizada, mesmo sem CDP, arrisca
 // reativar o desafio hCaptcha).
 
-const { portalUrl, portalItemUrl, lerPagina, itensQueFaltam, resumoItens, textoLacuna, avisoListaItens, avisoGrupos } = ComprasMonitorComum;
+const { portalUrl, portalItemUrl, lerPagina, itensQueFaltam, resumoItens, textoLacuna, avisoListaItens, avisoGrupos, CHAVE_PAINEL_OCULTO, alternarOculto } = ComprasMonitorComum;
 
 const lista = document.getElementById("lista");
 const statusEl = document.getElementById("status");
+const abaAtualEl = document.getElementById("aba-atual");
+
+// Caixa "Mostrar o painel" de um certame. Pode aparecer duas vezes (aba atual e lista): todas
+// as do mesmo certame andam juntas. Desmarcar tira o painel da página na hora (painel.js
+// observa o storage); a captura passiva não muda.
+function opcaoPainel(comprasGovId, ocultos) {
+  const rotulo = document.createElement("label");
+  rotulo.className = "painel-opcao";
+  const caixa = document.createElement("input");
+  caixa.type = "checkbox";
+  caixa.dataset.compra = comprasGovId;
+  caixa.checked = !ocultos[comprasGovId];
+  caixa.addEventListener("change", async () => {
+    const salvo = await chrome.storage.local.get(CHAVE_PAINEL_OCULTO);
+    const novos = alternarOculto(salvo[CHAVE_PAINEL_OCULTO], comprasGovId, !caixa.checked);
+    await chrome.storage.local.set({ [CHAVE_PAINEL_OCULTO]: novos });
+    for (const outra of document.querySelectorAll(`input[data-compra="${comprasGovId}"]`)) outra.checked = caixa.checked;
+  });
+  rotulo.append(caixa, " Mostrar o painel na página");
+  return rotulo;
+}
+
+async function mostrarAbaAtual(ocultos) {
+  const [aba] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  const pagina = lerPagina(aba?.url ?? "");
+  if (!pagina) return;
+  const titulo = document.createElement("div");
+  titulo.className = "titulo";
+  titulo.textContent = `Certame desta aba: ${pagina.comprasGovId}`;
+  abaAtualEl.append(titulo, opcaoPainel(pagina.comprasGovId, ocultos));
+  abaAtualEl.hidden = false;
+}
 
 function formatRelative(iso) {
   if (!iso) return "nunca capturado";
@@ -102,7 +134,9 @@ async function carregarCobertura(comprasGovId, container) {
 }
 
 async function carregar() {
-  const { baseUrl, apiKey } = await chrome.storage.local.get(["baseUrl", "apiKey"]);
+  const { baseUrl, apiKey, [CHAVE_PAINEL_OCULTO]: ocultosSalvos } = await chrome.storage.local.get(["baseUrl", "apiKey", CHAVE_PAINEL_OCULTO]);
+  const ocultos = ocultosSalvos ?? {};
+  await mostrarAbaAtual(ocultos);
   if (!baseUrl || !apiKey) {
     statusEl.textContent = "Configure a URL e a chave de API primeiro.";
     return;
@@ -135,6 +169,7 @@ async function carregar() {
       meta.className = "meta";
       meta.textContent = `${item.comprasGovId} · ${formatRelative(item.lastSyncAt)}`;
       li.appendChild(meta);
+      li.appendChild(opcaoPainel(item.comprasGovId, ocultos));
 
       const botao = document.createElement("button");
       botao.className = "abrir";

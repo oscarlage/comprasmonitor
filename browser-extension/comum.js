@@ -121,12 +121,24 @@ var ComprasMonitorComum = (() => {
     return null;
   }
 
+  // Certames em que o painel não aparece (chrome.storage.local): { [comprasGovId]: true }.
+  // Na fase de lances, um painel sobre a página do portal atrapalha; a captura passiva segue.
+  const CHAVE_PAINEL_OCULTO = "painelOculto";
+
+  /** Novo mapa de certames ocultos, sem mexer no recebido; mostrar remove a chave. */
+  function alternarOculto(mapa, comprasGovId, ocultar) {
+    const novo = { ...(mapa ?? {}) };
+    if (ocultar) novo[comprasGovId] = true;
+    else delete novo[comprasGovId];
+    return novo;
+  }
+
   /** Tira tokens de autenticação da URL, preservando paginação e o caminho. */
   function removerTokens(url) {
     return String(url).replace(/([?&](?:captcha|token|access_token|authorization|api_key|apikey)=)[^&#]*/gi, "$1[omitido]");
   }
 
-  return { itensQueFaltam, resumoItens, soMeus, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, avisoGrupos, descreverCaptura };
+  return { CHAVE_PAINEL_OCULTO, alternarOculto, itensQueFaltam, resumoItens, soMeus, removerTokens, portalUrl, portalItemUrl, lerPagina, proximoPendente, textoLacuna, avisoListaItens, avisoGrupos, descreverCaptura };
 })();
 
 if (typeof module !== "undefined") module.exports = ComprasMonitorComum;

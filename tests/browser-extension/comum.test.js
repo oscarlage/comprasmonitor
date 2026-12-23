@@ -93,3 +93,13 @@ test("avisoListaItens", () => {
   assert.match(C.avisoListaItens({ itensConhecidos: 1, itensOficiais: 30 }), /1 de 30/);
   assert.equal(C.avisoListaItens({ itensConhecidos: 30, itensOficiais: 30 }), null);
 });
+
+test("alternarOculto liga e desliga o painel por certame sem alterar o mapa recebido", () => {
+  const vazio = {};
+  const oculto = C.alternarOculto(vazio, "15812205004492026", true);
+  assert.deepEqual(oculto, { "15812205004492026": true });
+  assert.deepEqual(vazio, {});
+  assert.deepEqual(C.alternarOculto(oculto, "15812205004492026", false), {});
+  assert.deepEqual(C.alternarOculto(undefined, "1", false), {});
+  assert.deepEqual(C.alternarOculto({ a: true }, "b", true), { a: true, b: true });
+});

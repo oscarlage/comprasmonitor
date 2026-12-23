@@ -1,4 +1,4 @@
-# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.7.2)
+# Extensão: painel, "Próximo pendente" e lacunas do chat (v1.8.0)
 
 Objetivo: reduzir os cliques para capturar um certame **sem** automatizar o portal. A extensão
 continua só observando o que a SPA recebe (COMPRASGOV_API_MAPEADA.md, adendos 3 e 4): não faz
@@ -14,6 +14,13 @@ requisição ao portal, e cada navegação é resposta a um clique real, um item
   navegador e valem para todas as páginas do portal. Duplo clique no título volta ao canto. O
   painel não pode ficar na barra do navegador: ali a extensão só tem o ícone com o popup, que
   fecha ao clicar fora.
+  **Ocultar por certame** (v1.8.0): o painel abre em qualquer página do portal com `?compra=`,
+  na consulta pública e na área autenticada do fornecedor. Na fase de lances ele atrapalha, então
+  o **×** no título oculta o painel naquele certame. Para reexibir, use o ícone da extensão: a
+  caixa **"Mostrar o painel na página"** aparece em cada certame da lista e, no topo, no certame
+  da aba aberta (inclusive fora da lista). Desmarcar tira o painel da página na hora. É uma
+  preferência do navegador (`painelOculto` no `chrome.storage.local`), e a captura passiva
+  continua igual com o painel oculto.
 - **Próximo pendente** (painel e popup): envia o que está na fila, consulta a cobertura e leva a
   aba ao próximo item. Percorre só os itens sem propostas: a página do item não
   carrega o detalhamento, que aparece à parte no popup, como opcional.

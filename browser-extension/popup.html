@@ -22,11 +22,14 @@
       .cobertura-item button { font-size: 0.72rem; padding: 0.1rem 0.4rem; cursor: pointer; }
       #status { font-size: 0.8rem; color: #777; margin-top: 0.5rem; }
       a.opcoes { font-size: 0.78rem; }
+      label.painel-opcao { display: block; font-size: 0.75rem; color: #444; margin-top: 0.25rem; cursor: pointer; }
+      #aba-atual { border: 1px solid #ddd; border-radius: 4px; padding: 0.4rem 0.6rem; margin-bottom: 0.75rem; background: #f7f9fc; }
     </style>
   </head>
   <body>
     <h2>Certames a revisar</h2>
     <p class="hint">Clique para abrir — a extensão só captura o que você já vê navegando, nunca abre nada sozinha. "Próximo pendente" abre um item por clique; "O que falta" mostra exatamente quais partes do certame ainda não foram capturadas.</p>
+    <div id="aba-atual" hidden></div>
     <ul id="lista"></ul>
     <div id="status"></div>
     <p><a class="opcoes" href="#" id="abrir-opcoes">Configuração e diagnóstico</a></p>
