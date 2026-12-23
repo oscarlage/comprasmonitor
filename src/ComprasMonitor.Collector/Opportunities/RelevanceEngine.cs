@@ -24,6 +24,12 @@ public sealed record RelevanceResult(
 /// Termos EXCLUDE (ex.: "Nintendo Switch") anulam um match INCLUDE/PRODUCT/... só quando os dois
 /// aparecem no mesmo trecho de texto (posições sobrepostas) — assim "Switch" ainda pontua num
 /// objeto que fala de switch de rede, mas não num que fala de "Nintendo Switch".
+///
+/// Contexto da palavra (ConnectorKeyword.ContextoConfirma/ContextoDescarta/ExigeContexto): vale
+/// para o trecho inteiro em que ela bateu (o objeto, a descrição ou um item), não só para a
+/// vizinhança. Termo de confirmação no trecho → conta; senão, termo de descarte → não conta;
+/// senão, conta, a menos que a palavra exija confirmação. Os termos de contexto casam como
+/// palavra inteira, aceitando plural em "s"/"es" ("impressora" pega "impressoras").
 /// </summary>
 public static class RelevanceEngine
 {
@@ -59,6 +65,8 @@ public static class RelevanceEngine
             {
                 if (!FieldInScope(field.Section, keyword))
                     continue;
+                if (!ContextoPermite(field.NormalizedText, keyword))
+                    continue;
 
                 foreach (var (term, start, end) in MatchesInField(field.NormalizedText, keyword))
                 {
@@ -93,6 +101,20 @@ public static class RelevanceEngine
         >= 40 => RelevanceLevel.Analisar,
         _ => RelevanceLevel.Baixa
     };
+
+    internal static bool ContextoPermite(string normalizedFieldText, EffectiveKeyword keyword)
+    {
+        if (keyword.ContextoConfirma.Count == 0 && keyword.ContextoDescarta.Count == 0 && !keyword.ExigeContexto)
+            return true;
+        if (keyword.ContextoConfirma.Any(t => ContemTermo(normalizedFieldText, t)))
+            return true;
+        if (keyword.ContextoDescarta.Any(t => ContemTermo(normalizedFieldText, t)))
+            return false;
+        return !keyword.ExigeContexto;
+    }
+
+    private static bool ContemTermo(string normalizedText, string normalizedTerm) =>
+        Regex.IsMatch(normalizedText, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(normalizedTerm)}(?:e?s)?(?![\p{{L}}\p{{N}}])");
 
     private static bool Overlaps((int Start, int End) a, (int Start, int End) b) => a.Start < b.End && b.Start < a.End;
 

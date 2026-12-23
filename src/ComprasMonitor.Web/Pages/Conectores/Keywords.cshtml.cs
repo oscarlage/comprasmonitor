@@ -52,6 +52,9 @@ public class KeywordsModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor c
             ScopeDescription = Input.ScopeDescription,
             ScopeItems = Input.ScopeItems,
             ScopeDocuments = Input.ScopeDocuments,
+            ContextoConfirma = Limpar(Input.ContextoConfirma),
+            ContextoDescarta = Limpar(Input.ContextoDescarta),
+            ExigeContexto = Input.ExigeContexto && !string.IsNullOrWhiteSpace(Input.ContextoConfirma),
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -75,6 +78,31 @@ public class KeywordsModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor c
         }
 
         return RedirectToPage();
+    }
+
+    /// <summary>Edita só o contexto de uma palavra já cadastrada (ex.: refinar "Wi-Fi" sem
+    /// recriá-la e perder aliases e escopos).</summary>
+    public async Task<IActionResult> OnPostContextoAsync(Guid id, string? contextoConfirma, string? contextoDescarta, bool exigeContexto)
+    {
+        var keyword = await db.ConnectorKeywords.FindAsync(id);
+        if (keyword is not null)
+        {
+            keyword.ContextoConfirma = Limpar(contextoConfirma);
+            keyword.ContextoDescarta = Limpar(contextoDescarta);
+            keyword.ExigeContexto = exigeContexto && keyword.ContextoConfirma is not null;
+            keyword.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+        }
+
+        return RedirectToPage();
+    }
+
+    /// <summary>Guarda os termos como o usuário digitou, um por linha, sem vazios nem repetidos.</summary>
+    private static string? Limpar(string? raw)
+    {
+        var termos = (raw ?? "").Split([',', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .DistinctBy(KeywordNormalizer.Normalize).Where(t => KeywordNormalizer.Normalize(t).Length > 0).ToList();
+        return termos.Count == 0 ? null : string.Join("\n", termos);
     }
 
     public async Task<IActionResult> OnPostExcluirAsync(Guid id)
@@ -118,6 +146,9 @@ public class KeywordsModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor c
                 ScopeDescription = keyword.ScopeDescription,
                 ScopeItems = keyword.ScopeItems,
                 ScopeDocuments = keyword.ScopeDocuments,
+                ContextoConfirma = keyword.ContextoConfirma,
+                ContextoDescarta = keyword.ContextoDescarta,
+                ExigeContexto = keyword.ExigeContexto,
                 CreatedAt = now,
                 UpdatedAt = now
             };
@@ -174,5 +205,14 @@ public class KeywordsModel(ComprasMonitorDbContext db, ICurrentCompanyAccessor c
 
         [Display(Name = "Aliases (separados por vírgula ou linha)")]
         public string? Aliases { get; set; }
+
+        [Display(Name = "Confirma (no mesmo trecho, conta sempre)")]
+        public string? ContextoConfirma { get; set; }
+
+        [Display(Name = "Descarta (no mesmo trecho, não conta)")]
+        public string? ContextoDescarta { get; set; }
+
+        [Display(Name = "Exigir um termo de confirmação")]
+        public bool ExigeContexto { get; set; }
     }
 }

@@ -61,6 +61,23 @@ public sealed class ConnectorKeyword
     public bool ScopeItems { get; set; } = true;
     public bool ScopeDocuments { get; set; }
 
+    /// <summary>
+    /// Termos que confirmam o sentido desta palavra quando aparecem no mesmo trecho (objeto,
+    /// descrição, cada item): com um deles, ela conta mesmo havendo termo de descarte. Texto livre
+    /// separado por vírgula ou linha. Motivo: palavras ambíguas como "Wi-Fi" aparecem tanto em
+    /// solução de rede quanto em equipamentos que só têm Wi-Fi (TV, impressora, câmera).
+    /// Ver RelevanceEngine.
+    /// </summary>
+    public string? ContextoConfirma { get; set; }
+
+    /// <summary>Termos que descartam esta palavra no mesmo trecho, quando nenhum termo de
+    /// <see cref="ContextoConfirma"/> aparece (ex.: "televisor, impressora" para "Wi-Fi").</summary>
+    public string? ContextoDescarta { get; set; }
+
+    /// <summary>Se marcada, a palavra só conta com um termo de <see cref="ContextoConfirma"/>
+    /// no mesmo trecho.</summary>
+    public bool ExigeContexto { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 

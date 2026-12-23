@@ -22,4 +22,11 @@ public sealed record EffectiveKeyword(
     bool ScopeDescription,
     bool ScopeItems,
     bool ScopeDocuments,
-    IReadOnlyList<string> NormalizedAliases);
+    IReadOnlyList<string> NormalizedAliases)
+{
+    /// <summary>Termos normalizados que confirmam a palavra no mesmo trecho (ver ConnectorKeyword.ContextoConfirma).</summary>
+    public IReadOnlyList<string> ContextoConfirma { get; init; } = [];
+    /// <summary>Termos normalizados que descartam a palavra no mesmo trecho, sem confirmação.</summary>
+    public IReadOnlyList<string> ContextoDescarta { get; init; } = [];
+    public bool ExigeContexto { get; init; }
+}
