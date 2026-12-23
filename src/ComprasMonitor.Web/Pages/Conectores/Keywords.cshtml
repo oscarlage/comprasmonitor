@@ -93,6 +93,30 @@
                 </div>
             </div>
         </div>
+        <details class="mt-3">
+            <summary class="fw-semibold" style="cursor: pointer;">Contexto (para palavras ambíguas, como Wi-Fi)</summary>
+            <p class="small text-muted mt-2 mb-2">
+                Vale para o trecho em que a palavra aparece: o objeto, a descrição ou cada item, separadamente.
+                Um termo de <strong>confirmação</strong> no trecho faz a palavra contar sempre. Sem confirmação, um termo de
+                <strong>descarte</strong> faz ela não contar. Plural em "s" é aceito ("impressora" pega "impressoras").
+            </p>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label asp-for="Input.ContextoConfirma" class="form-label"></label>
+                    <textarea asp-for="Input.ContextoConfirma" class="form-control" rows="2" placeholder="access point, ponto de acesso, controladora, rede sem fio"></textarea>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="Input.ContextoDescarta" class="form-label"></label>
+                    <textarea asp-for="Input.ContextoDescarta" class="form-control" rows="2" placeholder="televisor, smart tv, impressora, câmera, notebook"></textarea>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <div class="form-check">
+                        <input asp-for="Input.ExigeContexto" class="form-check-input" />
+                        <label asp-for="Input.ExigeContexto" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+        </details>
         <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i> Adicionar</button>
     </form>
 </div>
@@ -136,6 +160,7 @@
                     <th>Busca</th>
                     <th>Peso</th>
                     <th>Aliases</th>
+                    <th>Contexto</th>
                     <th>Ativa</th>
                     <th></th>
                 </tr>
@@ -150,6 +175,33 @@
                         <td>@keyword.MatchType</td>
                         <td>@keyword.Weight</td>
                         <td class="small text-muted">@string.Join(", ", keyword.Aliases.Select(a => a.Alias))</td>
+                        <td class="small" style="min-width: 14rem;">
+                            @{
+                                var confirma = (keyword.ContextoConfirma ?? "").Replace("\n", ", ");
+                                var descarta = (keyword.ContextoDescarta ?? "").Replace("\n", ", ");
+                            }
+                            <details>
+                                <summary style="cursor: pointer;">
+                                    @if (confirma.Length == 0 && descarta.Length == 0) { <span class="text-muted">Sem contexto</span> }
+                                    else
+                                    {
+                                        @if (confirma.Length > 0) { <span>Confirma: @confirma@(keyword.ExigeContexto ? " (exigido)" : "")</span><br /> }
+                                        @if (descarta.Length > 0) { <span>Descarta: @descarta</span> }
+                                    }
+                                </summary>
+                                <form method="post" asp-page-handler="Contexto" asp-route-id="@keyword.Id" class="mt-2">
+                                    <label class="form-label small mb-1" for="confirma-@keyword.Id">Confirma</label>
+                                    <textarea id="confirma-@keyword.Id" name="contextoConfirma" class="form-control form-control-sm mb-2" rows="2">@keyword.ContextoConfirma</textarea>
+                                    <label class="form-label small mb-1" for="descarta-@keyword.Id">Descarta</label>
+                                    <textarea id="descarta-@keyword.Id" name="contextoDescarta" class="form-control form-control-sm mb-2" rows="2">@keyword.ContextoDescarta</textarea>
+                                    <div class="form-check mb-2">
+                                        <input id="exige-@keyword.Id" name="exigeContexto" type="checkbox" value="true" class="form-check-input" checked="@keyword.ExigeContexto" />
+                                        <label for="exige-@keyword.Id" class="form-check-label">Exigir confirmação</label>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Salvar contexto</button>
+                                </form>
+                            </details>
+                        </td>
                         <td>
                             <form method="post" asp-page-handler="Alternar" asp-route-id="@keyword.Id">
                                 @if (keyword.Active)

@@ -105,6 +105,17 @@ grava a oportunidade se ela estiver na abrangência de alguma empresa. Linhas co
 são o modelo copiado para empresas novas (`EmpresaInicial.CopiarModeloColetaAsync`) e não entram
 na coleta; empresas de demonstração também não.
 
+**Contexto de palavras ambíguas.** Uma palavra como "Wi-Fi" aparece tanto em solução de rede
+quanto em equipamentos que só têm Wi-Fi (TV, impressora, câmera). Cada palavra pode ter termos de
+**confirmação** (`ContextoConfirma`), de **descarte** (`ContextoDescarta`) e a opção **exigir
+confirmação** (`ExigeContexto`), editáveis em Conectores → Palavras-chave. A regra vale para o
+trecho em que a palavra bateu (objeto, descrição ou cada item, separadamente): confirmação no
+trecho → conta, mesmo com descarte; senão, descarte → não conta; senão, conta, salvo se exigir
+confirmação. Os termos casam como palavra inteira, com plural em "s"/"es". Na união entre empresas
+vale o critério mais amplo: confirmações somadas, descarte só do que todas descartam, exigência só
+se todas exigem. Diferente de `Exclude`, que anula só quando os dois textos se sobrepõem ("Nintendo
+Switch"). O score das oportunidades já gravadas é recalculado quando o conector as vê de novo.
+
 | Conector | Fonte | Técnica |
 | --- | --- | --- |
 | `fiemg.mural`, `fiemt.mural`, `fiec.mural`, `findes.mural`, `firjan.mural`, `fiesc.mural`, `fiergs.mural`, `fiems.mural` | `/portal/Mural.aspx` (plataforma Paradigma WBC) | API JSON interna `Servicos.asmx`, ordenada por `TDTINICIAL DESC` — um único `ParadigmaMuralConnector` parametrizado por `ParadigmaPortal` |

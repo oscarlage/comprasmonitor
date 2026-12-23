@@ -33,7 +33,8 @@ public static class EmpresaInicial
                 NormalizedKeyword = k.NormalizedKeyword, Active = k.Active, KeywordType = k.KeywordType, MatchType = k.MatchType,
                 Weight = k.Weight, SearchRemote = k.SearchRemote, ClassifyLocal = k.ClassifyLocal, ScopeObject = k.ScopeObject,
                 ScopeTitle = k.ScopeTitle, ScopeDescription = k.ScopeDescription, ScopeItems = k.ScopeItems,
-                ScopeDocuments = k.ScopeDocuments, CreatedAt = agora, UpdatedAt = agora,
+                ScopeDocuments = k.ScopeDocuments, ContextoConfirma = k.ContextoConfirma, ContextoDescarta = k.ContextoDescarta,
+                ExigeContexto = k.ExigeContexto, CreatedAt = agora, UpdatedAt = agora,
             };
             foreach (var a in k.Aliases)
                 copia.Aliases.Add(new ConnectorKeywordAlias { Id = Guid.NewGuid(), Alias = a.Alias, NormalizedAlias = a.NormalizedAlias, Active = a.Active });

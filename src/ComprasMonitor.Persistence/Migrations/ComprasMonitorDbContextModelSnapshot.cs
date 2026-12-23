@@ -814,8 +814,17 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("ConnectorId")
                         .HasColumnType("text");
 
+                    b.Property<string>("ContextoConfirma")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContextoDescarta")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ExigeContexto")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Keyword")
                         .IsRequired()

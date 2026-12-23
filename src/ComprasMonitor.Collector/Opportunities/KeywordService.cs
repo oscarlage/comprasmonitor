@@ -77,6 +77,19 @@ public sealed class KeywordService(ComprasMonitorDbContext db)
             mesmas.Any(k => k.ScopeDescription),
             mesmas.Any(k => k.ScopeItems),
             mesmas.Any(k => k.ScopeDocuments),
-            mesmas.SelectMany(k => k.Aliases).Where(a => a.Active).Select(a => a.NormalizedAlias).Distinct().Order(StringComparer.Ordinal).ToList());
+            mesmas.SelectMany(k => k.Aliases).Where(a => a.Active).Select(a => a.NormalizedAlias).Distinct().Order(StringComparer.Ordinal).ToList())
+        {
+            // Critério mais amplo entre empresas, como no resto da união: confirmações somadas,
+            // descarte só do que todas descartam, exigência só se todas exigem.
+            ContextoConfirma = mesmas.SelectMany(k => TermosContexto(k.ContextoConfirma)).Distinct().Order(StringComparer.Ordinal).ToList(),
+            ContextoDescarta = mesmas.Select(k => TermosContexto(k.ContextoDescarta).ToHashSet())
+                .Aggregate((a, b) => { a.IntersectWith(b); return a; }).Order(StringComparer.Ordinal).ToList(),
+            ExigeContexto = mesmas.All(k => k.ExigeContexto),
+        };
     }
+
+    /// <summary>Texto livre do cadastro (vírgula ou linha) → termos normalizados.</summary>
+    public static IEnumerable<string> TermosContexto(string? raw) =>
+        (raw ?? "").Split([',', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(KeywordNormalizer.Normalize).Where(t => t.Length > 0).Distinct();
 }
