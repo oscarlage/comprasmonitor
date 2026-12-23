@@ -301,11 +301,16 @@ public static class ComprasGovIngestion
 
         var newCount = 0;
         var novosInformativos = new List<Informativo>();
+        // O portal pode repetir o mesmo texto na mesma resposta (visto em 23/12/2026). O
+        // segundo não está no banco ainda, e inseri-lo violava IX_Informativos_ProcessId_ContentHash
+        // — o lote inteiro da extensão voltava HTTP 500, levando junto os detalhamentos de itens.
+        var destaResposta = new Dictionary<string, Informativo>();
         foreach (var parsed in parsedInformativos)
         {
             var contentHash = JsonHelpers.Sha256Hex(parsed.Mensagem);
-            var existing = await db.Informativos.FirstOrDefaultAsync(
-                x => x.ProcessId == processId && x.ContentHash == contentHash, cancellationToken);
+            var existing = destaResposta.GetValueOrDefault(contentHash)
+                ?? await db.Informativos.FirstOrDefaultAsync(
+                    x => x.ProcessId == processId && x.ContentHash == contentHash, cancellationToken);
             if (existing is not null)
             {
                 // A resposta de um esclarecimento/impugnação costuma chegar numa captura
@@ -327,6 +332,7 @@ public static class ComprasGovIngestion
                 CollectedAt = DateTimeOffset.UtcNow,
             };
             db.Informativos.Add(informativo);
+            destaResposta[contentHash] = informativo;
             novosInformativos.Add(informativo);
             newCount++;
         }

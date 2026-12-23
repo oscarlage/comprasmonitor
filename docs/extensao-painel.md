@@ -45,7 +45,10 @@ requisição ao portal, e cada navegação é resposta a um clique real, um item
 - **Reenvio** (v1.5.1): o lote só sai da fila depois que o servidor confirma. Falha de rede ou
   servidor fora do ar: nova tentativa em 1 min. Lote recusado (ex.: certame não cadastrado): em
   1 h, ou quando houver captura nova. Limite conhecido: um lote que o servidor sempre recusa
-  segura as capturas seguintes do mesmo certame.
+  segura as capturas seguintes do mesmo certame. Desde 23/12/2026, o servidor isola cada
+  captura do lote com um savepoint: a que lança erro é desfeita sozinha, volta como
+  `ErroAoProcessar` (com o erro no log) e as demais são gravadas — antes, um informativo repetido
+  na resposta do portal devolvia HTTP 500 e travava o lote inteiro.
 - **Configuração e diagnóstico**: capturas pendentes por certame, "Enviar pendências agora" e
   "Testar conexão". O token `captcha` é retirado da URL antes de gravar no computador.
 
