@@ -6,12 +6,15 @@
 // portal nem mexe na página dele (vive num shadow DOM próprio). A navegação acontece apenas
 // num clique real do usuário (isTrusted), um item por clique: ver ADENDO 3/4 de
 // COMPRASGOV_API_MAPEADA.md.
+// O "×" oculta o painel naquele certame (ex.: na fase de lances, na área autenticada); ele volta
+// pela caixa "Mostrar o painel" no popup. A captura passiva continua igual com o painel oculto.
 (() => {
   const C = ComprasMonitorComum;
   let urlAtual = null;
   let pagina = null;
   let capturados = new Set();
   let ui = null;
+  let ocultos = {};
 
   function criar(tag, texto, classe) {
     const el = document.createElement(tag);
@@ -58,9 +61,20 @@
       aplicarRecolhido(sim);
       chrome.storage.local.set({ [CHAVE_RECOLHIDO]: sim }).catch(() => {});
     });
+    const ocultar = criar("button", "×");
+    ocultar.setAttribute("aria-label", "Ocultar o painel neste certame");
+    ocultar.title = "Ocultar o painel neste certame. Para reexibir: ícone da extensão → \"Mostrar o painel\". A captura continua.";
+    ocultar.addEventListener("click", (evento) => {
+      if (!evento.isTrusted || !pagina) return;
+      ocultos = C.alternarOculto(ocultos, pagina.comprasGovId, true);
+      chrome.storage.local.set({ [C.CHAVE_PAINEL_OCULTO]: ocultos }).catch(() => {});
+      exibir(false, false);
+    });
+    const botoes = criar("span");
+    botoes.append(recolher, ocultar);
     const titulo = criar("span", "ComprasMonitor");
     titulo.title = "Arraste para mover · duplo clique volta ao canto";
-    topo.append(titulo, recolher);
+    topo.append(titulo, botoes);
 
     const captura = criar("p");
     captura.setAttribute("role", "status");
@@ -111,7 +125,7 @@
     caixa.append(topo, captura, envio, falta, formulario, opcaoTodos, proximo);
     raiz.append(caixa);
     document.documentElement.append(host);
-    arrastavel(host, topo, recolher);
+    arrastavel(host, topo, botoes);
     chrome.storage.local.get([CHAVE_POSICAO, CHAVE_RECOLHIDO]).then((salvo) => {
       if (salvo[CHAVE_POSICAO]) posicionar(host, salvo[CHAVE_POSICAO].left, salvo[CHAVE_POSICAO].top);
       if (salvo[CHAVE_RECOLHIDO]) aplicarRecolhido(true);
@@ -183,9 +197,10 @@
   }
 
   async function atualizarFalta() {
+    if (!ui || !pagina) return;
     const { comprasGovId } = pagina;
     const r = await pedir({ type: "COBERTURA", comprasGovId });
-    if (pagina?.comprasGovId !== comprasGovId) return;
+    if (pagina?.comprasGovId !== comprasGovId || !ui) return;
     ui.falta.textContent = "";
     if (r.erro) {
       ui.falta.append(criar("p", r.erro, "erro"));
@@ -220,15 +235,22 @@
     const mudouCertame = nova?.comprasGovId !== pagina?.comprasGovId;
     pagina = nova;
     capturados = new Set();
-    if (!pagina) {
+    exibir(true, mudouCertame);
+  }
+
+  // Monta, mantém ou tira o painel conforme a página e os certames ocultos.
+  function exibir(novaTela, mudouCertame) {
+    if (!pagina || ocultos[pagina.comprasGovId]) {
       ui?.host.remove();
       ui = null;
       return;
     }
+    const novo = !ui;
+    if (!novo && !novaTela) return;
     ui ??= montar();
     mostrarCaptura();
     mostrar(ui.envio, "", "");
-    if (mudouCertame) {
+    if (mudouCertame || novo) {
       ui.falta.textContent = "";
       ui.campo.value = "";
       ui.opcaoTodos.hidden = true;
@@ -239,7 +261,7 @@
   chrome.runtime.onMessage.addListener((m) => {
     if (m?.type !== "CAPTURADO" && m?.type !== "ENVIO") return;
     sincronizar();
-    if (!pagina || m.comprasGovId !== pagina.comprasGovId) return;
+    if (!ui || !pagina || m.comprasGovId !== pagina.comprasGovId) return;
     if (m.type === "CAPTURADO") {
       capturados.add(m.descricao);
       mostrarCaptura();
@@ -250,6 +272,18 @@
     }
   });
 
-  setInterval(sincronizar, 500);
-  sincronizar();
+  chrome.storage.onChanged.addListener((mudancas, area) => {
+    if (area !== "local" || !(C.CHAVE_PAINEL_OCULTO in mudancas)) return;
+    ocultos = mudancas[C.CHAVE_PAINEL_OCULTO].newValue ?? {};
+    exibir(false, false);
+  });
+
+  // Lê os ocultos antes da primeira exibição: o painel não pode piscar na tela de lances.
+  chrome.storage.local.get(C.CHAVE_PAINEL_OCULTO)
+    .then((salvo) => { ocultos = salvo[C.CHAVE_PAINEL_OCULTO] ?? {}; })
+    .catch(() => {})
+    .finally(() => {
+      setInterval(sincronizar, 500);
+      sincronizar();
+    });
 })();
