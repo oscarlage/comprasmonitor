@@ -21,7 +21,7 @@
   padding: var(--cm-space-3) var(--cm-space-4);
 }
 .cm-summary-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--cm-text-muted); font-weight: 600; }
-.cm-summary-value { font-size: 15px; font-weight: 600; color: var(--cm-text); margin-top: 2px; }
+.cm-summary-item .cm-summary-value { text-align: left; white-space: normal; font-size: 15px; font-weight: 600; color: var(--cm-text); margin-top: 2px; }
 .cm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .cm-dot-on { background: var(--cm-success); }
 .cm-dot-off { background: var(--cm-neutral); }
@@ -238,3 +238,44 @@ th[aria-sort] .cm-ordenar::after { opacity: 1; }
 th[aria-sort="ascending"] .cm-ordenar::after { content: "\F148"; }
 th[aria-sort="descending"] .cm-ordenar::after { content: "\F128"; }
 .cm-ordenar:focus-visible { outline: 2px solid var(--cm-primary); outline-offset: 2px; }
+
+/* ==================================================================
+   Detalhe do processo: mais contraste entre as seções. Redefine os tokens
+   só dentro da página; as demais telas não mudam.
+   ================================================================== */
+/* No body, e não no .cm-main: o layout tem height 100% e o conteúdo passa da altura do .cm-main. */
+body:has(.cm-detalhe) { background: var(--cm-bg-strong); }
+.cm-detalhe { --cm-border: var(--cm-border-strong); --cm-text-muted: var(--cm-text-secondary); }
+.cm-detalhe .cm-card { box-shadow: var(--cm-shadow); }
+/* Título da seção numa faixa que ocupa toda a largura do card (compensa o padding dele). */
+.cm-detalhe .cm-card > .cm-card-header {
+  margin: calc(-1 * var(--cm-space-4)) calc(-1 * var(--cm-space-5)) var(--cm-space-4);
+  padding: var(--cm-space-3) var(--cm-space-5);
+  background: var(--cm-surface-header);
+  border-bottom: 1px solid var(--cm-border);
+  border-radius: calc(var(--cm-radius-lg) - 1px) calc(var(--cm-radius-lg) - 1px) 0 0;
+}
+.cm-detalhe .cm-secao:not([open]) > .cm-card-header { margin-bottom: calc(-1 * var(--cm-space-4)); border-bottom: 0; border-radius: calc(var(--cm-radius-lg) - 1px); }
+.cm-detalhe .cm-card-title { font-weight: 700; }
+.cm-detalhe .cm-card-subtitle { margin-bottom: 0; }
+.cm-detalhe .cm-card > hr { opacity: 1; }
+.cm-detalhe .cm-card-title > i { color: var(--cm-primary); margin-right: 4px; }
+.cm-detalhe .cm-summary-item { border-top: 3px solid var(--cm-primary); }
+.cm-detalhe .cm-field-value { font-weight: 500; }
+.cm-detalhe .cm-empty { padding: var(--cm-space-4); }
+.cm-detalhe .card { --bs-card-bg: var(--cm-surface); --bs-card-border-color: var(--cm-border); }
+.cm-dia { border: 1px solid var(--cm-border); border-radius: var(--cm-radius); }
+.cm-dia > summary { cursor: pointer; font-weight: 600; padding: var(--cm-space-2) var(--cm-space-4); background: var(--cm-surface-secondary); border-radius: var(--cm-radius); }
+
+/* ---- Destaque da própria empresa (ver DestaqueEmpresa) ---- */
+.cm-empresa-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px;
+  background: var(--cm-empresa); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.6;
+}
+mark.cm-empresa-mark { background: var(--cm-empresa-mark); color: inherit; font-weight: 700; padding: 1px 3px; border-radius: 3px; }
+/* Faixa por sombra interna: soma-se à borda colorida do tipo de evento, sem escondê-la. */
+.cm-detalhe .card.is-empresa { --bs-card-bg: var(--cm-empresa-light); box-shadow: inset 5px 0 0 var(--cm-empresa); }
+.cm-fornecedor.is-empresa { border: 2px solid var(--cm-empresa); }
+.cm-fornecedor.is-empresa > summary, .cm-fornecedor.is-empresa[open] > summary { background: var(--cm-empresa-light); }
+.cm-table tr.is-empresa > td { background: var(--cm-empresa-light); font-weight: 600; }
+.cm-table tr.is-empresa > td:first-child { box-shadow: inset 5px 0 0 var(--cm-empresa); padding-left: 12px; }

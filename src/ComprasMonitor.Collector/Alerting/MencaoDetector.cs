@@ -11,36 +11,34 @@ namespace ComprasMonitor.Collector.Alerting;
 /// </summary>
 public static class MencaoDetector
 {
-    public static bool Detecta(string texto, Company company)
+    public static bool Detecta(string texto, Company company) => Trechos(texto, company).Count > 0;
+
+    /// <summary>Onde a empresa é citada, em ordem e sem sobreposição — usado para destacar o trecho
+    /// na tela com a mesma regra que dispara o alerta.</summary>
+    public static IReadOnlyList<Range> Trechos(string texto, Company company)
     {
+        var padroes = new List<string>();
         var digitosDocumento = new string(company.Document.Where(char.IsDigit).ToArray());
         if (digitosDocumento.Length == 14)
+            // Aceita só a pontuação típica de CNPJ entre os dígitos, para não juntar números de
+            // itens/telefones não relacionados.
+            padroes.Add(string.Join(@"[.\-/]?", digitosDocumento.AsEnumerable()));
+
+        foreach (var frase in company.Aliases.Prepend(company.Name))
         {
-            // Remove só a pontuação típica de CNPJ do texto — nunca todos os dígitos do
-            // texto inteiro, para não juntar números de itens/telefones não relacionados.
-            var textoSemPontuacaoCnpj = Regex.Replace(texto, @"(?<=\d)[.\-/](?=\d)", "");
-            if (textoSemPontuacaoCnpj.Contains(digitosDocumento, StringComparison.Ordinal))
-                return true;
+            if (!string.IsNullOrWhiteSpace(frase))
+                padroes.Add($@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(frase.Trim())}(?![\p{{L}}\p{{N}}])");
         }
 
-        if (ContemFraseInteira(texto, company.Name))
-            return true;
-
-        foreach (var alias in company.Aliases)
+        var trechos = new List<Range>();
+        foreach (var achado in padroes.SelectMany(p => Regex.Matches(texto, p, RegexOptions.IgnoreCase)).OrderBy(m => m.Index))
         {
-            if (!string.IsNullOrWhiteSpace(alias) && ContemFraseInteira(texto, alias))
-                return true;
+            var fim = achado.Index + achado.Length;
+            if (trechos.Count > 0 && achado.Index < trechos[^1].End.Value)
+                trechos[^1] = trechos[^1].Start.Value..Math.Max(fim, trechos[^1].End.Value);
+            else
+                trechos.Add(achado.Index..fim);
         }
-
-        return false;
-    }
-
-    private static bool ContemFraseInteira(string texto, string frase)
-    {
-        var normalizada = frase.Trim();
-        if (normalizada.Length == 0)
-            return false;
-
-        return Regex.IsMatch(texto, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(normalizada)}(?![\p{{L}}\p{{N}}])", RegexOptions.IgnoreCase);
+        return trechos;
     }
 }

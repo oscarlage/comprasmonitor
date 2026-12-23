@@ -28,6 +28,16 @@
   --cm-violet: #7c3aed;
   --cm-violet-light: #f5f3ff;
 
+  /* Destaque da própria empresa (CNPJ/nome) — cor exclusiva, para não ser lida como status. */
+  --cm-empresa: #6d28d9;
+  --cm-empresa-light: #ede9fe;
+  --cm-empresa-mark: #ddd6fe;
+
+  /* Variante de maior contraste, aplicada nas telas densas (.cm-detalhe). */
+  --cm-bg-strong: #e9eef5;
+  --cm-surface-header: #dfe8f5;
+  --cm-border-strong: #b6c2d2;
+
   --cm-radius: 8px;
   --cm-radius-lg: 12px;
   --cm-radius-sm: 6px;

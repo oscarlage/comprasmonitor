@@ -12,6 +12,7 @@
 
 <partial name="_Toast" model="@(new ComprasMonitor.Web.Pages.Shared.ToastModel(Model.StatusMessage, Model.StatusIsError))" />
 
+<div class="cm-detalhe">
 <a asp-page="Index" class="page-breadcrumb"><i class="bi bi-arrow-left" aria-hidden="true"></i> Processos</a>
 <div class="page-header">
     <div>
@@ -149,7 +150,7 @@
 <div class="cm-card mb-4">
     <div class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Informações do processo</h2>
+            <h2 class="cm-card-title"><i class="bi bi-info-circle" aria-hidden="true"></i> Informações do processo</h2>
         </div>
     </div>
     <dl class="cm-field-grid">
@@ -208,7 +209,7 @@
     <section id="portal" class="cm-card mb-4">
         <div class="cm-card-header">
             <div>
-                <h2 class="cm-card-title">Portal de origem — @portalLabel</h2>
+                <h2 class="cm-card-title"><i class="bi bi-globe2" aria-hidden="true"></i> Portal de origem — @portalLabel</h2>
                 <p class="cm-card-subtitle">Lido direto da página pública do portal a cada 30 minutos, sem extensão. Propostas, lances e resultado ficam na área autenticada do fornecedor e não são coletados.</p>
             </div>
             <form method="post" asp-page-handler="AtualizarPortal" asp-route-id="@Model.Processo.Id" class="m-0">
@@ -230,7 +231,7 @@
 <div class="cm-card mb-4">
     <div class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Responsáveis</h2>
+            <h2 class="cm-card-title"><i class="bi bi-person-check" aria-hidden="true"></i> Responsáveis</h2>
             <p class="cm-card-subtitle">Usuários responsáveis pelo acompanhamento deste processo.</p>
         </div>
     </div>
@@ -291,7 +292,7 @@
 <section id="propostas" class="cm-certame cm-card mb-4">
     <div class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Itens e propostas</h2>
+            <h2 class="cm-card-title"><i class="bi bi-list-check" aria-hidden="true"></i> Itens e propostas</h2>
             <p class="cm-card-subtitle">Expanda o grupo, item ou fornecedor para consultar os detalhes. A estrela marca os itens que disputamos.</p>
         </div>
         <a href="#mensagens" class="cm-meta">Mensagens do certame ↓</a>
@@ -348,7 +349,7 @@
 <details id="mensagens" class="cm-card mb-4 cm-secao" open="@(Model.MensagensPagina > 1 || Model.MensagensItem is not null)">
     <summary class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Mensagens do certame</h2>
+            <h2 class="cm-card-title"><i class="bi bi-chat-left-text" aria-hidden="true"></i> Mensagens do certame</h2>
             <p class="cm-card-subtitle">Agrupadas por dia, mais recentes primeiro · Horário de Brasília · @Model.TotalMensagensCertame mensagem(ns) coletada(s)@(Model.SoFavoritos ? " · só favoritos e avisos gerais" : "")@(Model.MensagensItem is not null || Model.SoFavoritos ? $" · {Model.TotalMensagens} no filtro" : "").</p>
         </div>
     </summary>
@@ -395,17 +396,19 @@
         var primeiroDia = true;
         @foreach (var dia in Model.DiasMensagens!.Dias)
         {
-            <details class="mb-2 border rounded" open="@primeiroDia">
-                <summary class="px-3 py-2 fw-semibold" style="cursor: pointer;">
+            <details class="cm-dia mb-2" open="@primeiroDia">
+                <summary>
                     @dia.Dia.ToString("dddd, dd/MM/yyyy", ptBr) <span class="cm-meta fw-normal">· @dia.Quantidade mensagem(ns)</span>
                 </summary>
-                <div class="px-2 pb-1">
+                <div class="px-2 pt-2 pb-1">
                 @foreach (var mensagem in mensagensPorDia[dia.Dia])
                 {
                     var evento = MessagePresentation.EventLabel(mensagem);
-                    <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "")"><div class="card-body">
+                    var paraNos = Model.Empresa.Eh(mensagem.IdentificadorDestinatario);
+                    var daEmpresa = paraNos || Model.Empresa.Eh(mensagem.IdentificadorRemetente) || Model.Empresa.Citada(mensagem.Texto);
+                    <article class="card mb-2 @(evento == "Desclassificação" ? "border-danger" : evento is not null ? "border-warning" : "") @(daEmpresa ? "is-empresa" : "")"><div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
-                            <strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>
+                            <span><strong>@DetailsModel.HoraBrasilia(mensagem.DataHoraPortal)</strong>@if (daEmpresa) { <span class="cm-empresa-badge ms-2"><i class="bi bi-building-fill" aria-hidden="true"></i> @(paraNos ? "Para nossa empresa" : "Nossa empresa")</span> }</span>
                             @if (evento is not null) { <span class="badge @(evento == "Desclassificação" ? "bg-danger" : "bg-warning text-dark")">@evento</span> }
                             @if (mensagem.IdentificadorItem is { Length: > 0 } ident)
                             {
@@ -413,9 +416,9 @@
                             }
                             else { <span>Certame</span> }
                         </div>
-                        <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.ParticipanteNome(mensagem.IdentificadorRemetente) : mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal")<br />
-                            Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.ParticipanteNome(mensagem.IdentificadorDestinatario) : "Não especificado no portal")</p>
-                        <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@mensagem.Texto</div>
+                        <p class="small text-muted mb-2">Remetente: @(mensagem.IdentificadorRemetente is not null ? Model.Empresa.Destacar(Model.ParticipanteNome(mensagem.IdentificadorRemetente), Model.Empresa.Eh(mensagem.IdentificadorRemetente)) : (object)( mensagem.TipoRemetente == "3" ? "Pregoeiro / agente de contratação" : "Sistema do portal"))<br />
+                            Destinatário: @(mensagem.IdentificadorDestinatario is not null ? Model.Empresa.Destacar(Model.ParticipanteNome(mensagem.IdentificadorDestinatario), paraNos) : "Não especificado no portal")</p>
+                        <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.Empresa.Destacar(mensagem.Texto)</div>
                     </div></article>
                 }
                 </div>
@@ -435,7 +438,7 @@
     <details id="agenda" class="cm-card mb-4 cm-secao">
         <summary class="cm-card-header">
             <div>
-                <h2 class="cm-card-title">Agenda</h2>
+                <h2 class="cm-card-title"><i class="bi bi-calendar-event" aria-hidden="true"></i> Agenda</h2>
                 <p class="cm-card-subtitle">Eventos detectados automaticamente nas mensagens do certame · @Model.EventosAgenda.Count evento(s).</p>
             </div>
         </summary>
@@ -453,7 +456,7 @@
                     <strong class="@(evento.Status == ComprasMonitor.Domain.Entities.AgendaEventoStatus.Reagendado ? "text-decoration-line-through text-muted" : "")">
                         @ComprasMonitor.Web.Pages.Agenda.IndexModel.TipoLabel(evento.Tipo) — @ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(evento.DataHoraEvento, "dd/MM/yyyy HH:mm")
                     </strong>
-                    <div class="cm-meta">"@evento.TrechoOriginal"</div>
+                    <div class="cm-meta">"@Model.Empresa.Destacar(evento.TrechoOriginal)"</div>
                 </div>
                 <span class="cm-status @badge">@label</span>
             </div>
@@ -464,7 +467,7 @@
 <details id="informativos" class="cm-card mb-4 cm-secao">
     <summary class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Quadro informativo</h2>
+            <h2 class="cm-card-title"><i class="bi bi-megaphone" aria-hidden="true"></i> Quadro informativo</h2>
             <p class="cm-card-subtitle">Avisos, esclarecimentos e impugnações · Mais recentes primeiro · @Model.Informativos.Count registro(s).</p>
         </div>
     </summary>
@@ -486,17 +489,17 @@
                 "I" => ("Impugnação", "bg-danger"),
                 _ => (info.Tipo ?? "—", "bg-secondary"),
             };
-            <article class="card mb-2"><div class="card-body">
+            <article class="card mb-2 @(Model.Empresa.Citada(info.Mensagem) || Model.Empresa.Citada(info.Resposta) ? "is-empresa" : "")"><div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
                     <strong>@info.DataHoraInclusao.ToString("dd/MM/yyyy HH:mm")</strong>
                     <span class="badge @tipoBadge">@tipoLabel</span>
                 </div>
-                <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@info.Mensagem</div>
+                <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.Empresa.Destacar(info.Mensagem)</div>
                 @if (info.Resposta is not null)
                 {
                     <hr />
                     <div class="small text-muted mb-1">Resposta do órgão</div>
-                    <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@info.Resposta</div>
+                    <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.Empresa.Destacar(info.Resposta)</div>
                 }
             </div></article>
         }
@@ -506,7 +509,7 @@
 <details id="participantes" class="cm-card mb-4 cm-secao">
     <summary class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Participantes</h2>
+            <h2 class="cm-card-title"><i class="bi bi-people" aria-hidden="true"></i> Participantes</h2>
             <p class="cm-card-subtitle">@Model.Processo.Participants.Count participante(s)@(Model.SoFavoritos ? $" · {Model.ParticipantesVisiveis.Count} nos itens favoritos" : "").</p>
         </div>
     </summary>
@@ -533,11 +536,12 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var participante in Model.ParticipantesVisiveis.OrderBy(p => p.Nome))
+                    @foreach (var participante in Model.ParticipantesVisiveis.OrderByDescending(p => Model.Empresa.Eh(p.Identificacao)).ThenBy(p => p.Nome))
                     {
-                        <tr>
+                        var nossa = Model.Empresa.Eh(participante.Identificacao);
+                        <tr class="@(nossa ? "is-empresa" : "")">
                             <td>@participante.Identificacao</td>
-                            <td>@participante.Nome</td>
+                            <td>@participante.Nome@if (nossa) { <span class="cm-empresa-badge ms-2"><i class="bi bi-building-fill" aria-hidden="true"></i> Nossa empresa</span> }</td>
                             <td>@participante.Uf</td>
                         </tr>
                     }
@@ -550,7 +554,7 @@
 <details id="oficial" class="cm-card mb-4 cm-secao">
     <summary class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Itens e resultado oficial (Compras.gov.br)</h2>
+            <h2 class="cm-card-title"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Itens e resultado oficial (Compras.gov.br)</h2>
             <p class="cm-card-subtitle">
                 API pública de dados abertos · @Model.ItensOficiais.Count item(ns) · @Model.ItensOficiais.Count(i => i.TemResultado) com resultado@(Model.SoFavoritos ? $" · {Model.OficiaisVisiveis.Count} dos favoritos" : "")
                 @if (Model.UltimaConsultaOficial is { } ultima) { <text>· consultada em @DetailsModel.HoraBrasilia(ultima.StartedAt.UtcDateTime)</text> }
@@ -612,14 +616,15 @@
                     {
                         var desconto = item.TemResultado && item.ValorTotalEstimado is > 0 && item.ValorTotalResultado is { } homologado
                             ? (item.ValorTotalEstimado - homologado) / item.ValorTotalEstimado : null;
-                        <tr>
+                        var vencemos = item.TemResultado && Model.Empresa.Eh(item.FornecedorCodigo);
+                        <tr class="@(vencemos ? "is-empresa" : "")">
                             <td class="text-nowrap">@(item.NumeroGrupo is > 0 ? $"G{item.NumeroGrupo} / " : "")@item.NumeroItemCompra</td>
                             <td>@item.DescricaoResumida</td>
                             <td class="text-end">@item.Quantidade?.ToString("0.##")</td>
                             <td class="text-end text-nowrap">@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
                             <td>@item.SituacaoCompraItemNome</td>
                             <td>
-                                @if (item.TemResultado) { @item.FornecedorNome }
+                                @if (item.TemResultado) { @item.FornecedorNome if (vencemos) { <span class="cm-empresa-badge ms-1"><i class="bi bi-building-fill" aria-hidden="true"></i> Nossa empresa</span> } }
                                 else { <span class="cm-meta">Sem resultado ainda</span> }
                             </td>
                             <td class="text-end text-nowrap">@(item.TemResultado ? DetailsModel.Moeda(item.ValorTotalResultado) : "")</td>
@@ -636,7 +641,7 @@
 <details id="historico" class="cm-card mb-4 cm-secao">
     <summary class="cm-card-header">
         <div>
-            <h2 class="cm-card-title">Histórico de sincronizações</h2>
+            <h2 class="cm-card-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Histórico de sincronizações</h2>
             <p class="cm-card-subtitle">Últimas @Model.SyncRuns.Count · API oficial, extensão e coletor · Horário de Brasília.</p>
         </div>
     </summary>
@@ -681,6 +686,7 @@
         </div>
     }
 </details>
+</div>
 
 <script>
     // Abre a seção citada no fragmento da URL (#oficial, #mensagens...), ex.: após "Atualizar agora".

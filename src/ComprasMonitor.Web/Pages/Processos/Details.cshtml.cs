@@ -48,6 +48,8 @@ public class DetailsModel(
     /// <summary>Valor do filtro para links e formulários; nulo não aparece na URL.</summary>
     public string? RotaFavoritos => SoFavoritos ? "true" : null;
     public ComprasMonitor.Web.Infrastructure.ItensFavoritos Favoritos { get; set; } = null!;
+    /// <summary>Reconhece a empresa do processo (CNPJ, nome, alias) para destacá-la na página.</summary>
+    public ComprasMonitor.Web.Infrastructure.DestaqueEmpresa Empresa { get; set; } = new(null);
     public IEnumerable<ProcessItem> ItensVisiveis => SoFavoritos ? ItensOrdenados.Where(Favoritos.Contem) : ItensOrdenados;
     public IReadOnlyList<Participant> ParticipantesVisiveis { get; set; } = [];
     public IReadOnlyList<ItemOficial> OficiaisVisiveis { get; set; } = [];
@@ -120,8 +122,9 @@ public class DetailsModel(
         TodasPropostasPorItem = allProposals.GroupBy(p => p.ProcessItemId).ToDictionary(g => g.Key, g => g.ToList());
         PropostasPorItem = TodasPropostasPorItem.ToDictionary(g => g.Key, g => g.Value.Count);
         RankingPorItem = ComprasMonitor.Web.Infrastructure.Relatorio.RankingPropostas.PorItem(allProposals, processo.Items);
-        var documentoEmpresa = await db.Companies.AsNoTracking().Where(c => c.Id == processo.CompanyId).Select(c => c.Document).FirstOrDefaultAsync();
-        Favoritos = ComprasMonitor.Web.Infrastructure.ItensFavoritos.De(processo, documentoEmpresa, allProposals);
+        var empresa = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == processo.CompanyId);
+        Empresa = new(empresa);
+        Favoritos = ComprasMonitor.Web.Infrastructure.ItensFavoritos.De(processo, empresa?.Document, allProposals);
         if (ItemId.HasValue)
         {
             TotalPropostas = PropostasPorItem.GetValueOrDefault(ItemId.Value);
