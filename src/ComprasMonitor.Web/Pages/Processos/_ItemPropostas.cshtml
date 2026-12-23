@@ -12,12 +12,19 @@
         : item.TipoTratamentoDiferenciadoMeEpp is null or "0" ? "Não"
         : $"Código {item.TipoTratamentoDiferenciadoMeEpp}";
     var ehGrupo = item.Tipo == "G";
+    var nossaProposta = propostas.FirstOrDefault(r => Model.Page.Empresa.Eh(r.Proposta.Participant?.Identificacao));
     var qtdDesclassificadas = propostas.Count(r => r.Desclassificada);
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
     <summary class="cm-item-heading">
         @if (item.ParentItemId is null) { <partial name="_EstrelaFavorito" model="Model" /> }
-        <span class="cm-item-nome"><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span></span>
+        <span class="cm-item-nome"><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span>
+            @* Resumo da nossa proposta com o item ainda recolhido. *@
+            @if (nossaProposta is not null)
+            {
+                <br /><span class="cm-empresa-badge mt-1"><i class="bi bi-building-fill" aria-hidden="true"></i> Nossa proposta: @(nossaProposta.Desclassificada ? "desclassificada" : nossaProposta.Posicao is { } nossaPosicao ? $"{nossaPosicao}º lugar" : "sem posição") · @DetailsModel.Moeda(nossaProposta.Proposta.TotalVigente ?? nossaProposta.Proposta.ValorFinalInformado)</span>
+            }
+        </span>
         <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)@if (qtdDesclassificadas > 0) { <span class="text-danger ms-1" title="@qtdDesclassificadas proposta(s) desclassificada(s)@(item.ParentItemId is null ? "" : " — inclui desclassificação no grupo")"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i> @qtdDesclassificadas desclassificada(s)</span> }<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
     </summary>
     <div class="cm-item-body">
@@ -61,9 +68,10 @@
             var desclassificada = ranqueada.Desclassificada;
             var negociada = proposta.ValorNegociadoInformado is not null || proposta.ValorNegociadoUnitario is not null || proposta.ValorNegociadoTotal is not null;
             var situacao = SituacaoProposta.Rotulo(proposta, item, ranqueada.DesclassificadaNoGrupo);
-            <details class="cm-fornecedor">
+            var nossa = Model.Page.Empresa.Eh(proposta.Participant?.Identificacao);
+            <details class="cm-fornecedor @(nossa ? "is-empresa" : "")">
                 <summary>
-                    <span class="cm-supplier-name"><strong>@if (desclassificada) { <i class="bi bi-x-octagon-fill text-danger me-1" title="@situacao" aria-label="@situacao"></i> }@proposta.Participant?.Nome</strong><small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
+                    <span class="cm-supplier-name"><strong>@if (desclassificada) { <i class="bi bi-x-octagon-fill text-danger me-1" title="@situacao" aria-label="@situacao"></i> }@proposta.Participant?.Nome</strong>@if (nossa) { <span class="cm-empresa-badge ms-2"><i class="bi bi-building-fill" aria-hidden="true"></i> Nossa empresa</span> }<small>@proposta.Participant?.Identificacao · @proposta.Participant?.Uf</small></span>
                     <span><span class="badge @(desclassificada ? "bg-danger" : proposta.Situacao == "3" ? "bg-success" : "bg-secondary")">@situacao</span><small>Posição: @(ranqueada.Posicao is { } pos ? $"{pos}º" : "—")@(proposta.Classificacao is { } c && c != ranqueada.Posicao ? $" · portal: {c}º" : "")</small></span>
                     <span class="cm-summary-value"><strong>@DetailsModel.Moeda(proposta.TotalVigente ?? proposta.ValorFinalInformado)</strong><small>@(proposta.ValorNegociadoTotal.HasValue ? $"Total negociado · após lances {DetailsModel.Moeda(proposta.ValorFinalTotal)}" : proposta.ValorFinalTotal.HasValue ? "Total após lances" : "Valor informado após lances")</small></span>
                 </summary>
