@@ -62,6 +62,11 @@ public sealed class Process
     public string? DataPrevistaAberturaSessaoTexto { get; set; }
     public string? ResponsavelOperacaoNome { get; set; }
 
+    /// <summary>Data do certame informada pelo usuário na lista de processos (UTC). Tem precedência
+    /// sobre as datas das fontes e fica em campo próprio porque a sincronização regrava aquelas.
+    /// Nula = vale a data do portal.</summary>
+    public DateTimeOffset? DataCertameManual { get; set; }
+
     /// <summary>Código bruto do modo de disputa observado no portal. Nunca enum.</summary>
     public string? ModoDisputa { get; set; }
 

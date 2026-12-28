@@ -149,5 +149,9 @@ public class ConnectorProcessSyncServiceTests
         Assert.Equal(DateTimeOffset.Parse("2026-10-01T12:00:00Z"), DataCertame.De(p));
         p.DataPrevistaAberturaSessaoTexto = "30/09/2026 10:00";
         Assert.Equal(DateTimeOffset.Parse("2026-09-30T13:00:00Z"), DataCertame.De(p));
+        // O ajuste do usuário vence qualquer fonte, sem apagar o que o portal informou.
+        p.DataCertameManual = DateTimeOffset.Parse("2026-10-09T12:30:00Z");
+        Assert.Equal(p.DataCertameManual, DataCertame.De(p));
+        Assert.Equal(DateTimeOffset.Parse("2026-09-30T13:00:00Z"), DataCertame.DoPortal(p));
     }
 }

@@ -40,6 +40,7 @@ public static class ProcessoRelatorioExcel
             ("Critério de julgamento (código do portal)", p.CriterioJulgamento, null),
             ("Modo de disputa (código do portal)", p.ModoDisputa, null),
             ("Abertura da sessão", p.DataPrevistaAberturaSessaoTexto, null),
+            ("Data do certame (ajustada)", p.DataCertameManual is { } ajustada ? BrasiliaTime.Format(ajustada) : null, null),
             ("Status de monitoramento", p.MonitoringStatus.ToString(), null),
             ("", null, null),
             ("Valor estimado — portal (extensão)", v.EstimadoPortal, FormatoMoeda),

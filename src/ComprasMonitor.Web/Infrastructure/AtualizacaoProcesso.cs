@@ -54,6 +54,17 @@ public sealed class AtualizacaoProcesso(
                 return $"{r.Itens} item(ns), {r.EsclarecimentosNovos} esclarecimento(s) novo(s), {r.DocumentosNovos} documento(s) novo(s).";
             });
 
+        if (processo.Sources.Any(s => ConnectorProcessSyncService.AtualizaPelaColeta(s.Portal, s.Connector)))
+            await ConsultarAsync("Portal de origem", async t =>
+            {
+                var r = (await conector.AtualizarPelaColetaAsync(db, processId, t))!;
+                documentosNovos += r.DocumentosNovos;
+                return (r.ColetadoEm is { } quando
+                        ? $"o processo não está mais na listagem do portal; valem os dados da última coleta, de {BrasiliaTime.Format(quando)}"
+                        : "datas e situação conferidas")
+                    + (r.Status is null ? "" : $", situação: {r.Status}") + $", {r.DocumentosNovos} documento(s) novo(s).";
+            });
+
         // Mesma regra do ciclo automático, que não veria mais esses documentos como novos.
         if (documentosNovos > 0 && cowork.Ativa)
             await new AnaliseService(db).DocumentosNovosAsync(processId, ct);

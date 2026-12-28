@@ -79,6 +79,19 @@ public class OpportunityFiltersTests
         Assert.Equal(2, dados.ByKeywordHit(false).Count());
     }
 
+    [Fact]
+    public void PorUf_OrdemAlfabetica_SemUfPorUltimo_MantendoAOrdemInterna()
+    {
+        Opportunity ComUf(string id, string? uf) { var o = Opp(id); o.Uf = uf; return o; }
+
+        var grupos = OpportunityFilters.PorUf(
+            [ComUf("1", null), ComUf("2", "SP"), ComUf("3", "BA"), ComUf("4", "SP"), ComUf("5", " ")]).ToList();
+
+        Assert.Equal(["BA", "SP", "Sem UF informada"], grupos.Select(g => g.Titulo));
+        Assert.Equal(["2", "4"], grupos[1].Itens.Select(o => o.ExternalId));
+        Assert.Equal(["1", "5"], grupos[2].Itens.Select(o => o.ExternalId));
+    }
+
     [Theory]
     [InlineData("wi-fi", "Rede WI-FI corporativa")]
     [InlineData("c++", "curso de C++")]
