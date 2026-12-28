@@ -71,6 +71,8 @@ public class DetailsModel(
     };
     public IList<Informativo> Informativos { get; set; } = [];
     public IList<ProcessDocument> Documentos { get; set; } = [];
+    /// <summary>Anexos enviados pelos fornecedores, por número do item.</summary>
+    public ILookup<int, ParticipacaoAnexo> AnexosPorItem { get; set; } = Array.Empty<ParticipacaoAnexo>().ToLookup(a => a.ItemNumero);
     /// <summary>Fonte de um portal lido pelo servidor (FIEB) — nulo nos demais processos.</summary>
     public ProcessSource? FonteConector => Processo.Sources.FirstOrDefault(s => ConnectorProcessSyncService.Suporta(s.Portal, s.Connector));
     public DateTimeOffset? DataCertame => ComprasMonitor.Web.Infrastructure.DataCertame.De(Processo);
@@ -164,6 +166,8 @@ public class DetailsModel(
             .OrderByDescending(i => i.DataHoraInclusao).ToListAsync();
         Documentos = await db.ProcessDocuments.AsNoTracking().Where(d => d.ProcessId == id)
             .OrderBy(d => d.FirstSeenAt).ThenBy(d => d.Nome).ToListAsync();
+        AnexosPorItem = (await db.ParticipacaoAnexos.AsNoTracking().Where(a => a.ProcessId == id).ToListAsync())
+            .OrderBy(a => a.EnviadoEm).ThenBy(a => a.Nome).ToLookup(a => a.ItemNumero);
         EventosAgenda = await db.AgendaEventos.AsNoTracking().Where(e => e.ProcessId == id)
             .OrderByDescending(e => e.CreatedAt).ToListAsync();
 

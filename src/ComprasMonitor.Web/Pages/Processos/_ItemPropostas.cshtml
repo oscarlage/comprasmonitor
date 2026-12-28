@@ -13,6 +13,7 @@
         : $"Código {item.TipoTratamentoDiferenciadoMeEpp}";
     var ehGrupo = item.Tipo == "G";
     var nossaProposta = propostas.FirstOrDefault(r => Model.Page.Empresa.Eh(r.Proposta.Participant?.Identificacao));
+    var anexosPorFornecedor = Model.Page.AnexosPorItem[item.Numero].ToLookup(a => a.ParticipanteIdentificacao);
     var qtdDesclassificadas = propostas.Count(r => r.Desclassificada);
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
@@ -89,9 +90,15 @@
                     </table></div>
                     <p>Quantidade ofertada: @(proposta.QuantidadeOfertada?.ToString() ?? "Não informada")<br />Marca: @(proposta.MarcaFabricante ?? "Não informada") · Modelo: @(proposta.ModeloVersao ?? "Não informado")</p>
                     @if (proposta.EmpatadoComoMelhorClassificado) { <p>Empatada como melhor classificada.</p> }
+                    <partial name="_AnexosFornecedor" model="anexosPorFornecedor[proposta.Participant?.Identificacao ?? string.Empty].ToList()" />
                     <small class="text-muted">Coletada em @DetailsModel.HoraBrasilia(proposta.CollectedAt.UtcDateTime) (Brasília)</small>
                 </div>
             </details>
+        }
+        @* Anexos capturados antes da proposta do fornecedor: não somem da tela. *@
+        @foreach (var anexos in anexosPorFornecedor.Where(g => propostas.All(r => r.Proposta.Participant?.Identificacao != g.Key)))
+        {
+            <div class="mt-2"><strong>@Model.Page.ParticipanteNome(anexos.Key)</strong><partial name="_AnexosFornecedor" model="anexos.ToList()" /></div>
         }
         @if (children.Count > 0)
         {

@@ -134,6 +134,33 @@ public class IngestEndpointTests
         Assert.Equal(1888503.28m + 1271444.04m + 16259.78m, r.Valores.EstimadoPortal);
     }
 
+    [Fact]
+    public async Task Anexos_GravaPorItemEFornecedor_SemDuplicar_EGuardaBrutoSeOFormatoMudar()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        const string rota = $"/comprasnet-fase-externa/api/public/v1/compras/{Compra}/itens/11/participacoes/12345678000190";
+        const string um = """{"dataHora":"2026-12-24T13:00:47","localizacao":"x/1","nome":"a1","nomeOriginal":"HABILITACAO.rar","permitidoExcluir":false}""";
+        const string dois = """{"dataHora":"2026-12-24T13:06:55","localizacao":"x/2","nome":"a2","nomeOriginal":"CNDT.pdf","permitidoExcluir":false}""";
+        async Task<IngestResultado> Enviar(string caminho, string corpo) => Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [Capture(caminho, corpo)]), default)).Value!.Resultados.Single();
+
+        Assert.Equal(1, (await Enviar($"{rota}/anexos", $"[{um}]")).Novos);
+        var segundo = await Enviar($"{rota}/anexos?captcha=secret", $"[{um},{dois},{dois}]");
+        Assert.Equal(("Anexos", true, 1), (segundo.ClassificadoComo, segundo.Processado, segundo.Novos));
+
+        var anexos = (await f.Db.ParticipacaoAnexos.ToListAsync()).OrderBy(a => a.EnviadoEm).ToList();
+        Assert.Equal(["HABILITACAO.rar", "CNDT.pdf"], anexos.Select(a => a.Nome));
+        Assert.All(anexos, a => Assert.Equal((11, "12345678000190"), (a.ItemNumero, a.ParticipanteIdentificacao)));
+        Assert.Equal(new DateTimeOffset(2026, 12, 24, 16, 0, 47, TimeSpan.Zero), anexos[0].EnviadoEm);
+
+        Assert.False((await Enviar($"{rota}/anexos", """[{"arquivo":"novo.pdf"}]""")).Processado);
+        Assert.False((await Enviar($"{rota}/diligencias", "[]")).Processado);
+        Assert.Equal(2, await f.Db.ParticipacaoAnexos.CountAsync());
+        Assert.Equal([$"nao-classificado:{rota}/anexos", $"nao-classificado:{rota}/diligencias"],
+            await f.Db.ApiRequests.Where(r => r.Endpoint.StartsWith("nao-classificado:")).Select(r => r.Endpoint).OrderBy(e => e).ToListAsync());
+    }
+
     [Theory]
     [InlineData("api/v1/compras/1/itens/em-selecao-fornecedores", "PropostasFornecedor")]
     [InlineData("api/v1/compras/1/em-selecao-fornecedores/itens/-2/propostas", "PropostasFornecedor")]

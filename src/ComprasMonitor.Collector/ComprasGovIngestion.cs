@@ -48,6 +48,9 @@ public static class ComprasGovIngestion
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/em-selecao-fornecedores/(?:participacoes/\d+/itens(?:/-?\d+)?|itens/-?\d+)/propostas/?(?:\?|$)"), "PropostasFornecedor"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
+        // Quadro "Anexos" do fornecedor no item. A rota irmã ".../diligencias" segue sem
+        // classificador (corpo guardado como "nao-classificado:"): só foi vista vazia.
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/participacoes/(?<participante>\d+)/anexos/?(?:\?|$)"), "Anexos"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/informativos"), "Informativos"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
         // ".../compras/{id}/itens" é a lista paginada (array de 10 por página, HTTP 206) que a SPA
@@ -340,6 +343,40 @@ public static class ComprasGovIngestion
         await db.SaveChangesAsync(cancellationToken);
         await Alerting.AlertEngine.EvaluateNovosInformativosAsync(db, companyId, processId, novosInformativos, cancellationToken);
         return newCount;
+    }
+
+    /// <summary>Grava os anexos ainda não conhecidos do fornecedor no item. Nulo = estrutura
+    /// desconhecida, nada gravado.</summary>
+    public static async Task<int?> IngestAnexosAsync(
+        ComprasMonitorDbContext db, Guid processId, int itemNumero, string participante, string rawBody, CancellationToken cancellationToken = default)
+    {
+        if (AnexosParser.Parse(rawBody) is not { } anexos)
+            return null;
+
+        var conhecidos = (await db.ParticipacaoAnexos
+            .Where(a => a.ProcessId == processId && a.ItemNumero == itemNumero && a.ParticipanteIdentificacao == participante)
+            .Select(a => a.ContentHash).ToListAsync(cancellationToken)).ToHashSet();
+        var novos = 0;
+        foreach (var anexo in anexos)
+        {
+            var hash = JsonHelpers.Sha256Hex($"{anexo.Nome}\n{anexo.DataHoraTexto}");
+            if (!conhecidos.Add(hash))
+                continue;
+            db.ParticipacaoAnexos.Add(new ParticipacaoAnexo
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                ItemNumero = itemNumero,
+                ParticipanteIdentificacao = participante,
+                Nome = anexo.Nome,
+                EnviadoEm = anexo.EnviadoEm,
+                ContentHash = hash,
+                CollectedAt = DateTimeOffset.UtcNow,
+            });
+            novos++;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return novos;
     }
 
     /// <summary>
