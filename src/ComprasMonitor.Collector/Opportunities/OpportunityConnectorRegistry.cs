@@ -47,6 +47,8 @@ public static class OpportunityConnectorRegistry
         new TransparenciaWebConnector(http, TransparenciaWebSite.Fiern),
         new TransparenciaWebConnector(http, TransparenciaWebSite.SenaiSp),
         new TransparenciaWebConnector(http, TransparenciaWebSite.SesiSp),
+        new TransparenciaWebConnector(http, TransparenciaWebSite.Fiemt),
+        new TransparenciaWebConnector(http, TransparenciaWebSite.Fiergs),
         new FieacConnector(http),
         new CelicRsConnector(http),
         // Por último: a varredura nacional é a mais demorada e não deve atrasar os murais.

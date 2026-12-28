@@ -66,6 +66,19 @@ public class OpportunitySyncServiceTests
     }
 
     [Fact]
+    public async Task FalhaDoCiclo_RegistraACausaInterna()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        var connector = new FakeConnector(() => throw new HttpRequestException("An error occurred while sending the request.",
+            new IOException("The response ended prematurely.")));
+
+        var log = await new OpportunitySyncService(f.Db, new KeywordService(f.Db)).RunAsync(connector, default);
+
+        Assert.Equal(ConnectorRunStatus.Failed, log.Status);
+        Assert.StartsWith("An error occurred while sending the request. ← The response ended prematurely.", log.ErrorMessage);
+    }
+
+    [Fact]
     public async Task PrimeiraColeta_CriaOportunidadeNova()
     {
         using var factory = new TestDbContextFactory(Guid.NewGuid());

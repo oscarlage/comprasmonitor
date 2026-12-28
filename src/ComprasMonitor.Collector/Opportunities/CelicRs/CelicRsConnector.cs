@@ -16,6 +16,8 @@ namespace ComprasMonitor.Collector.Opportunities.CelicRs;
 /// Endpoints confirmados por chamada real em 05/10/2026:
 /// - POST /editais/pesquisa.json — URL lida de search.js da página /editais/pesquisar. O servidor
 ///   ignora length &gt; 10 (sempre devolve 10 por página), por isso a paginação é de 10 em 10.
+/// - Datas: até o fim de 2026 eram epoch em ms; em 28/12/2026 a pesquisa já devolvia texto ISO sem
+///   fuso ("2027-02-24T09:00:00", horário de Brasília). CelicDataConverter lê os dois.
 /// - POST /editais/internal/lotes.json — iTotalRecords vem 0 mesmo com dados; vale só o array data.
 /// Nenhum dos dois exige o cookie JSESSIONID hoje; a renovação de sessão fica só como fallback
 /// quando a resposta deixa de ser JSON.
@@ -268,10 +270,10 @@ public sealed class CelicRsConnector(HttpClient http, TimeSpan? pausaEntreRequis
             Uf = "RS",
             Modality = e.BiddingTypeName,
             ProcessType = e.BiddingType,
-            PublishedAt = DeEpoch(e.PublishDate),
-            ProposalStartAt = DeEpoch(inicioPropostas),
-            ProposalEndAt = DeEpoch(fimPropostas),
-            SessionAt = DeEpoch(e.StartDate),
+            PublishedAt = e.PublishDate,
+            ProposalStartAt = inicioPropostas,
+            ProposalEndAt = fimPropostas,
+            SessionAt = e.StartDate,
             SourceUrl = PesquisaPage,
             DetailUrl = UrlDetalhe(e),
             DiscoveryMethod = "LOCAL_FILTER",
@@ -302,9 +304,6 @@ public sealed class CelicRsConnector(HttpClient http, TimeSpan? pausaEntreRequis
                 .DistinctBy(f => f.Item1)
                 .ToList();
 
-    public static DateTimeOffset? DeEpoch(long? epochMs) =>
-        epochMs is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null;
-
     public static string UrlDetalhe(CelicEdital e) => $"{BaseUrl}/editais/{e.SimplifiedIssuanceNumber}/{e.Id}";
 
     private static string Data(DateTime? data) => data?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";
@@ -327,8 +326,8 @@ public sealed record CelicEdital(
     [property: JsonPropertyName("tradeOffice")] string? TradeOffice,
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("legalNormType")] string? LegalNormType,
-    [property: JsonPropertyName("startDate")] long? StartDate,
-    [property: JsonPropertyName("publishDate")] long? PublishDate);
+    [property: JsonPropertyName("startDate"), JsonConverter(typeof(CelicDataConverter))] DateTimeOffset? StartDate,
+    [property: JsonPropertyName("publishDate"), JsonConverter(typeof(CelicDataConverter))] DateTimeOffset? PublishDate);
 
 public sealed record CelicLote(
     [property: JsonPropertyName("id")] long Id,
@@ -337,7 +336,36 @@ public sealed record CelicLote(
     [property: JsonPropertyName("processingType")] string? ProcessingType,
     [property: JsonPropertyName("status")] string? Status,
     [property: JsonPropertyName("statusDescription")] string? StatusDescription,
-    [property: JsonPropertyName("proposalsReceiveStartDate")] long? ProposalsReceiveStartDate,
-    [property: JsonPropertyName("proposalsReceiveEndDate")] long? ProposalsReceiveEndDate,
-    [property: JsonPropertyName("proposalsOpenDate")] long? ProposalsOpenDate,
-    [property: JsonPropertyName("startDate")] long? StartDate);
+    [property: JsonPropertyName("proposalsReceiveStartDate"), JsonConverter(typeof(CelicDataConverter))] DateTimeOffset? ProposalsReceiveStartDate,
+    [property: JsonPropertyName("proposalsReceiveEndDate"), JsonConverter(typeof(CelicDataConverter))] DateTimeOffset? ProposalsReceiveEndDate,
+    [property: JsonPropertyName("proposalsOpenDate"), JsonConverter(typeof(CelicDataConverter))] DateTimeOffset? ProposalsOpenDate,
+    [property: JsonPropertyName("startDate"), JsonConverter(typeof(CelicDataConverter))] DateTimeOffset? StartDate);
+
+/// <summary>Data do portal em UTC: epoch em ms ou ISO sem fuso (horário de Brasília). Formato
+/// desconhecido lança com o valor recebido, para a próxima mudança do portal aparecer no log.</summary>
+public sealed class CelicDataConverter : JsonConverter<DateTimeOffset?>
+{
+    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+
+    public override DateTimeOffset? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Null)
+            return null;
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var epoch))
+            return DateTimeOffset.FromUnixTimeMilliseconds(epoch);
+        if (reader.TokenType != JsonTokenType.String)
+            throw new JsonException($"CELIC-RS: data em formato desconhecido ({reader.TokenType}).");
+
+        var texto = reader.GetString();
+        if (string.IsNullOrWhiteSpace(texto))
+            return null;
+        if (!DateTime.TryParseExact(texto, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var data))
+            throw new JsonException($"CELIC-RS: data em formato desconhecido: \"{texto}\".");
+        return new DateTimeOffset(data.Kind == DateTimeKind.Unspecified
+            ? TimeZoneInfo.ConvertTimeToUtc(data, Brasilia)
+            : data.ToUniversalTime(), TimeSpan.Zero);
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset? value, JsonSerializerOptions options) =>
+        throw new NotSupportedException();
+}

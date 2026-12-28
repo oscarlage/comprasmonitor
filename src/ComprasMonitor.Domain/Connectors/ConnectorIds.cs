@@ -26,5 +26,7 @@ public static class ConnectorIds
     public const string FieacEditais = "fieac.editais";
     public const string SenaiSpTransparencia = "senaisp.transparencia";
     public const string SesiSpTransparencia = "sesisp.transparencia";
+    public const string FiemtTransparencia = "fiemt.transparencia";
+    public const string FiergsTransparencia = "fiergs.transparencia";
     public const string CelicRsEditais = "celic-rs.editais";
 }

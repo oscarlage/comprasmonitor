@@ -3,8 +3,9 @@ using System.Net;
 namespace ComprasMonitor.Collector.Opportunities;
 
 /// <summary>
-/// Proxy só para alguns hosts: portais que recusam conexão vinda do IP do servidor (ex.: FIEMS e
-/// FIEMT nunca abriram conexão a partir da VPS, mas respondem normalmente de outro IP). Os demais
+/// Proxy só para alguns hosts: portais que recusam conexão vinda do IP do servidor (ex.: a FIEMS
+/// nunca abriu conexão a partir da VPS, mas responde de outro IP — reconfirmado em 28/12/2026; a
+/// FIEMT, nessa data, não respondeu de nenhum dos dois). Os demais
 /// hosts continuam saindo direto. Configuração (env): ConnectorProxy__Url (http://usuario:senha@host:porta,
 /// credenciais opcionais) e ConnectorProxy__Hosts (lista separada por vírgula).
 /// </summary>
@@ -33,7 +34,9 @@ public sealed class HostProxy : IWebProxy
     /// <summary>Handler do HttpClient dos conectores: com proxy só se Url e Hosts estiverem configurados.</summary>
     public static HttpMessageHandler CreateHandler(string? url, string? hosts)
     {
-        var handler = new SocketsHttpHandler();
+        // Sem limite próprio de conexão, um portal que descarta os pacotes prendia o ciclo pelos 90 s
+        // do HttpClient e o erro não dizia que a conexão nem chegou a abrir.
+        var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) };
         if (!string.IsNullOrWhiteSpace(url) && !string.IsNullOrWhiteSpace(hosts))
         {
             handler.Proxy = new HostProxy(new Uri(url), hosts.Split(','));

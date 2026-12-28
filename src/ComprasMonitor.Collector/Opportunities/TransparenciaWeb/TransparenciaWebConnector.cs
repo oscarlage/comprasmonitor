@@ -16,6 +16,10 @@ public sealed record TransparenciaWebSite(
     string Portal, string ConnectorId, string DisplayName, string SourceUrl,
     IReadOnlyList<(string Entidade, string Departamento)> Entidades)
 {
+    /// <summary>Prefixo do ExternalId quando o portal tem outro conector: a chave da oportunidade é
+    /// portal + tipo + id, e o idLicitacao daqui pode coincidir com o nCdProcesso do mural.</summary>
+    public string PrefixoId { get; init; } = "";
+
     public static readonly TransparenciaWebSite Fiern = new(
         PortalIds.Fiern, ConnectorIds.FiernTransparencia, "FIERN - Licitações (SESI/SENAI)",
         "https://transparencia.fiern.org.br/licitacoes_editais/index.php",
@@ -30,6 +34,19 @@ public sealed record TransparenciaWebSite(
         PortalIds.SesiSp, ConnectorIds.SesiSpTransparencia, "SESI-SP - Licitações e Editais",
         "https://transparencia.sesisp.org.br/licitacoes/licitacoes-editais",
         [("SESI", "SESI-SP")]);
+
+    // Mato Grosso e Rio Grande do Sul: os murais Paradigma não são legíveis (a FIEMT não abre
+    // conexão e a FIERGS exige desafio do Cloudflare). Os dois regionais respondem nesta API,
+    // confirmado por chamada real em 28/12/2026.
+    public static readonly TransparenciaWebSite Fiemt = new(
+        PortalIds.Fiemt, ConnectorIds.FiemtTransparencia, "FIEMT - Transparência (SESI/SENAI)",
+        "https://transparencia.sesimt.ind.br/licitacoes-processos-de-selecao/",
+        [("SESI", "SESI-MT"), ("SENAI", "SENAI-MT")]) { PrefixoId = "tw-" };
+
+    public static readonly TransparenciaWebSite Fiergs = new(
+        PortalIds.Fiergs, ConnectorIds.FiergsTransparencia, "FIERGS - Transparência (SESI/SENAI)",
+        "https://www.sesirs.org.br/transparencia/sesi",
+        [("SESI", "SESI-RS"), ("SENAI", "SENAI-RS")]) { PrefixoId = "tw-" };
 }
 
 /// <summary>
@@ -112,7 +129,7 @@ public sealed class TransparenciaWebConnector(HttpClient http, TransparenciaWebS
         Portal = site.Portal,
         Connector = site.ConnectorId,
         SourceType = OpportunitySourceType.Processo,
-        ExternalId = dto.IdLicitacao.ToString(CultureInfo.InvariantCulture),
+        ExternalId = site.PrefixoId + dto.IdLicitacao.ToString(CultureInfo.InvariantCulture),
         ProcessNumber = dto.Numero,
         Title = dto.Titulo,
         Object = dto.Objeto,
