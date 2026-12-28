@@ -64,6 +64,24 @@ public class TransparenciaWebConnectorTests
             handler.Requests.Select(r => r.RequestUri!.Query));
     }
 
+    /// <summary>Linha real do SESI-MT (28/12/2026), só com os campos lidos.</summary>
+    [Fact]
+    public async Task DiscoverAsync_Fiemt_ConsultaSesiESenai_EPrefixaOId()
+    {
+        const string linha = """[{"codigoLicitacao":193552,"idLicitacao":637,"numero":"CHA 077/2026 OC 1022-06/2026","titulo":"CHA 077/2026 OC 1022-06/2026","dataAbertura":"24/07/2026","nmEmpresa":"SFIEMT","modalidade":"RCA - Disputa aberta","objeto":"AQUISIÇÃO DE LICENÇAS DE SOFTWARE DA PLATAFORMA ARCSERVE UPD 10.X PREMIUM","statusLicitacao":"Homologado"}]""";
+        var handler = new StubHttpHandler(r => StubHttpHandler.Json(r.RequestUri!.Query.Contains("ano=2026&departamento=SESI-MT") ? linha : "[]"));
+        using var http = new HttpClient(handler);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+
+        var o = Assert.Single(await new TransparenciaWebConnector(http, TransparenciaWebSite.Fiemt, clock).DiscoverAsync([], default));
+
+        Assert.Equal(("fiemt", "fiemt.transparencia", "tw-637"), (o.Portal, o.Connector, o.ExternalId));
+        Assert.Equal(
+            ["?ano=2026&departamento=SESI-MT&entidade=SESI", "?ano=2025&departamento=SESI-MT&entidade=SESI",
+             "?ano=2026&departamento=SENAI-MT&entidade=SENAI", "?ano=2025&departamento=SENAI-MT&entidade=SENAI"],
+            handler.Requests.Select(r => r.RequestUri!.Query));
+    }
+
     [Fact]
     public async Task DiscoverAsync_SesiSp_UmaOportunidadePorProcessoComASessaoMaisRecente()
     {

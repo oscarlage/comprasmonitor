@@ -123,7 +123,7 @@ Switch"). O score das oportunidades já gravadas é recalculado quando o conecto
 | `fieb.mural` | `compras.fieb.org.br` | Paradigma WBC (API JSON `Servicos.asmx`) — processos distintos do SCA |
 | `fieg.licitacoes`, `fieg.cotacoes` | `fieg.com.br/licitacao/site/` | HTML (Struts + displaytag), paginado, ISO-8859-1 |
 | `fiepi.licitacoes`, `fieam.licitacoes`, `fiero.licitacoes` | portal de licitações Django | API REST `/api/licitacoes/?status=A` — `PortalLicitacoesConnector` + `PortalLicitacoesSite` |
-| `fiern.transparencia`, `senaisp.transparencia`, `sesisp.transparencia` | portais de transparência SESI/SENAI | API `sistematransparenciaweb.com.br` por entidade/departamento — `TransparenciaWebConnector` + `TransparenciaWebSite` |
+| `fiern.transparencia`, `senaisp.transparencia`, `sesisp.transparencia`, `fiemt.transparencia`, `fiergs.transparencia` | portais de transparência SESI/SENAI | API `sistematransparenciaweb.com.br` por entidade/departamento — `TransparenciaWebConnector` + `TransparenciaWebSite` |
 | `fieac.editais` | `transparencia.fieac.org/editais_transparencia/` | HTML PHP legado (sem id por edital: chave = número + modalidade + entidade) |
 | `celic-rs.editais` | `www.compras.rs.gov.br` (Compras Eletrônicas RS / CELIC — órgão público estadual) | JSON interno DataTables (`/editais/pesquisa.json`, 10 por página, janelas de publicação −7d e de disputa +30d; `lotes.json` por edital na descoberta) + HTML do detalhe (PNCP, documentos, contato). Leilão descartado; lote exclusivo ME/EPP marcado no item. Roda a cada 12h |
 
@@ -134,9 +134,11 @@ são repetidos.
 Situação em 28/12/2026, medida da VPS e de um IP residencial/corporativo:
 
 - **FIERGS** (`fiergs.mural`): o host passou a exigir o desafio do Cloudflare (`cf-mitigated:
-  challenge`) de qualquer IP. Proxy não resolve; o conector deve ficar desativado no painel.
+  challenge`) de qualquer IP. Proxy não resolve; o conector deve ficar desativado no painel. As licitações
+  de SESI-RS e SENAI-RS vêm por `fiergs.transparencia`.
 - **FIEMS** (`fiems.mural`): a VPS não abre conexão, outro IP abre. Resolve com `ConnectorProxy`.
-- **FIEMT** (`fiemt.mural`): não abriu conexão de nenhum dos dois IPs — endereço a confirmar.
+- **FIEMT** (`fiemt.mural`): não abriu conexão de nenhum dos dois IPs. As licitações de SESI-MT
+  e SENAI-MT vêm por `fiemt.transparencia`.
 
 Portais avaliados e **não** cobertos:
 
