@@ -48,6 +48,10 @@ public static class ComprasGovIngestion
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/em-selecao-fornecedores/(?:participacoes/\d+/itens(?:/-?\d+)?|itens/-?\d+)/propostas/?(?:\?|$)"), "PropostasFornecedor"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/detalhamento"), "Detalhamento"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/propostas"), "Propostas"),
+        // Quadros "Anexos" e "Diligências" do fornecedor no item. O link de download
+        // (".../diligencias/anexos-participante/...") fica de fora: é assinado e expira em 5 minutos.
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/participacoes/(?<participante>\d+)/anexos/?(?:\?|$)"), "Anexos"),
+        (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/itens/(?<numero>-?\d+)/participacoes/(?<participante>\d+)/diligencias(?:/\d+)?/?(?:\?|$)"), "Diligencias"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/informativos"), "Informativos"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?public/v1/compras/[^/?]+/quadro-informativo/(?<subtipo>avisos|esclarecimentos|impugnacoes)"), "Informativos"),
         // ".../compras/{id}/itens" é a lista paginada (array de 10 por página, HTTP 206) que a SPA
@@ -59,6 +63,8 @@ public static class ComprasGovIngestion
         // "chaveCompra" (confirmado em 21/12/2026, fixture chat_item_api_v2.json). A dedup por
         // chaveMensagemNaOrigem evita repetir o que já veio pelo chat geral.
         (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v2/chat/[^/?]+/itens/(?<item>[^/?]+)/?(?:\?|$)"), "ChatItem"),
+        // Mensagens do quadro "Diligências": mesmo array do chat do item (fixture chat_diligencias_api_v1.json).
+        (new Regex(@"(?:^|/)comprasnet-mensagem/(?:api/)?v1/chat/[^/?]+/itens/(?<item>[^/?]+)/participantes/\d+/diligencias/?(?:\?|$)"), "ChatItem"),
         (new Regex(@"(?:^|/)comprasnet-fase-externa/(?:api/)?v1/compras/[^/?]+/responsavel-operacao-compra"), "ResponsavelOperacao"),
     ];
 
@@ -340,6 +346,88 @@ public static class ComprasGovIngestion
         await db.SaveChangesAsync(cancellationToken);
         await Alerting.AlertEngine.EvaluateNovosInformativosAsync(db, companyId, processId, novosInformativos, cancellationToken);
         return newCount;
+    }
+
+    /// <summary>Grava os anexos ainda não conhecidos do fornecedor no item. Nulo = estrutura
+    /// desconhecida, nada gravado.</summary>
+    public static async Task<int?> IngestAnexosAsync(
+        ComprasMonitorDbContext db, Guid processId, int itemNumero, string participante, string rawBody, CancellationToken cancellationToken = default)
+    {
+        if (AnexosParser.Parse(rawBody) is not { } anexos)
+            return null;
+        return await GravarAnexosAsync(db, processId, itemNumero, participante, null, false, anexos, cancellationToken);
+    }
+
+    /// <summary>Lista ou detalhe das diligências do fornecedor no item; só o detalhe traz anexos.
+    /// Devolve quantas são novas. Nulo = estrutura desconhecida, nada gravado.</summary>
+    public static async Task<int?> IngestDiligenciasAsync(
+        ComprasMonitorDbContext db, Guid processId, int itemNumero, string participante, string rawBody, CancellationToken cancellationToken = default)
+    {
+        if (DiligenciasParser.Parse(rawBody) is not { } diligencias)
+            return null;
+
+        var novas = 0;
+        foreach (var d in diligencias)
+        {
+            var existente = await db.Diligencias.FirstOrDefaultAsync(x => x.ProcessId == processId && x.IdOrigem == d.Id, cancellationToken);
+            if (existente is null)
+            {
+                existente = new Diligencia
+                {
+                    Id = Guid.NewGuid(),
+                    ProcessId = processId,
+                    IdOrigem = d.Id,
+                    ItemNumero = itemNumero,
+                    ParticipanteIdentificacao = participante,
+                };
+                db.Diligencias.Add(existente);
+                novas++;
+            }
+            existente.Motivo = d.Motivo ?? existente.Motivo;
+            existente.Situacao = d.Situacao ?? existente.Situacao;
+            existente.SituacaoUltimaSolicitacaoAnexos = d.SituacaoUltimaSolicitacaoAnexos ?? existente.SituacaoUltimaSolicitacaoAnexos;
+            existente.CriadaEm = d.CriadaEm ?? existente.CriadaEm;
+            existente.CollectedAt = DateTimeOffset.UtcNow;
+            // Salva antes da próxima: um id repetido no corpo violaria o índice único.
+            await db.SaveChangesAsync(cancellationToken);
+            await GravarAnexosAsync(db, processId, itemNumero, participante, d.Id, true, d.AnexosGoverno, cancellationToken);
+            await GravarAnexosAsync(db, processId, itemNumero, participante, d.Id, false, d.AnexosParticipante, cancellationToken);
+        }
+        return novas;
+    }
+
+    private static async Task<int> GravarAnexosAsync(
+        ComprasMonitorDbContext db, Guid processId, int itemNumero, string participante, long? diligencia, bool doOrgao,
+        IReadOnlyList<ParsedAnexo> anexos, CancellationToken cancellationToken)
+    {
+        if (anexos.Count == 0)
+            return 0;
+        var conhecidos = (await db.ParticipacaoAnexos
+            .Where(a => a.ProcessId == processId && a.ItemNumero == itemNumero && a.ParticipanteIdentificacao == participante)
+            .Select(a => a.ContentHash).ToListAsync(cancellationToken)).ToHashSet();
+        var novos = 0;
+        foreach (var anexo in anexos)
+        {
+            var hash = JsonHelpers.Sha256Hex($"{diligencia}\n{doOrgao}\n{anexo.Nome}\n{anexo.DataHoraTexto}");
+            if (!conhecidos.Add(hash))
+                continue;
+            db.ParticipacaoAnexos.Add(new ParticipacaoAnexo
+            {
+                Id = Guid.NewGuid(),
+                ProcessId = processId,
+                ItemNumero = itemNumero,
+                ParticipanteIdentificacao = participante,
+                DiligenciaIdOrigem = diligencia,
+                DoOrgao = doOrgao,
+                Nome = anexo.Nome,
+                EnviadoEm = anexo.EnviadoEm,
+                ContentHash = hash,
+                CollectedAt = DateTimeOffset.UtcNow,
+            });
+            novos++;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return novos;
     }
 
     /// <summary>

@@ -71,6 +71,10 @@ public class DetailsModel(
     };
     public IList<Informativo> Informativos { get; set; } = [];
     public IList<ProcessDocument> Documentos { get; set; } = [];
+    public ILookup<int, Diligencia> DiligenciasPorItem { get; set; } = Array.Empty<Diligencia>().ToLookup(d => d.ItemNumero);
+    public ILookup<long, ParticipacaoAnexo> AnexosPorDiligencia { get; set; } = Array.Empty<ParticipacaoAnexo>().ToLookup(_ => 0L);
+    /// <summary>Anexos enviados pelos fornecedores fora de diligência, por número do item.</summary>
+    public ILookup<int, ParticipacaoAnexo> AnexosPorItem { get; set; } = Array.Empty<ParticipacaoAnexo>().ToLookup(a => a.ItemNumero);
     /// <summary>Fonte de um portal lido pelo servidor (FIEB) — nulo nos demais processos.</summary>
     public ProcessSource? FonteConector => Processo.Sources.FirstOrDefault(s => ConnectorProcessSyncService.Suporta(s.Portal, s.Connector));
     public DateTimeOffset? DataCertame => ComprasMonitor.Web.Infrastructure.DataCertame.De(Processo);
@@ -164,6 +168,12 @@ public class DetailsModel(
             .OrderByDescending(i => i.DataHoraInclusao).ToListAsync();
         Documentos = await db.ProcessDocuments.AsNoTracking().Where(d => d.ProcessId == id)
             .OrderBy(d => d.FirstSeenAt).ThenBy(d => d.Nome).ToListAsync();
+        var anexos = (await db.ParticipacaoAnexos.AsNoTracking().Where(a => a.ProcessId == id).ToListAsync())
+            .OrderBy(a => a.EnviadoEm).ThenBy(a => a.Nome).ToList();
+        AnexosPorItem = anexos.Where(a => a.DiligenciaIdOrigem is null).ToLookup(a => a.ItemNumero);
+        AnexosPorDiligencia = anexos.Where(a => a.DiligenciaIdOrigem is not null).ToLookup(a => a.DiligenciaIdOrigem!.Value);
+        DiligenciasPorItem = (await db.Diligencias.AsNoTracking().Where(d => d.ProcessId == id).ToListAsync())
+            .OrderByDescending(d => d.CriadaEm).ToLookup(d => d.ItemNumero);
         EventosAgenda = await db.AgendaEventos.AsNoTracking().Where(e => e.ProcessId == id)
             .OrderByDescending(e => e.CreatedAt).ToListAsync();
 
@@ -400,6 +410,10 @@ public class DetailsModel(
 }
 
 public sealed record ItemPropostasModel(DetailsModel Page, ProcessItem Item);
+
+public sealed record AnexosFornecedorModel(string Titulo, IReadOnlyList<ParticipacaoAnexo> Anexos);
+
+public sealed record DiligenciasFornecedorModel(DetailsModel Page, IEnumerable<Diligencia> Diligencias);
 
 /// <param name="Secao">Id da seção em que o filtro aparece — âncora do link.</param>
 public sealed record FiltroFavoritosModel(Guid ProcessoId, bool Ativo, int Quantidade, string Secao);

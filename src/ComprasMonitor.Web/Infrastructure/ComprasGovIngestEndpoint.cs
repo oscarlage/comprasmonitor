@@ -393,6 +393,27 @@ public static class ComprasGovIngestEndpoint
                         break;
                     }
 
+                    case "Anexos":
+                    case "Diligencias":
+                    {
+                        var numero = int.Parse(match.Groups["numero"].Value);
+                        var fornecedor = match.Groups["participante"].Value;
+                        novos = kind == "Anexos"
+                            ? await ComprasGovIngestion.IngestAnexosAsync(db, process.Id, numero, fornecedor, captura.Body, cancellationToken)
+                            : await ComprasGovIngestion.IngestDiligenciasAsync(db, process.Id, numero, fornecedor, captura.Body, cancellationToken);
+                        // Formato novo do portal: guarda o bruto como rota sem classificador, para reprocessar.
+                        await ComprasGovIngestion.RecordApiRequestAsync(
+                            db, process.Id, "comprasnet-fase-externa",
+                            novos is null ? $"{NaoClassificadoPrefixo}{CaminhoSemQuery(captura.Url)}" : $"itens/{numero}/{kind.ToLowerInvariant()}",
+                            ApiRequestSource.Extensao, captura.HttpStatus, captura.Body, null, null, 0, cancellationToken);
+                        if (novos is null)
+                        {
+                            resultados.Add(new IngestResultado(captura.Url, "Desconhecido", false, null));
+                            continue;
+                        }
+                        break;
+                    }
+
                     case "Informativos":
                         await ComprasGovIngestion.RecordApiRequestAsync(
                             db, process.Id, "comprasnet-fase-externa",

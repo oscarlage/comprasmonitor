@@ -30,6 +30,8 @@ public sealed class ComprasMonitorDbContext(
     public DbSet<AgendaEvento> AgendaEventos => Set<AgendaEvento>();
     public DbSet<Informativo> Informativos => Set<Informativo>();
     public DbSet<ProcessDocument> ProcessDocuments => Set<ProcessDocument>();
+    public DbSet<Diligencia> Diligencias => Set<Diligencia>();
+    public DbSet<ParticipacaoAnexo> ParticipacaoAnexos => Set<ParticipacaoAnexo>();
     public DbSet<ProcessAnalysis> ProcessAnalyses => Set<ProcessAnalysis>();
     public DbSet<ProcessDriveFile> ProcessDriveFiles => Set<ProcessDriveFile>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
@@ -197,6 +199,20 @@ public sealed class ComprasMonitorDbContext(
         {
             b.HasIndex(x => new { x.ProcessId, x.Url }).IsUnique();
             b.HasOne(x => x.Process).WithMany(x => x.Documents).HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<Diligencia>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.IdOrigem }).IsUnique();
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
+        });
+
+        modelBuilder.Entity<ParticipacaoAnexo>(b =>
+        {
+            b.HasIndex(x => new { x.ProcessId, x.ItemNumero, x.ParticipanteIdentificacao, x.ContentHash }).IsUnique();
+            b.HasOne(x => x.Process).WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => x.Process!.CompanyId == _currentCompany.CompanyId);
         });
 
