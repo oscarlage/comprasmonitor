@@ -91,12 +91,19 @@ public sealed class OpportunitySyncService(ComprasMonitorDbContext db, KeywordSe
         return log;
     }
 
-    /// <summary>Mensagem + o primeiro frame do nosso código: a falha do ciclo inteiro só ficava
+    /// <summary>Mensagem, com as causas internas, + o primeiro frame do nosso código: a falha do ciclo inteiro só ficava
     /// com ex.Message ("String contains invalid Unicode code points"), sem dizer onde.</summary>
     private static string ComOrigem(Exception ex)
     {
         var frame = ex.StackTrace?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("ComprasMonitor."));
-        var texto = frame is null ? ex.Message : $"{ex.Message} — {frame}";
+        // "An error occurred while sending the request." não diz nada: a causa (TLS, conexão recusada,
+        // queda no meio) só existe nas exceções internas.
+        var mensagens = new List<string>();
+        for (Exception? atual = ex; atual is not null; atual = atual.InnerException)
+            if (!mensagens.Contains(atual.Message))
+                mensagens.Add(atual.Message);
+        var mensagem = string.Join(" ← ", mensagens);
+        var texto = frame is null ? mensagem : $"{mensagem} — {frame}";
         return texto.Length > 1000 ? texto[..1000] : texto;
     }
 
