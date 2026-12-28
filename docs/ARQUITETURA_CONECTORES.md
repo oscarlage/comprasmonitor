@@ -127,6 +127,17 @@ Switch"). O score das oportunidades já gravadas é recalculado quando o conecto
 | `fieac.editais` | `transparencia.fieac.org/editais_transparencia/` | HTML PHP legado (sem id por edital: chave = número + modalidade + entidade) |
 | `celic-rs.editais` | `www.compras.rs.gov.br` (Compras Eletrônicas RS / CELIC — órgão público estadual) | JSON interno DataTables (`/editais/pesquisa.json`, 10 por página, janelas de publicação −7d e de disputa +30d; `lotes.json` por edital na descoberta) + HTML do detalhe (PNCP, documentos, contato). Leilão descartado; lote exclusivo ME/EPP marcado no item. Roda a cada 12h |
 
+**Falhas passageiras.** `RetentativaHandler` repete até 2 vezes (2 s e 5 s) queda de conexão,
+conexão que não abre em 15 s e 502/503/504. PNCP e CELIC-RS têm política própria. 403 e 429 não
+são repetidos.
+
+Situação em 28/12/2026, medida da VPS e de um IP residencial/corporativo:
+
+- **FIERGS** (`fiergs.mural`): o host passou a exigir o desafio do Cloudflare (`cf-mitigated:
+  challenge`) de qualquer IP. Proxy não resolve; o conector deve ficar desativado no painel.
+- **FIEMS** (`fiems.mural`): a VPS não abre conexão, outro IP abre. Resolve com `ConnectorProxy`.
+- **FIEMT** (`fiemt.mural`): não abriu conexão de nenhum dos dois IPs — endereço a confirmar.
+
 Portais avaliados e **não** cobertos:
 
 - **FIEP** (`portaldecompras.sistemafiep.org.br`): todo o host, inclusive a API, responde com o

@@ -52,7 +52,8 @@ builder.Services.AddHttpClient(ComprasMonitor.Collector.Opportunities.Opportunit
     ComprasMonitor.Collector.Opportunities.OpportunityConnectorRegistry.ConfigureHttpClient)
     // Portais que bloqueiam o IP do servidor saem por proxy (ver HostProxy); sem config, tudo direto.
     .ConfigurePrimaryHttpMessageHandler(() => ComprasMonitor.Collector.Opportunities.HostProxy.CreateHandler(
-        builder.Configuration["ConnectorProxy:Url"], builder.Configuration["ConnectorProxy:Hosts"]));
+        builder.Configuration["ConnectorProxy:Url"], builder.Configuration["ConnectorProxy:Hosts"]))
+    .AddHttpMessageHandler(() => new ComprasMonitor.Collector.Opportunities.RetentativaHandler());
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.KeywordService>();
 builder.Services.AddScoped<ComprasMonitor.Collector.Opportunities.OpportunitySyncService>();
 builder.Services.AddHostedService<OpportunitySyncBackgroundService>();
