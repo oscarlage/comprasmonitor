@@ -1,11 +1,11 @@
 @using ComprasMonitor.Web.Pages.Processos
-@model IReadOnlyList<ComprasMonitor.Domain.Entities.ParticipacaoAnexo>
-@if (Model.Count > 0)
+@model AnexosFornecedorModel
+@if (Model.Anexos.Count > 0)
 {
     <details class="mb-2">
-        <summary class="cm-meta" style="cursor: pointer;"><i class="bi bi-paperclip" aria-hidden="true"></i> Anexos enviados (@Model.Count)</summary>
+        <summary class="cm-meta" style="cursor: pointer;"><i class="bi bi-paperclip" aria-hidden="true"></i> @Model.Titulo (@Model.Anexos.Count)</summary>
         <ul class="list-unstyled mt-2 mb-0">
-            @foreach (var anexo in Model)
+            @foreach (var anexo in Model.Anexos)
             {
                 <li style="overflow-wrap: anywhere;">@anexo.Nome <small class="text-muted">· @(anexo.EnviadoEm is { } enviado ? DetailsModel.HoraBrasilia(enviado.UtcDateTime) : "horário não informado")</small></li>
             }

@@ -17,11 +17,13 @@ public static class AnexosParser
     public static IReadOnlyList<ParsedAnexo>? Parse(string json)
     {
         using var document = JsonDocument.Parse(json);
-        if (document.RootElement.ValueKind != JsonValueKind.Array)
-            return null;
+        return document.RootElement.ValueKind == JsonValueKind.Array ? Parse(document.RootElement.EnumerateArray()) : null;
+    }
 
+    internal static IReadOnlyList<ParsedAnexo>? Parse(IEnumerable<JsonElement> entradas)
+    {
         var anexos = new List<ParsedAnexo>();
-        foreach (var entrada in document.RootElement.EnumerateArray())
+        foreach (var entrada in entradas)
         {
             if (entrada.ValueKind != JsonValueKind.Object || entrada.GetStringAny("nomeOriginal", "nome") is not { } nome)
                 return null;
@@ -32,7 +34,7 @@ public static class AnexosParser
     }
 
     /// <summary>Sem fuso declarado vale o horário de Brasília, como nas mensagens do chat.</summary>
-    private static DateTimeOffset? ParseDataHora(string? texto)
+    internal static DateTimeOffset? ParseDataHora(string? texto)
     {
         if (!DateTime.TryParse(texto, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var data))
             return null;

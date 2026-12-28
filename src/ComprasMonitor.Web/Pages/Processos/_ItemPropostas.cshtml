@@ -14,6 +14,9 @@
     var ehGrupo = item.Tipo == "G";
     var nossaProposta = propostas.FirstOrDefault(r => Model.Page.Empresa.Eh(r.Proposta.Participant?.Identificacao));
     var anexosPorFornecedor = Model.Page.AnexosPorItem[item.Numero].ToLookup(a => a.ParticipanteIdentificacao);
+    var diligenciasPorFornecedor = Model.Page.DiligenciasPorItem[item.Numero].ToLookup(d => d.ParticipanteIdentificacao);
+    var fornecedoresSemProposta = anexosPorFornecedor.Select(g => g.Key).Union(diligenciasPorFornecedor.Select(g => g.Key))
+        .Where(f => propostas.All(r => r.Proposta.Participant?.Identificacao != f)).ToList();
     var qtdDesclassificadas = propostas.Count(r => r.Desclassificada);
 }
 <details class="cm-item" open="@expanded" id="item-@item.Id">
@@ -90,15 +93,18 @@
                     </table></div>
                     <p>Quantidade ofertada: @(proposta.QuantidadeOfertada?.ToString() ?? "Não informada")<br />Marca: @(proposta.MarcaFabricante ?? "Não informada") · Modelo: @(proposta.ModeloVersao ?? "Não informado")</p>
                     @if (proposta.EmpatadoComoMelhorClassificado) { <p>Empatada como melhor classificada.</p> }
-                    <partial name="_AnexosFornecedor" model="anexosPorFornecedor[proposta.Participant?.Identificacao ?? string.Empty].ToList()" />
+                    <partial name="_DiligenciasFornecedor" model="@(new DiligenciasFornecedorModel(Model.Page, diligenciasPorFornecedor[proposta.Participant?.Identificacao ?? ""]))" />
+                    <partial name="_AnexosFornecedor" model="@(new AnexosFornecedorModel("Anexos enviados", anexosPorFornecedor[proposta.Participant?.Identificacao ?? ""].ToList()))" />
                     <small class="text-muted">Coletada em @DetailsModel.HoraBrasilia(proposta.CollectedAt.UtcDateTime) (Brasília)</small>
                 </div>
             </details>
         }
-        @* Anexos capturados antes da proposta do fornecedor: não somem da tela. *@
-        @foreach (var anexos in anexosPorFornecedor.Where(g => propostas.All(r => r.Proposta.Participant?.Identificacao != g.Key)))
+        @* Anexos e diligências capturados antes da proposta do fornecedor: não somem da tela. *@
+        @foreach (var fornecedor in fornecedoresSemProposta)
         {
-            <div class="mt-2"><strong>@Model.Page.ParticipanteNome(anexos.Key)</strong><partial name="_AnexosFornecedor" model="anexos.ToList()" /></div>
+            <div class="mt-2"><strong>@Model.Page.ParticipanteNome(fornecedor)</strong>
+                <partial name="_DiligenciasFornecedor" model="@(new DiligenciasFornecedorModel(Model.Page, diligenciasPorFornecedor[fornecedor]))" />
+                <partial name="_AnexosFornecedor" model="@(new AnexosFornecedorModel("Anexos enviados", anexosPorFornecedor[fornecedor].ToList()))" /></div>
         }
         @if (children.Count > 0)
         {

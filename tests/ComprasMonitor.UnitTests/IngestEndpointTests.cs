@@ -155,10 +155,39 @@ public class IngestEndpointTests
         Assert.Equal(new DateTimeOffset(2026, 12, 24, 16, 0, 47, TimeSpan.Zero), anexos[0].EnviadoEm);
 
         Assert.False((await Enviar($"{rota}/anexos", """[{"arquivo":"novo.pdf"}]""")).Processado);
-        Assert.False((await Enviar($"{rota}/diligencias", "[]")).Processado);
         Assert.Equal(2, await f.Db.ParticipacaoAnexos.CountAsync());
-        Assert.Equal([$"nao-classificado:{rota}/anexos", $"nao-classificado:{rota}/diligencias"],
-            await f.Db.ApiRequests.Where(r => r.Endpoint.StartsWith("nao-classificado:")).Select(r => r.Endpoint).OrderBy(e => e).ToListAsync());
+        Assert.Equal([$"nao-classificado:{rota}/anexos"],
+            await f.Db.ApiRequests.Where(r => r.Endpoint.StartsWith("nao-classificado:")).Select(r => r.Endpoint).ToListAsync());
+    }
+
+    /// <summary>Respostas reais do certame 20010905004262026 (28/12/2026), fornecedor anonimizado.</summary>
+    [Fact]
+    public async Task Diligencias_ListaDetalheEMensagens_SemDuplicar()
+    {
+        using var f = new TestDbContextFactory(Guid.NewGuid());
+        await Seed(f);
+        static string Fixture(string nome) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", nome));
+        const string rota = $"/comprasnet-fase-externa/api/public/v1/compras/{Compra}/itens/11/participacoes/12345678000190/diligencias";
+        const string chat = $"/comprasnet-mensagem/api/v1/chat/{Compra}/itens/11/participantes/12345678000190/diligencias";
+        async Task<IReadOnlyList<IngestResultado>> Enviar(params IngestCaptura[] capturas) => Assert.IsType<Ok<IngestResponse>>(
+            await ComprasGovIngestEndpoint.HandleAsync(f.Db, f.CompanyId, new(Compra, [.. capturas]), default)).Value!.Resultados;
+        IngestCaptura[] lote = [Capture(rota, "[]"), Capture(rota, Fixture("diligencias_lista.json")),
+            Capture($"{rota}/245774", Fixture("diligencia_detalhe.json")), Capture(chat, Fixture("chat_diligencias_api_v1.json"))];
+
+        var r = await Enviar(lote);
+        Assert.All(r, x => Assert.True(x.Processado));
+        Assert.Equal([0, 1, 0, 3], r.Select(x => x.Novos!.Value));
+        Assert.All(await Enviar(lote), x => Assert.Equal(0, x.Novos));
+
+        var d = await f.Db.Diligencias.SingleAsync();
+        Assert.Equal((245774L, 11, "12345678000190", "A"), (d.IdOrigem, d.ItemNumero, d.ParticipanteIdentificacao, d.Situacao));
+        Assert.StartsWith("Solicitamos à empresa", d.Motivo);
+        Assert.Equal(new DateTimeOffset(2026, 12, 24, 14, 44, 5, TimeSpan.Zero), d.CriadaEm!.Value.AddTicks(-(d.CriadaEm.Value.Ticks % TimeSpan.TicksPerSecond)));
+        var anexo = await f.Db.ParticipacaoAnexos.SingleAsync();
+        Assert.Equal(("Proposta ajustada - item 8 e 11 - Modelo e Garantia.pdf", 245774L, false), (anexo.Nome, anexo.DiligenciaIdOrigem!.Value, anexo.DoOrgao));
+        Assert.Equal(3, await f.Db.Messages.CountAsync());
+
+        Assert.False(Assert.Single(await Enviar(Capture(rota, """[{"codigo":1}]"""))).Processado);
     }
 
     [Theory]

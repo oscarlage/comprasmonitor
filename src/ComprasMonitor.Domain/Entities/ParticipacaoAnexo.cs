@@ -18,12 +18,18 @@ public sealed class ParticipacaoAnexo
     /// <summary>CNPJ/CPF do fornecedor, só dígitos, como em <see cref="Participant.Identificacao"/>.</summary>
     public required string ParticipanteIdentificacao { get; set; }
 
+    /// <summary><see cref="Diligencia.IdOrigem"/> quando o arquivo é de uma diligência; nulo no quadro geral.</summary>
+    public long? DiligenciaIdOrigem { get; set; }
+
+    /// <summary>Arquivo que o próprio órgão anexou à diligência, e não o fornecedor.</summary>
+    public bool DoOrgao { get; set; }
+
     public required string Nome { get; set; }
 
     /// <summary>Horário do envio em UTC. Nulo se o portal não informar ou mudar o formato.</summary>
     public DateTimeOffset? EnviadoEm { get; set; }
 
-    /// <summary>Hash de nome + horário como vieram: o mesmo nome reenviado depois é outro anexo.</summary>
+    /// <summary>Hash de origem + nome + horário como vieram: o mesmo nome reenviado depois é outro anexo.</summary>
     public required string ContentHash { get; set; }
 
     public DateTimeOffset CollectedAt { get; set; }

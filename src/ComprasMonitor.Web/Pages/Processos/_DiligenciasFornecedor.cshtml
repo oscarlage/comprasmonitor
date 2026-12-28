@@ -1,0 +1,18 @@
+@using ComprasMonitor.Domain.Entities
+@using ComprasMonitor.Web.Pages.Processos
+@model DiligenciasFornecedorModel
+@foreach (var d in Model.Diligencias)
+{
+    var anexos = Model.Page.AnexosPorDiligencia[d.IdOrigem].ToList();
+    <div class="border rounded p-2 mb-2">
+        <strong><i class="bi bi-search" aria-hidden="true"></i> Diligência</strong>
+        <span class="badge @(d.Situacao == "A" ? "bg-warning text-dark" : "bg-secondary")">@(d.Situacao == "A" ? "Em andamento" : d.Situacao is null ? "Situação não informada" : $"Situação {d.Situacao}")</span>
+        <small class="text-muted">Início: @(d.CriadaEm is { } inicio ? DetailsModel.HoraBrasilia(inicio.UtcDateTime) : "não informado")</small>
+        <p class="my-2" style="white-space: pre-wrap; overflow-wrap: anywhere;">@(d.Motivo ?? "Justificativa não informada")</p>
+        @foreach (var (titulo, lista) in new[] { ("Anexos da diligência", anexos.Where(a => a.DoOrgao).ToList()), ("Anexos do fornecedor", anexos.Where(a => !a.DoOrgao).ToList()) })
+        {
+            <partial name="_AnexosFornecedor" model="@(new AnexosFornecedorModel(titulo, lista))" />
+        }
+        @if (anexos.Count == 0) { <small class="text-muted">Nenhum anexo capturado — abra esta diligência no portal com a extensão ativa.</small> }
+    </div>
+}
