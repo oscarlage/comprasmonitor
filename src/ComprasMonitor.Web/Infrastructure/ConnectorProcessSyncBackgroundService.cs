@@ -13,7 +13,8 @@ namespace ComprasMonitor.Web.Infrastructure;
 /// automação de navegador, então roda sem gatilho humano. Mesmo padrão do
 /// ComprasApiSyncBackgroundService: contexto por empresa, falha de um processo não para os demais.
 /// Também cuida dos processos vinculados ao PNCP: completa os ainda não consultados (criados com os
-/// dados da coleta — ver PncpImportService.CompletarAsync) e atualiza os links dos arquivos.
+/// dados da coleta — ver PncpImportService.CompletarAsync) e atualiza os links dos arquivos, e
+/// repassa aos processos dos demais portais o que a coleta de oportunidades já trouxe.
 /// </summary>
 public sealed class ConnectorProcessSyncBackgroundService(
     IConfiguration config, IHttpClientFactory httpClientFactory, CoworkOptions cowork, ILogger<ConnectorProcessSyncBackgroundService> logger)
@@ -91,11 +92,43 @@ public sealed class ConnectorProcessSyncBackgroundService(
         }
     }
 
+    /// <summary>Processos dos demais portais: recebem as datas e o status que a coleta automática já trouxe
+    /// para a oportunidade. Só banco, sem requisição — por isso sem pausa entre eles.</summary>
+    private async Task RepassarColetaAsync(string connectionString, CancellationToken ct)
+    {
+        List<(Guid ProcessId, Guid CompanyId)> processos;
+        await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))
+        {
+            var lista = await lookupDb.ProcessSources.IgnoreQueryFilters()
+                .Where(s => s.Portal != PortalIds.Pncp && s.Portal != PortalIds.ComprasGov
+                    && s.Process!.MonitoringEnabled && s.Process.Company!.DemoOfCompanyId == null)
+                .Select(s => new { s.ProcessId, s.CompanyId, s.Portal, s.Connector })
+                .ToListAsync(ct);
+            processos = lista.Where(s => ConnectorProcessSyncService.AtualizaPelaColeta(s.Portal, s.Connector))
+                .Select(s => (s.ProcessId, s.CompanyId)).Distinct().ToList();
+        }
+        foreach (var (processId, companyId) in processos)
+        {
+            if (ct.IsCancellationRequested) break;
+            try
+            {
+                await using var db = ComprasMonitorDbContextFactory.Create(connectionString, companyId);
+                if (await ConnectorProcessSyncService.RepassarColetaAsync(db, processId, ct))
+                    logger.LogInformation("Processo {ProcessId}: datas/status atualizados pela coleta do portal", processId);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Falha ao repassar a coleta ao processo {ProcessId}", processId);
+            }
+        }
+    }
+
     private async Task RodarCicloAsync(CancellationToken ct)
     {
         var connectionString = config.GetConnectionString("ComprasMonitor")!;
         var service = new ConnectorProcessSyncService(httpClientFactory.CreateClient(OpportunityConnectorRegistry.HttpClientName));
         await CompletarPncpAsync(connectionString, ct);
+        await RepassarColetaAsync(connectionString, ct);
 
         List<(Guid ProcessId, Guid CompanyId)> processos;
         await using (var lookupDb = ComprasMonitorDbContextFactory.Create(connectionString, Guid.Empty))

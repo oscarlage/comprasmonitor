@@ -4,7 +4,7 @@ using ComprasMonitor.Domain.Entities;
 namespace ComprasMonitor.Web.Infrastructure;
 
 /// <summary>
-/// Data do certame de um processo — mesma regra das Oportunidades (OpportunityFilters): abertura
+/// Data do certame de um processo: a informada pelo usuário, se houver; senão, a mesma regra das Oportunidades (OpportunityFilters): abertura
 /// da sessão; sem ela, o fim do prazo de propostas. As fontes gravam essas datas como texto, sem
 /// fuso e em horário de Brasília: extensão (abertura da sessão), API oficial/PNCP (encerramento
 /// das propostas, ISO) e conectores como a FIEB (fim do período de propostas, "dd/MM/yyyy HH:mm").
@@ -18,7 +18,10 @@ public static class DataCertame
     ];
 
     /// <summary>Em UTC, ou nulo quando nenhuma fonte informou.</summary>
-    public static DateTimeOffset? De(Process processo) =>
+    public static DateTimeOffset? De(Process processo) => processo.DataCertameManual ?? DoPortal(processo);
+
+    /// <summary>Só o que as fontes informaram, ignorando o ajuste manual.</summary>
+    public static DateTimeOffset? DoPortal(Process processo) =>
         Ler(processo.DataPrevistaAberturaSessaoTexto)
         ?? Ler(processo.PncpEncerramentoProposta)
         ?? Ler(processo.PeriodoPropostaFimTexto);

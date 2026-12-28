@@ -83,9 +83,10 @@ public class FortesModel(
         return Url.Page("/Oportunidades/Fortes") + QueryString.Create(campos) + (fragmento is null ? "" : $"#{fragmento}");
     }
 
-    /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera).</summary>
-    public IEnumerable<(string Titulo, List<Opportunity> Itens)> PorEsfera =>
-        OpportunityFilters.PorEsfera(Pendentes);
+    /// <summary>Pendentes agrupadas por esfera (Federal, Estadual, Municipal, Distrital, sem esfera) e,
+    /// dentro de cada uma, por UF.</summary>
+    public IEnumerable<(string Titulo, List<(string Titulo, List<Opportunity> Itens)> Ufs)> PorEsferaEUf =>
+        OpportunityFilters.PorEsfera(Pendentes).Select(e => (e.Titulo, OpportunityFilters.PorUf(e.Itens).ToList()));
     public List<Opportunity> Pendentes { get; set; } = [];
     public int TotalPendentes { get; set; }
     public int TotalEmAnalise { get; set; }

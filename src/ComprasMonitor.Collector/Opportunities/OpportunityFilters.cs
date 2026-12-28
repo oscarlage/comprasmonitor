@@ -93,6 +93,14 @@ public static class OpportunityFilters
             .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key)
             .Select(g => (SphereLabel(g.Key), g.ToList()));
 
+    /// <summary>Subdivide por UF, em ordem alfabética e com as sem UF por último. Mantém a ordem de
+    /// <paramref name="items"/> dentro de cada grupo.</summary>
+    public static IEnumerable<(string Titulo, List<Opportunity> Itens)> PorUf(IEnumerable<Opportunity> items) =>
+        items.GroupBy(o => string.IsNullOrWhiteSpace(o.Uf) ? null : o.Uf.Trim().ToUpperInvariant())
+            .OrderBy(g => g.Key is null)
+            .ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => (g.Key ?? "Sem UF informada", g.ToList()));
+
     public static string SphereLabel(OpportunitySphere? sphere) => sphere switch
     {
         OpportunitySphere.Federal => "Federal",

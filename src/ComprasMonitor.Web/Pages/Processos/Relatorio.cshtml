@@ -65,6 +65,7 @@
         <div><div class="cm-field-label">Número / Ano</div><div class="cm-field-value">@p.Numero/@p.Ano</div></div>
         @if (p.CriterioJulgamento is not null) { <div><div class="cm-field-label">Critério de julgamento (código do portal)</div><div class="cm-field-value">@p.CriterioJulgamento</div></div> }
         @if (p.ModoDisputa is not null) { <div><div class="cm-field-label">Modo de disputa (código do portal)</div><div class="cm-field-value">@p.ModoDisputa</div></div> }
+        @if (p.DataCertameManual is { } ajustada) { <div><div class="cm-field-label">Data do certame (ajustada)</div><div class="cm-field-value">@ComprasMonitor.Web.Infrastructure.BrasiliaTime.Format(ajustada)</div></div> }
         @if (p.DataPrevistaAberturaSessaoTexto is not null) { <div><div class="cm-field-label">Abertura da sessão</div><div class="cm-field-value">@p.DataPrevistaAberturaSessaoTexto</div></div> }
         <div><div class="cm-field-label">Status de monitoramento</div><div class="cm-field-value">@p.MonitoringStatus</div></div>
     </dl>

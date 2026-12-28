@@ -2349,6 +2349,9 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<string>("CriterioJulgamento")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("DataCertameManual")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("DataPrevistaAberturaSessaoTexto")
                         .HasColumnType("text");
 
