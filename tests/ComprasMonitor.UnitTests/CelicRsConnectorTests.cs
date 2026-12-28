@@ -112,13 +112,38 @@ public class CelicRsConnectorTests
         Assert.Equal("ELETRODOMESTICOS", CelicRsConnector.Familias("FAMÍLIA(S):\n0285-ELETRODOMESTICOS.").Single().Nome);
     }
 
-    [Fact]
-    public void DeEpoch_ConverteMilissegundosUtc()
+    [Theory]
+    [InlineData("1792065600000", "2026-10-15T12:00:00Z")]
+    [InlineData("\"2026-10-15T09:00:00\"", "2026-10-15T12:00:00Z")]
+    [InlineData("null", null)]
+    public void DataDoLote_AceitaEpochEIsoDeBrasilia(string json, string? esperado)
     {
-        var abertura = CelicRsConnector.DeEpoch(1792065600000)!.Value;
-        var brasilia = TimeZoneInfo.ConvertTime(abertura, TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo"));
+        var lote = System.Text.Json.JsonSerializer.Deserialize<CelicLote>($$"""{"id":1,"number":1,"proposalsOpenDate":{{json}}}""")!;
+        Assert.Equal(esperado is null ? null : DateTimeOffset.Parse(esperado, System.Globalization.CultureInfo.InvariantCulture), lote.ProposalsOpenDate);
+    }
 
-        Assert.Equal(new DateTime(2026, 10, 15, 9, 0, 0), brasilia.DateTime);
+    [Fact]
+    public void DataEmFormatoNovo_ErroMostraOValor()
+    {
+        var ex = Assert.Throws<System.Text.Json.JsonException>(() =>
+            System.Text.Json.JsonSerializer.Deserialize<CelicLote>("""{"id":1,"number":1,"startDate":"15/10/2026"}"""));
+        Assert.Contains("15/10/2026", ex.Message);
+    }
+
+    /// <summary>Resposta real de 28/12/2026, quando as datas viraram texto ISO sem fuso.</summary>
+    [Fact]
+    public async Task DiscoverAsync_LeDatasIso()
+    {
+        var pesquisa = StubHttpHandler.ReadFixture("celicrs_pesquisa_iso.json");
+        var lotes = StubHttpHandler.ReadFixture(Lotes0535);
+        using var http = new HttpClient(new StubHttpHandler(r =>
+            StubHttpHandler.Json(r.RequestUri!.AbsolutePath == "/editais/pesquisa.json" ? pesquisa : lotes)));
+
+        var o = (await new CelicRsConnector(http, TimeSpan.Zero).DiscoverAsync([], default)).Single(x => x.ExternalId == "360994");
+
+        Assert.Equal(new DateTimeOffset(2027, 1, 13, 12, 30, 0, TimeSpan.Zero), o.SessionAt);
+        Assert.Equal(new DateTimeOffset(2026, 12, 23, 3, 0, 0, TimeSpan.Zero), o.PublishedAt);
+        Assert.Equal(TimeSpan.Zero, o.SessionAt!.Value.Offset);
     }
 
     [Fact]
