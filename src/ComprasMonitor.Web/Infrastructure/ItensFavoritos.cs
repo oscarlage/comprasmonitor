@@ -69,9 +69,8 @@ public sealed class ItensFavoritos
     }
 
     /// <summary>
-    /// Itens da API oficial que correspondem aos favoritos. Como a numeração das duas fontes não tem
-    /// correspondência confirmada (ver <see cref="ItemOficial"/>), o número igual só vale se grupo e
-    /// quantidade, quando conhecidos nas duas, não o desmentirem. Item vencido pela empresa entra sempre.
+    /// Itens da API oficial que correspondem aos favoritos (regra em <see cref="ParItemOficial"/>).
+    /// Item vencido pela empresa entra sempre.
     /// </summary>
     public IReadOnlyList<ItemOficial> Filtrar(IEnumerable<ItemOficial> oficiais) =>
         oficiais.Where(o => VencidoPelaEmpresa(o) || _itens.Any(i => Corresponde(i, o))
@@ -111,17 +110,7 @@ public sealed class ItensFavoritos
     private bool VencidoPelaEmpresa(ItemOficial o) =>
         o.TemResultado && _documentoEmpresa.Length > 0 && Digitos(o.FornecedorCodigo) == _documentoEmpresa;
 
-    private bool Corresponde(ProcessItem item, ItemOficial oficial)
-    {
-        if (item.Tipo == "G")
-            // Só enquanto os itens do grupo não foram capturados; depois, quem casa são eles.
-            return !_itens.Any(i => i.ParentItemId == item.Id) && oficial.NumeroGrupo is > 0 && oficial.NumeroGrupo == OrdemItens.Posicao(item);
-        if (oficial.NumeroItemCompra != item.Numero) return false;
-        var grupo = item.ParentItemId is { } pai ? _itens.FirstOrDefault(i => i.Id == pai) : null;
-        if (oficial.NumeroGrupo is > 0 && (item.Tipo == "I" || (grupo is not null && OrdemItens.Posicao(grupo) != oficial.NumeroGrupo)))
-            return false;
-        return item.QuantidadeSolicitada is not { } q || oficial.Quantidade is not { } qo || q == qo;
-    }
+    private bool Corresponde(ProcessItem item, ItemOficial oficial) => ParItemOficial.Corresponde(item, oficial, _itens);
 
     private static Guid Raiz(ProcessItem item) => item.ParentItemId ?? item.Id;
 
