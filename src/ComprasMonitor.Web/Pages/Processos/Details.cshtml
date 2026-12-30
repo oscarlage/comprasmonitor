@@ -565,7 +565,7 @@
         <form method="post" asp-page-handler="AtualizarOficial" asp-route-id="@Model.Processo.Id" asp-route-SoFavoritos="@Model.RotaFavoritos" class="m-0">
             <button type="submit" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Atualizar agora</button>
         </form>
-        <span class="cm-meta">Atualização automática a cada hora. Cobre itens e resultado final; propostas de todos os participantes e mensagens vêm da extensão.</span>
+        <span class="cm-meta">Atualização automática a cada hora. Cobre itens e resultado final; propostas de todos os participantes, mensagens e a situação no portal vêm da extensão. Os dados abertos podem demorar a refletir o que já consta no portal.</span>
     </div>
     @if (Model.ItensOficiais.Count > 0)
     {
@@ -604,7 +604,8 @@
                         <th>Descrição</th>
                         <th class="text-end">Qtd.</th>
                         <th class="text-end">Estimado (total)</th>
-                        <th>Situação</th>
+                        <th>Situação no portal</th>
+                        <th>Situação nos dados abertos</th>
                         <th>Vencedor</th>
                         <th class="text-end">Homologado (total)</th>
                         <th class="text-end">Desconto</th>
@@ -616,15 +617,25 @@
                     {
                         var desconto = item.TemResultado && item.ValorTotalEstimado is > 0 && item.ValorTotalResultado is { } homologado
                             ? (item.ValorTotalEstimado - homologado) / item.ValorTotalEstimado : null;
+                        var portal = ParItemOficial.Situacao(item, [.. Model.ItensOrdenados]);
                         var vencemos = item.TemResultado && Model.Empresa.Eh(item.FornecedorCodigo);
                         <tr class="@(vencemos ? "is-empresa" : "")">
                             <td class="text-nowrap">@(item.NumeroGrupo is > 0 ? $"G{item.NumeroGrupo} / " : "")@item.NumeroItemCompra</td>
                             <td>@item.DescricaoResumida</td>
                             <td class="text-end">@item.Quantidade?.ToString("0.##")</td>
                             <td class="text-end text-nowrap">@DetailsModel.Moeda(item.ValorTotalEstimado)</td>
+                            <td>
+                                @if (portal is null) { <span class="cm-meta">Não capturada</span> }
+                                else
+                                {
+                                    <span class="badge text-wrap text-start @portal.ClasseSelo">@portal.Rotulo</span>
+                                    <br /><span class="cm-meta">Captura de @DetailsModel.HoraBrasilia(portal.CapturadaEm.UtcDateTime)@(item.TemResultado && !portal.Homologado ? " — pode estar desatualizada: já há resultado nos dados abertos" : "")</span>
+                                }
+                            </td>
                             <td>@item.SituacaoCompraItemNome</td>
                             <td>
                                 @if (item.TemResultado) { @item.FornecedorNome if (vencemos) { <span class="cm-empresa-badge ms-1"><i class="bi bi-building-fill" aria-hidden="true"></i> Nossa empresa</span> } }
+                                else if (portal is { Homologado: true }) { <span class="cm-meta">Homologado no portal; resultado ainda não publicado nos dados abertos</span> }
                                 else { <span class="cm-meta">Sem resultado ainda</span> }
                             </td>
                             <td class="text-end text-nowrap">@(item.TemResultado ? DetailsModel.Moeda(item.ValorTotalResultado) : "")</td>

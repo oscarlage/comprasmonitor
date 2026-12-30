@@ -109,7 +109,7 @@ public static class ProcessoRelatorioExcel
                 l.Vencidos, l.Desclassificacoes, l.MelhorPosicao, l.ValorVencidoPortal, l.ItensVencidosOficial, l.ValorHomologadoOficial,
             }));
 
-        Aba(wb, "Resultado oficial", ["Grupo", "Item", "Descrição", "Qtd.", "Estimado unit.", "Estimado total", "Situação", "Vencedor", "CNPJ/CPF", "Qtd. resultado", "Homologado unit.", "Homologado total", "Desconto", "Data do resultado"],
+        Aba(wb, "Resultado oficial", ["Grupo", "Item", "Descrição", "Qtd.", "Estimado unit.", "Estimado total", "Situação nos dados abertos", "Vencedor", "CNPJ/CPF", "Qtd. resultado", "Homologado unit.", "Homologado total", "Desconto", "Data do resultado"],
             [null, null, null, null, FormatoMoeda, FormatoMoeda, null, null, null, null, FormatoMoeda, FormatoMoeda, FormatoPct, "dd/mm/yyyy"],
             r.ResultadoOficial.Select(o => new object?[]
             {
