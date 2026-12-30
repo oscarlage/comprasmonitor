@@ -2774,11 +2774,20 @@ namespace ComprasMonitor.Persistence.Migrations
                     b.Property<Guid>("ProcessId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("QtdeAceita")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("QtdeAdjudicada")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("QtdeItensDoGrupo")
                         .HasColumnType("integer");
 
                     b.Property<int?>("QuantidadeSolicitada")
                         .HasColumnType("integer");
+
+                    b.Property<string>("ResolucaoMargemPreferencia")
+                        .HasColumnType("text");
 
                     b.Property<string>("Situacao")
                         .HasColumnType("text");

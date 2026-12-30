@@ -563,6 +563,9 @@ public static class ComprasGovIngestion
         existing.ParticipacaoExclusivaMeEpp = parsed.ParticipacaoExclusivaMeEpp;
         existing.TipoTratamentoDiferenciadoMeEpp = parsed.TipoTratamentoDiferenciadoMeEpp;
         existing.UtilizaMargemPreferencia = parsed.UtilizaMargemPreferencia;
+        existing.ResolucaoMargemPreferencia = parsed.ResolucaoMargemPreferencia ?? existing.ResolucaoMargemPreferencia;
+        existing.QtdeAceita = parsed.QtdeAceita ?? existing.QtdeAceita;
+        existing.QtdeAdjudicada = parsed.QtdeAdjudicada ?? existing.QtdeAdjudicada;
         existing.PriorizarAbertura = parsed.PriorizarAbertura;
         existing.DisputaPorValorUnitario = parsed.DisputaPorValorUnitario;
         existing.QtdeItensDoGrupo = parsed.QtdeItensDoGrupo ?? existing.QtdeItensDoGrupo;
@@ -680,7 +683,8 @@ public static class ComprasGovIngestion
         item.ExigenciaConteudoNacional, item.ParticipacaoExclusivaMeEpp, item.TipoTratamentoDiferenciadoMeEpp,
         item.UtilizaMargemPreferencia, item.PriorizarAbertura, item.DisputaPorValorUnitario,
         item.QuantidadeSolicitada, item.UnidadeFornecimento, item.ValorEstimado, item.ValorEstimadoUnitario,
-        item.ValorEstimadoTotal, item.TipoVariacaoMinimaEntreLances, item.VariacaoMinimaEntreLances);
+        item.ValorEstimadoTotal, item.TipoVariacaoMinimaEntreLances, item.VariacaoMinimaEntreLances,
+        item.ResolucaoMargemPreferencia, item.QtdeAceita, item.QtdeAdjudicada);
 
     /// <summary>`dataHora` do chat não declara fuso — assume-se horário de Brasília (ver Message.DataHoraPortal).</summary>
     internal static DateTime ParseBrasiliaDateTime(string text)

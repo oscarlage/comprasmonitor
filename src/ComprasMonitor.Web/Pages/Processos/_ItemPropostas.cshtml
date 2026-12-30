@@ -8,9 +8,9 @@
     // Só abre quando o usuário pediu esse item na URL — por padrão tudo começa recolhido.
     var expanded = Model.Page.ItemExpandido is { } alvo && (alvo == item.Id || children.Any(i => i.Id == alvo));
     string SimNao(bool v) => v ? "Sim" : "Não";
-    var tratamento = item.ParticipacaoExclusivaMeEpp ? "Participação exclusiva ME/EPP"
-        : item.TipoTratamentoDiferenciadoMeEpp is null or "0" ? "Não"
-        : $"Código {item.TipoTratamentoDiferenciadoMeEpp}";
+    var tratamento = ComprasMonitor.Domain.SituacaoItem.BeneficioMeEpp(item);
+    var margem = ComprasMonitor.Domain.SituacaoItem.MargemPreferencia(item);
+    var situacaoItem = ComprasMonitor.Domain.SituacaoItem.Rotulo(item);
     var ehGrupo = item.Tipo == "G";
     var nossaProposta = propostas.FirstOrDefault(r => Model.Page.Empresa.Eh(r.Proposta.Participant?.Identificacao));
     var anexosPorFornecedor = Model.Page.AnexosPorItem[item.Numero].ToLookup(a => a.ParticipanteIdentificacao);
@@ -23,6 +23,11 @@
     <summary class="cm-item-heading">
         @if (item.ParentItemId is null) { <partial name="_EstrelaFavorito" model="Model" /> }
         <span class="cm-item-nome"><strong>@(item.Tipo == "G" ? "GRUPO" : "ITEM") @item.Identificador</strong><br /><span>@item.Descricao</span>
+            @if (situacaoItem is not null)
+            {
+                <br /><span class="badge @ComprasMonitor.Domain.SituacaoItem.ClasseSelo(item) mt-1" title="Situação no portal, coletada em @DetailsModel.HoraBrasilia(item.CollectedAt.UtcDateTime) (Brasília)">@situacaoItem</span>
+            }
+            @if (margem is not null) { <span class="badge bg-secondary mt-1">@margem</span> }
             @* Resumo da nossa proposta com o item ainda recolhido. *@
             @if (nossaProposta is not null)
             {
@@ -32,13 +37,13 @@
         <span class="cm-summary-value">@propostas.Count proposta(s) coletada(s)@if (qtdDesclassificadas > 0) { <span class="text-danger ms-1" title="@qtdDesclassificadas proposta(s) desclassificada(s)@(item.ParentItemId is null ? "" : " — inclui desclassificação no grupo")"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i> @qtdDesclassificadas desclassificada(s)</span> }<br /><small>Estimado: @(item.PossuiOrcamentoSigiloso ? "Sigiloso" : DetailsModel.Moeda(item.ValorEstimadoTotal ?? item.ValorEstimado))</small></span>
     </summary>
     <div class="cm-item-body">
-        @if (item.Homologado) { <span class="badge bg-success mb-2">Homologado</span> }
         @if (!string.IsNullOrWhiteSpace(item.DescricaoDetalhada))
         {
             <div class="cm-field-label">Descrição detalhada</div>
             <p class="mb-3" style="white-space: pre-wrap; overflow-wrap: anywhere;">@item.DescricaoDetalhada</p>
         }
         <dl class="cm-field-grid mb-3">
+            <div><div class="cm-field-label">Situação</div><div class="cm-field-value">@(situacaoItem ?? "Não capturada")</div></div>
             @if (ehGrupo)
             {
                 <div><div class="cm-field-label">Itens no grupo</div><div class="cm-field-value">@(item.QtdeItensDoGrupo?.ToString() ?? children.Count.ToString())</div></div>
@@ -46,6 +51,8 @@
             else
             {
                 <div><div class="cm-field-label">Quantidade solicitada</div><div class="cm-field-value">@(item.QuantidadeSolicitada?.ToString() ?? "Não informada")</div></div>
+                @if (item.QtdeAceita is { } aceita) { <div><div class="cm-field-label">Quantidade aceita</div><div class="cm-field-value">@aceita</div></div> }
+                @if (item.QtdeAdjudicada is { } adjudicada) { <div><div class="cm-field-label">Quantidade adjudicada</div><div class="cm-field-value">@adjudicada</div></div> }
                 <div><div class="cm-field-label">Unidade de fornecimento</div><div class="cm-field-value">@(item.UnidadeFornecimento ?? "Não informada")</div></div>
                 <div><div class="cm-field-label">Valor estimado (unitário)</div><div class="cm-field-value">@DetailsModel.Moeda(item.ValorEstimadoUnitario)</div></div>
             }
@@ -53,10 +60,10 @@
             <div><div class="cm-field-label">Orçamento sigiloso</div><div class="cm-field-value">@SimNao(item.PossuiOrcamentoSigiloso)</div></div>
             @if (item.VariacaoMinimaEntreLances is { } variacao)
             {
-                <div><div class="cm-field-label">Intervalo mínimo entre lances</div><div class="cm-field-value">@variacao.ToString("N4", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))@(item.TipoVariacaoMinimaEntreLances is { } tv ? $" (tipo {tv})" : "")</div></div>
+                <div><div class="cm-field-label">Intervalo mínimo entre lances</div><div class="cm-field-value">@variacao.ToString("N4", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))@(item.TipoVariacaoMinimaEntreLances is { } tv ? tv switch { "V" => " (valor)", "P" => " (percentual)", _ => $" (tipo {tv})" } : "")</div></div>
             }
             <div><div class="cm-field-label">Tratamento diferenciado</div><div class="cm-field-value">@tratamento</div></div>
-            <div><div class="cm-field-label">Aplicabilidade margem de preferência</div><div class="cm-field-value">@SimNao(item.UtilizaMargemPreferencia)</div></div>
+            <div><div class="cm-field-label">Aplicabilidade margem de preferência</div><div class="cm-field-value">@(margem ?? "Não")</div></div>
             <div><div class="cm-field-label">Exigência de conteúdo nacional</div><div class="cm-field-value">@SimNao(item.ExigenciaConteudoNacional)</div></div>
             @if (item.DisputaPorValorUnitario) { <div><div class="cm-field-label">Disputa</div><div class="cm-field-value">Por valor unitário</div></div> }
         </dl>

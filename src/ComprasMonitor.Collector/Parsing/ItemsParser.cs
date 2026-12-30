@@ -32,7 +32,10 @@ public sealed record ParsedItem(
     decimal? ValorEstimadoUnitario,
     decimal? ValorEstimadoTotal,
     string? TipoVariacaoMinimaEntreLances,
-    decimal? VariacaoMinimaEntreLances);
+    decimal? VariacaoMinimaEntreLances,
+    string? ResolucaoMargemPreferencia,
+    int? QtdeAceita,
+    int? QtdeAdjudicada);
 
 /// <summary>
 /// A estrutura exata de aninhamento da listagem de itens (§4.1) é HIPÓTESE — o formato
@@ -111,7 +114,10 @@ public static class ItemsParser
                         ValorEstimadoUnitario: element.GetDecimal("valorEstimadoUnitario"),
                         ValorEstimadoTotal: element.GetDecimal("valorEstimadoTotal"),
                         TipoVariacaoMinimaEntreLances: null,
-                        VariacaoMinimaEntreLances: null);
+                        VariacaoMinimaEntreLances: null,
+                        ResolucaoMargemPreferencia: element.GetString("resolucaoMargemPreferencia"),
+                        QtdeAceita: element.GetInt("qtdeAceitaSrp"),
+                        QtdeAdjudicada: element.GetInt("qtdeAdjudicadaSrp"));
 
                     results.Add(parsed);
 

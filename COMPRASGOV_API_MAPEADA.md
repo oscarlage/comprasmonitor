@@ -561,16 +561,38 @@ oficialmente.
 
 ### 6.1 `situacao` do item/grupo
 ```
-"1"   observado em itens ativos e homologados
-"8"   observado em G3 da amostra B (grupo com tratamento distinto)
+"1"        Ativo
+"2"        Cancelado
+"3" "13"   Anulado
+"4" "14"   Revogado
+"5"        Suspenso
+"6"        Deserto
+"7"        Fracassado na análise
+"8"        Fracassado (no julgamento)
+"9"        Fracassado na disputa
 ```
 
 ### 6.2 `fase` do item/grupo
 ```
-"E"   amostra A — em disputa / seleção de fornecedores
-"JE"  amostra B, G4 — julgamento/habilitação em andamento
-"AE"  amostra B, homologados — fase encerrada
+"E"   Aguardando julgamento (disputa encerrada)
+"JE"  Aguardando habilitação
+"PE"  Julgado e habilitado (aguardando encerramento)
+"AR"  Julgado e habilitado (aberto para recursos)
+"AC"  Julgado e habilitado (aberto para contrarrazões)
+"D1"  Julgado e habilitado (aguardando decisão de recursos)
+"D2"  Julgado e habilitado (decisão de recursos em análise)
+"HE"  Julgado e habilitado (aguardando adjudicação)
+"AE"  Adjudicado (aguardando homologação); com homologado=true, "Homologado"
+"PR"  Aguardando reinício do julgamento/habilitação
+"JR"  Reaberto para julgamento/habilitação
 ```
+
+> 6.1, 6.2 e 6.4 confirmados em 30/12/2026 pela lista pública do portal
+> (`GET /comprasnet-fase-externa/api/v1/enums`, sem captcha) e pela regra da página "Acompanhar
+> Contratação". As fases anteriores à seleção (AS, AP, F, AA, LA, LF, AL...) estão em
+> `Domain/SituacaoItem.cs`, única tradução usada nas telas, no Excel e nos alertas.
+> A página também lê `qtdeAceitaSrp`, `qtdeAdjudicadaSrp` (registro de preços) e
+> `resolucaoMargemPreferencia` (1=CIIA-PAC, 2=CICS); nenhuma resposta real com eles foi salva ainda.
 
 ### 6.3 `situacao` da proposta
 ```
@@ -589,9 +611,11 @@ ausente  proposta ativa, em disputa (amostra A)
 
 ### 6.4 `tipoTratamentoDiferenciadoMeEpp`
 ```
-"0"   observado — sem tratamento diferenciado
-"1"   observado junto de participacaoExclusivaMeEppOuEquiparadas=true
-"9"   observado em grupos e itens diversos
+"0"   Nenhum
+"1"   Exclusividade ME/EPP
+"2"   Subcontratação ME/EPP
+"3"   Cota reservada ME/EPP
+"9"   Sem benefícios ME/EPP
 ```
 
 ### 6.5 `declaracaoEquidadeGenero`
