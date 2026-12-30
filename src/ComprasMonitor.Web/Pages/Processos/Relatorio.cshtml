@@ -95,7 +95,7 @@
     else
     {
         <div class="table-responsive"><table class="table cm-table table-sm mb-0">
-            <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Homologado</th><th class="text-end">Propostas</th><th>Vencedor / 1º</th><th class="text-end">Valor final</th><th class="text-end">Desconto</th><th class="text-end">Sua posição</th><th class="text-end">Sua dif. p/ vencedor</th></tr></thead>
+            <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Situação</th><th class="text-end">Propostas</th><th>Vencedor / 1º</th><th class="text-end">Valor final</th><th class="text-end">Desconto</th><th class="text-end">Sua posição</th><th class="text-end">Sua dif. p/ vencedor</th></tr></thead>
             <tbody>
                 @foreach (var i in r.Itens)
                 {
@@ -106,7 +106,7 @@
                         <td>@i.Item.Descricao</td>
                         <td class="text-end">@i.Item.QuantidadeSolicitada</td>
                         <td class="text-end text-nowrap">@(i.Item.PossuiOrcamentoSigiloso && estimado is null ? "Sigiloso" : RelatorioModel.Moeda(estimado))</td>
-                        <td>@(i.Item.Homologado ? "Sim" : "Não")</td>
+                        <td>@(ComprasMonitor.Domain.SituacaoItem.Rotulo(i.Item) ?? "—")</td>
                         <td class="text-end">@i.Ranking.Count</td>
                         <td>@(venc is null ? "—" : $"{venc.Licitante.Nome}{(venc.Vencedora ? "" : " (melhor colocado)")}")</td>
                         <td class="text-end text-nowrap">@RelatorioModel.Moeda(venc?.Proposta.TotalVigente)</td>
@@ -198,7 +198,7 @@
     {
         <div class="rel-item">
             <h3 class="h6 mb-1">@RelatorioModel.ItemRotulo(i.Item) — @i.Item.Descricao</h3>
-            <p class="cm-meta mb-2">Estimado: @RelatorioModel.Moeda(i.Item.ValorEstimadoTotal ?? i.Item.ValorEstimado) · Qtd.: @(i.Item.QuantidadeSolicitada?.ToString() ?? "—") @i.Item.UnidadeFornecimento · Homologado: @(i.Item.Homologado ? "Sim" : "Não")</p>
+            <p class="cm-meta mb-2">Estimado: @RelatorioModel.Moeda(i.Item.ValorEstimadoTotal ?? i.Item.ValorEstimado) · Qtd.: @(i.Item.QuantidadeSolicitada?.ToString() ?? "—") @i.Item.UnidadeFornecimento · Situação: @(ComprasMonitor.Domain.SituacaoItem.Rotulo(i.Item) ?? "—")</p>
             <div class="table-responsive"><table class="table cm-table table-sm mb-0">
                 <thead><tr><th class="text-end">Pos.</th><th>Licitante</th><th>ME/EPP</th><th>Marca / modelo</th><th class="text-end">Inicial</th><th class="text-end">Final</th><th class="text-end">@(i.ReferenciaHomologada ? "Dif. p/ homologada" : "Dif. p/ melhor colocado")</th><th class="text-end">Redução</th><th>Situação</th></tr></thead>
                 <tbody>

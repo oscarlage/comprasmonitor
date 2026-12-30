@@ -73,7 +73,7 @@ public static class ProcessoRelatorioExcel
         resumo.Column(2).Width = 90;
         resumo.Column(2).Style.Alignment.WrapText = true;
 
-        Aba(wb, "Itens", ["Item", "Descrição", "Qtd.", "Unidade", "Estimado unit.", "Estimado total", "Sigiloso", "Fase", "Homologado", "Propostas", "Vencedor / 1º", "Valor final", "Desconto s/ estimado", "Sua posição", "Sua dif. p/ vencedor"],
+        Aba(wb, "Itens", ["Item", "Descrição", "Qtd.", "Unidade", "Estimado unit.", "Estimado total", "Sigiloso", "Situação", "Homologado", "Propostas", "Vencedor / 1º", "Valor final", "Desconto s/ estimado", "Sua posição", "Sua dif. p/ vencedor"],
             [null, null, null, null, FormatoMoeda, FormatoMoeda, null, null, null, null, null, FormatoMoeda, FormatoPct, null, FormatoPctSinal],
             r.Itens.Select(i =>
             {
@@ -82,7 +82,7 @@ public static class ProcessoRelatorioExcel
                 return new object?[]
                 {
                     ItemRotulo(i.Item), i.Item.Descricao, i.Item.QuantidadeSolicitada, i.Item.UnidadeFornecimento,
-                    i.Item.ValorEstimadoUnitario, estimado, SimNao(i.Item.PossuiOrcamentoSigiloso), i.Item.Fase, SimNao(i.Item.Homologado),
+                    i.Item.ValorEstimadoUnitario, estimado, SimNao(i.Item.PossuiOrcamentoSigiloso), ComprasMonitor.Domain.SituacaoItem.Rotulo(i.Item), SimNao(i.Item.Homologado),
                     i.Ranking.Count, venc?.Licitante.Nome, venc?.Proposta.TotalVigente,
                     ResumoValores.Economia(estimado, venc?.Proposta.TotalVigente), i.SuaEmpresa?.Posicao,
                     i.SuaEmpresa is { } sua ? i.DiferencaParaReferencia(sua) : null,

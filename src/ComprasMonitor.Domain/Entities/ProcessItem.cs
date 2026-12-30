@@ -50,6 +50,9 @@ public sealed class ProcessItem
     public string? TipoTratamentoDiferenciadoMeEpp { get; set; }
 
     public bool UtilizaMargemPreferencia { get; set; }
+    /// <summary>Código bruto: 1=CIIA-PAC, 2=CICS. Nulo quando o portal não informa.</summary>
+    public string? ResolucaoMargemPreferencia { get; set; }
+
     public bool PriorizarAbertura { get; set; }
     public bool DisputaPorValorUnitario { get; set; }
 
@@ -57,6 +60,10 @@ public sealed class ProcessItem
     public int? QtdeItensDoGrupo { get; set; }
 
     public int? QuantidadeSolicitada { get; set; }
+    /// <summary>Só em registro de preços (o portal chama de qtdeAceitaSrp / qtdeAdjudicadaSrp).</summary>
+    public int? QtdeAceita { get; set; }
+    public int? QtdeAdjudicada { get; set; }
+
     public string? UnidadeFornecimento { get; set; }
 
     public decimal? ValorEstimado { get; set; }

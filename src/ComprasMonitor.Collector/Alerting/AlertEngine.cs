@@ -117,7 +117,7 @@ public static class AlertEngine
 
         foreach (var item in itensAlterados)
         {
-            var corpo = $"Situação: {item.Situacao ?? "—"} · Fase: {item.Fase ?? "—"}";
+            var corpo = $"Situação: {ComprasMonitor.Domain.SituacaoItem.Rotulo(item) ?? "—"}";
             await CriarAlertaSeNovoAsync(db, rule, companyId, processId, "item", item.Id, corpo,
                 $"Alteração detectada no item {item.Identificador}", prazoEm: null, trechoOriginal: null,
                 cancellationToken, dedupSuffix: item.ContentHash);
